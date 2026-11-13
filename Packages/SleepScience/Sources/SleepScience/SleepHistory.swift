@@ -11,17 +11,19 @@ public enum SleepHistory {
         return DateInterval(start: wake.addingTimeInterval(-sleepNeedHours * 3600), end: wake)
     }
 
-    /// Model input for `days`, which must cover the whole simulated range. Days with no data get a habitual
-    /// night, and output from that night until the next recorded sleep is marked low-confidence.
+    /// Model input for `days`, which must cover the whole simulated range. Days whose night is unknown (no data,
+    /// or naps only) get a habitual night alongside any naps, and output from that night until the next recorded
+    /// main sleep is marked low-confidence. A night marked "I didn't sleep" is known and is not filled.
     public static func modelInput(days: [SleepDay], schedule: HabitualSchedule, sleepNeedHours: Double,
                                   acrophaseHours: Double, calendar: Calendar) -> AlertnessInput {
         let recorded = IntervalMath.union(days.flatMap { $0.episodes.flatMap(\.fragments) })
-        let filled = days.filter { !$0.hasData }.compactMap {
+        let recordedNights = IntervalMath.union(days.flatMap { $0.mainSleep.flatMap(\.fragments) })
+        let filled = days.filter { !$0.hasNightData }.compactMap {
             habitualNight(on: $0.day, schedule: schedule, sleepNeedHours: sleepNeedHours, calendar: calendar)
         }
         let rangeEnd = days.last.flatMap { calendar.date(byAdding: .day, value: 2, to: $0.day) } ?? .distantFuture
         let lowConfidence = filled.map { night -> DateInterval in
-            let nextRecorded = recorded.first { $0.start >= night.end }?.start ?? rangeEnd
+            let nextRecorded = recordedNights.first { $0.start >= night.end }?.start ?? rangeEnd
             return DateInterval(start: night.start, end: max(night.end, nextRecorded))
         }
         return AlertnessInput(sleep: IntervalMath.union(recorded + filled), sleepNeedHours: sleepNeedHours,

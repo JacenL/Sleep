@@ -1,35 +1,46 @@
 import Foundation
 
-/// Turns overlapping raw samples from several sources into sleep episodes (SCIENCE.md section 3, rules 1–5).
+/// Turns overlapping raw samples from several sources into sleep episodes (SCIENCE.md section 3, rules 1–5a).
 public enum EpisodeMerger {
+    private typealias Piece = (interval: DateInterval, quality: SleepEpisode.Quality, origins: Set<SleepSample.Origin>)
+
     public static func episodes(from samples: [SleepSample],
                                 joinGap: TimeInterval = DisplayConventions.fragmentJoinGap) -> [SleepEpisode] {
-        let manual = IntervalMath.union(samples.filter(\.isManual).map(\.interval))
-        let recordedSamples = samples.filter { !$0.isManual }
-        let asleep = IntervalMath.union(recordedSamples.filter { $0.kind == .asleep }.map(\.interval))
-        let awake = IntervalMath.union(recordedSamples.filter { $0.kind == .awake }.map(\.interval))
-        let inBed = IntervalMath.union(recordedSamples.filter { $0.kind == .inBed }.map(\.interval))
+        let typed = IntervalMath.union(samples.filter { $0.origin == .typed }.map(\.interval))
+        let healthKit = samples.filter { $0.origin == .healthKit }
+        let asleep = IntervalMath.union(healthKit.filter { $0.kind == .asleep }.map(\.interval))
+        let awake = IntervalMath.union(healthKit.filter { $0.kind == .awake }.map(\.interval))
+        let inBed = IntervalMath.union(healthKit.filter { $0.kind == .inBed }.map(\.interval))
+        let phoneSamples = samples.filter(\.origin.isTimeInBed)
+        let phone = IntervalMath.union(phoneSamples.map(\.interval))
 
-        // Rule 2: union of asleep minus awake. Rule 5: manual entries replace recorded time they overlap.
-        let recorded = IntervalMath.subtract(IntervalMath.subtract(asleep, awake), manual)
+        // Rule 2: union of asleep minus awake. Rule 5: typed entries replace everything they overlap.
+        let recorded = IntervalMath.subtract(IntervalMath.subtract(asleep, awake), typed)
 
-        // Rule 1: an in-bed session counts only if no asleep sample from any source falls inside it.
-        // Rule 4: it then counts as sleep without correction, flagged as estimated.
-        let inBedOnly = inBed.filter { !IntervalMath.overlapsAny($0, asleep) }
-        let estimated = IntervalMath.subtract(inBedOnly, manual)
+        // Rules 1 and 5a: a time-in-bed session counts only if no asleep sample falls inside it, and phone-only
+        // sessions take precedence over HealthKit in-bed for the same time. Rule 4: both count as sleep without
+        // correction, flagged as estimated.
+        let phoneUsed = IntervalMath.subtract(phone.filter { !IntervalMath.overlapsAny($0, asleep) }, typed)
+        let inBedUsed = IntervalMath.subtract(inBed.filter { !IntervalMath.overlapsAny($0, asleep) },
+                                              phoneUsed + typed)
 
-        var tagged: [(interval: DateInterval, quality: SleepEpisode.Quality)] =
-            recorded.map { ($0, .recorded) } + estimated.map { ($0, .estimated) } + manual.map { ($0, .manual) }
-        tagged.sort { $0.interval.start < $1.interval.start }
+        var pieces: [Piece] = recorded.map { ($0, .recorded, [.healthKit]) }
+            + inBedUsed.map { ($0, .estimated, [.healthKit]) }
+            + typed.map { ($0, .manual, [.typed]) }
+        pieces += phoneUsed.map { interval in
+            let origins = Set(phoneSamples.filter { IntervalMath.overlapsAny(interval, [$0.interval]) }.map(\.origin))
+            return (interval, .estimated, origins)
+        }
+        pieces.sort { $0.interval.start < $1.interval.start }
 
         // Rule 3: join fragments separated by less than `joinGap` of wake.
-        var groups: [[(interval: DateInterval, quality: SleepEpisode.Quality)]] = []
-        for fragment in tagged {
+        var groups: [[Piece]] = []
+        for piece in pieces {
             if let lastEnd = groups.last?.last?.interval.end,
-               fragment.interval.start.timeIntervalSince(lastEnd) < joinGap {
-                groups[groups.count - 1].append(fragment)
+               piece.interval.start.timeIntervalSince(lastEnd) < joinGap {
+                groups[groups.count - 1].append(piece)
             } else {
-                groups.append([fragment])
+                groups.append([piece])
             }
         }
 
@@ -43,9 +54,8 @@ public enum EpisodeMerger {
             } else {
                 quality = .recorded
             }
-            let source: SleepEpisode.Source =
-                qualities == [.manual] ? .manual : (qualities.contains(.manual) ? .mixed : .healthKit)
-            return SleepEpisode(fragments: IntervalMath.union(group.map(\.interval)), quality: quality, source: source)
+            return SleepEpisode(fragments: IntervalMath.union(group.map(\.interval)), quality: quality,
+                                origins: group.reduce(into: []) { $0.formUnion($1.origins) })
         }
     }
 }
@@ -65,16 +75,21 @@ public enum DayAssigner {
     }
 
     /// One `SleepDay` for every calendar day from `firstDay` through `lastDay` inclusive, including days
-    /// with no data. Episodes ending outside that range are ignored.
-    public static func days(from episodes: [SleepEpisode], firstDay: Date, lastDay: Date,
-                            calendar: Calendar) -> [SleepDay] {
+    /// with no data. Episodes ending outside that range are ignored. `noSleepDays` are days whose night the user
+    /// marked "I didn't sleep": their main sleep is dropped and their naps kept (rule 7).
+    public static func days(from episodes: [SleepEpisode], noSleepDays: Set<Date> = [], firstDay: Date,
+                            lastDay: Date, calendar: Calendar) -> [SleepDay] {
+        let marked = Set(noSleepDays.map { calendar.startOfDay(for: $0) })
         var byDay: [Date: SleepDay] = [:]
+        for day in marked {
+            byDay[day] = SleepDay(day: day, noSleepMarked: true)
+        }
         for episode in episodes {
             let day = day(of: episode, in: calendar)
             var entry = byDay[day] ?? SleepDay(day: day)
             if isNap(episode, in: calendar) {
                 entry.naps.append(episode)
-            } else {
+            } else if !entry.noSleepMarked {
                 entry.mainSleep.append(episode)
             }
             byDay[day] = entry

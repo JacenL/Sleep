@@ -5,11 +5,12 @@ import Foundation
 ///     debt_0 = 0                                   (14 days before today)
 ///     debt_d = clamp(debt_{d−1} + (N − sleep_d), 0, 14·N/2)
 ///
-/// Days with no data are skipped (debt unchanged). Filled nights are never counted.
+/// Days whose night is unknown (no data, or naps only) are skipped (debt unchanged). Filled nights are never
+/// counted. A night marked "I didn't sleep" counts, with that day's naps as its only sleep.
 public struct DebtLedger: Sendable, Hashable {
     public struct Entry: Sendable, Hashable {
         public var day: Date
-        /// Total time asleep on episodes ending that day, in hours; nil when the day has no data.
+        /// Total time asleep on episodes ending that day, in hours; nil when the day's night is unknown.
         public var sleepHours: Double?
         /// Change applied to the balance that day, in hours, after clamping.
         public var change: Double
@@ -41,7 +42,7 @@ public struct DebtLedger: Sendable, Hashable {
         var day = firstDay
         while day <= lastDay {
             let record = byDay[day]
-            if let record, record.hasData {
+            if let record, record.hasNightData {
                 let sleep = record.totalSleep / 3600
                 let next = min(max(balance + (sleepNeedHours - sleep), 0), cap)
                 entries.append(Entry(day: day, sleepHours: sleep, change: next - balance, balanceHours: next,

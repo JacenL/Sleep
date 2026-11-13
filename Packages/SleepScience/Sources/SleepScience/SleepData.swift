@@ -5,24 +5,39 @@ import Foundation
 public struct SleepSample: Sendable, Hashable {
     public enum Kind: Sendable, Hashable { case asleep, inBed, awake }
 
+    /// Where a record came from. Ranks the record in merging (SCIENCE.md section 3, rules 5 and 5a).
+    public enum Origin: String, Sendable, Hashable, CaseIterable, Codable {
+        /// HealthKit, from any app or device. Its `kind` is taken at face value.
+        case healthKit
+        /// Bedtime and wake-up logged by the app's Shortcuts actions or its in-app button. Time in bed.
+        case automation
+        /// A motion suggestion the user confirmed without editing. Time in bed.
+        case motionConfirmed
+        /// Typed or edited by the user: their stated truth.
+        case typed
+
+        /// Phone-only sources record time in bed, not time asleep (section 3.1).
+        public var isTimeInBed: Bool { self == .automation || self == .motionConfirmed }
+    }
+
     public var interval: DateInterval
     public var kind: Kind
     /// Identifier of the recording source (for example a HealthKit source bundle id).
     public var source: String
-    /// A manual entry is the user's stated truth: it counts as sleep whatever its `kind`, and it overrides
-    /// HealthKit for overlapping time.
-    public var isManual: Bool
+    /// A `.typed` record counts as sleep whatever its `kind` and overrides everything else for overlapping time.
+    /// Phone-only origins count as time in bed whatever their `kind`.
+    public var origin: Origin
 
-    public init(interval: DateInterval, kind: Kind, source: String, isManual: Bool = false) {
+    public init(interval: DateInterval, kind: Kind, source: String, origin: Origin = .healthKit) {
         self.interval = interval
         self.kind = kind
         self.source = source
-        self.isManual = isManual
+        self.origin = origin
     }
 
-    public init(start: Date, end: Date, kind: Kind, source: String, isManual: Bool = false) {
+    public init(start: Date, end: Date, kind: Kind, source: String, origin: Origin = .healthKit) {
         self.init(interval: DateInterval(start: start, end: max(start, end)), kind: kind, source: source,
-                  isManual: isManual)
+                  origin: origin)
     }
 }
 
@@ -31,25 +46,25 @@ public struct SleepEpisode: Sendable, Hashable {
     public enum Quality: Sendable, Hashable {
         /// From asleep samples.
         case recorded
-        /// From in-bed samples only, counted as sleep without correction. Must be flagged in the UI.
+        /// From time-in-bed records only (HealthKit in-bed or a phone-only source), counted as sleep without
+        /// correction. Must be flagged in the UI.
         case estimated
-        /// Entered by the user.
+        /// Typed by the user.
         case manual
     }
-
-    public enum Source: Sendable, Hashable { case healthKit, manual, mixed }
 
     /// Time asleep, sorted and non-overlapping. Gaps between fragments are wake shorter than
     /// `DisplayConventions.fragmentJoinGap`.
     public var fragments: [DateInterval]
     public var quality: Quality
-    public var source: Source
+    /// Every origin that contributed time to this episode, so the UI can say where it came from.
+    public var origins: Set<SleepSample.Origin>
 
-    public init(fragments: [DateInterval], quality: Quality, source: Source) {
+    public init(fragments: [DateInterval], quality: Quality, origins: Set<SleepSample.Origin>) {
         precondition(!fragments.isEmpty, "an episode needs at least one fragment")
         self.fragments = fragments.sorted { $0.start < $1.start }
         self.quality = quality
-        self.source = source
+        self.origins = origins
     }
 
     public var start: Date { fragments[0].start }
@@ -65,15 +80,22 @@ public struct SleepDay: Sendable, Hashable {
     public var day: Date
     public var mainSleep: [SleepEpisode]
     public var naps: [SleepEpisode]
+    /// The user said they did not sleep the night ending on this day (SCIENCE.md section 3, rule 7).
+    public var noSleepMarked: Bool
 
-    public init(day: Date, mainSleep: [SleepEpisode] = [], naps: [SleepEpisode] = []) {
+    public init(day: Date, mainSleep: [SleepEpisode] = [], naps: [SleepEpisode] = [], noSleepMarked: Bool = false) {
         self.day = day
         self.mainSleep = mainSleep
         self.naps = naps
+        self.noSleepMarked = noSleepMarked
     }
 
     public var episodes: [SleepEpisode] { (mainSleep + naps).sorted { $0.start < $1.start } }
-    public var hasData: Bool { !mainSleep.isEmpty || !naps.isEmpty }
+    /// Anything at all is recorded for this day.
+    public var hasData: Bool { !mainSleep.isEmpty || !naps.isEmpty || noSleepMarked }
+    /// The night ending on this day is known: main sleep was recorded, or the user said they did not sleep.
+    /// A day with only naps does not know its night (rule 8).
+    public var hasNightData: Bool { !mainSleep.isEmpty || noSleepMarked }
     /// Total time asleep, naps included.
     public var totalSleep: TimeInterval { episodes.reduce(0) { $0 + $1.asleepDuration } }
     public var containsEstimatedSleep: Bool { episodes.contains { $0.quality == .estimated } }

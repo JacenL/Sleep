@@ -94,7 +94,7 @@ guard let stepMinutes = Double(options["--step"] ?? "5"), stepMinutes > 0 else {
         default: .asleep
         }
         return SleepSample(start: start, end: end, kind: kind, source: "csv",
-                           isManual: fields.count > 3 && fields[3] == "manual")
+                           origin: fields.count > 3 && fields[3] == "manual" ? .typed : .healthKit)
     }
 }
 

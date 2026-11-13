@@ -75,6 +75,21 @@ HealthKit `sleepAnalysis` samples arrive from several sources and overlap.
    which it **ends**. Episodes shorter than 3 h that end between 10:00 and
    20:00 are naps: they count toward that day's total and feed the model
    normally.
+7. **"I didn't sleep"** (decided 2026-11-13). The user can mark the night
+   ending on day D as not slept. This is a hand entry under rule 5: any
+   main-sleep episode ending on D from another source is dropped, and naps
+   on D are kept. The night counts as known: it is not filled (section 4),
+   the debt ledger counts it with that day's naps as its only sleep, the
+   regularity index treats it as awake, and the habitual schedule ignores
+   it. Without this marker a real all-nighter is gap-filled as a normal
+   night.
+8. **Nap-only days** (decided 2026-11-13). A day on which only naps end
+   (no main sleep, no rule-7 marker) does not know its night. The night is
+   treated as missing: the model gets a filled habitual night plus the
+   naps, output is low-confidence until the next recorded main sleep
+   begins, the debt ledger skips the day, and the regularity index skips
+   it. Naps are only entered by hand; the app does not detect or suggest
+   them, since a phone lying still in the daytime is usually on a desk.
 
 ### 3.1 Phone-only sources
 
@@ -95,11 +110,27 @@ nights the debt and energy figures are somewhat optimistic. The size of
 that bias is not known for the individual and the app does not correct for
 it.
 
-The exact candidate-detection rule for motion suggestions (minimum length,
-time window, how gaps are bridged) is a display convention, to be proposed
-by the implementer, agreed with the user, and recorded in
-`DisplayConventions.swift`. It is not a scientific sleep-detection method
-and must not be described as one.
+The candidate-detection rule for motion suggestions is a display
+convention (agreed with the user 2026-11-13, recorded in
+`DisplayConventions.swift`). It is not a scientific sleep-detection method
+and must not be described as one. For the night ending on day D:
+
+- Search motion history from 18:00 on D−1 to 14:00 on D, or to now if
+  earlier. iOS keeps seven days of motion history.
+- Records reported as stationary, or with no estimate (phone off), count
+  as still; every other state counts as movement.
+- Movement shorter than 15 min between still stretches is bridged.
+- Candidates are still stretches of at least 3 h whose midpoint falls
+  between 22:00 and 10:00 local time. The longest is suggested.
+- A suggestion is offered only when D has no night data (rule 7 marker or
+  main sleep). Its wording says "your phone was still", never "you slept".
+
+Phone usage (screen unlocks) is not used: iOS gives apps no readable
+history of it.
+
+A bedtime logged by a Shortcuts action and still open after 16 h is closed
+as "needs review" and not counted until the user confirms or edits it (a
+display convention: a missed wake-up is likelier than a 16 h sleep).
 
 ## 4. Alertness model (v1): Three-Process Model
 
@@ -211,12 +242,13 @@ displayed, with S at the model's steady-state wake value for a regular
 nights with the habitual schedule and mark output `lowConfidence`.
 
 **Nights with no data** (decided 2026-11-13). A day inside the simulated
-range on which no sleep episode ends at all is treated the same way. The
+range whose night is unknown (no main sleep and no "I didn't sleep" marker,
+section 3 rules 7 and 8) is treated the same way; any naps on it are kept. The
 model assumes a habitual night of exactly `N` hours ending at the habitual
-wake time on that day, and output from that night until the next day with
-data is marked `lowConfidence`. This is an assumption, not data, and the UI
-says so. As a consequence, a real all-nighter is invisible unless the user
-records it explicitly. The debt ledger does not use filled nights (section
+wake time on that day, and output from that night until the next recorded
+main sleep begins is marked `lowConfidence`. This is an assumption, not
+data, and the UI says so. As a consequence, a real all-nighter is invisible
+unless the user records it with the "I didn't sleep" marker (rule 7). The debt ledger does not use filled nights (section
 5: days with no data are skipped). A filled night ends at the habitual wake
 time and starts `N` hours earlier. The same rule places the nights of the
 rested reference simulation in section 6 (a display convention).
@@ -260,7 +292,9 @@ debt_d = clamp( debt_{d−1} + (N − sleep_d), 0, 14·N/2 )
   zero: evidence for "banking" sleep is limited, so the app does not credit
   it. Real recovery is slower than hour for hour (Kitamura 2016); the
   ledger is therefore optimistic about recovery and the explainer says so.
-- Days with no data are skipped (debt unchanged) and reduce confidence.
+- Days whose night is unknown (no data, or naps only; section 3 rule 8)
+  are skipped (debt unchanged) and reduce confidence. A night marked "I
+  didn't sleep" is counted, with that day's naps as `sleep_d`.
 - Window: 14 days. Display in hours and minutes, with the nightly
   contributions listed so the user can see where it came from.
 

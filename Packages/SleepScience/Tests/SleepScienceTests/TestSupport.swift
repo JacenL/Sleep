@@ -34,7 +34,7 @@ struct TestClock {
             let start = onset.on(day: onset.hour >= 12 ? eveningBefore : wakeDay, in: calendar)!
             let end = start.addingTimeInterval(hours * 3600)
             return SleepEpisode(fragments: [DateInterval(start: start, end: end)], quality: .recorded,
-                                source: .healthKit)
+                                origins: [.healthKit])
         }
     }
 }

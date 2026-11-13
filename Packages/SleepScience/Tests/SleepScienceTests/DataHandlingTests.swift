@@ -64,26 +64,26 @@ struct DataHandlingTests {
         let samples = [
             SleepSample(start: clock.date(2026, 5, 1, 23), end: clock.date(2026, 5, 2, 7), kind: .asleep, source: "watch"),
             SleepSample(start: clock.date(2026, 5, 2, 1), end: clock.date(2026, 5, 2, 1, 40), kind: .awake, source: "watch"),
-            SleepSample(start: clock.date(2026, 5, 2, 0), end: clock.date(2026, 5, 2, 6), kind: .inBed, source: "me", isManual: true),
+            SleepSample(start: clock.date(2026, 5, 2, 0), end: clock.date(2026, 5, 2, 6), kind: .inBed, source: "me", origin: .typed),
         ]
         let episodes = EpisodeMerger.episodes(from: samples)
         #expect(episodes.count == 1)
         // The watch's 40 min awake inside the manual entry is overridden by the user's statement.
         #expect(episodes[0].asleepDuration == .hours(8))
-        #expect(episodes[0].source == .mixed)
+        #expect(episodes[0].origins == [.healthKit, .typed])
     }
 
     @Test func manualOnlyEpisode() {
         let samples = [SleepSample(start: clock.date(2026, 5, 1, 23), end: clock.date(2026, 5, 2, 6), kind: .asleep,
-                                   source: "me", isManual: true)]
+                                   source: "me", origin: .typed)]
         let episode = EpisodeMerger.episodes(from: samples)[0]
         #expect(episode.quality == .manual)
-        #expect(episode.source == .manual)
+        #expect(episode.origins == [.typed])
     }
 
     @Test func midnightCrossingEpisodeBelongsToDayItEnds() {
         let episode = SleepEpisode(fragments: [DateInterval(start: clock.date(2026, 5, 1, 23), end: clock.date(2026, 5, 2, 7))],
-                                   quality: .recorded, source: .healthKit)
+                                   quality: .recorded, origins: [.healthKit])
         #expect(DayAssigner.day(of: episode, in: clock.calendar) == clock.day(2026, 5, 2))
     }
 
@@ -103,7 +103,7 @@ struct DataHandlingTests {
         let utc = TestClock(timeZone: "UTC")
         let end = utc.date(2026, 6, 1, 22)  // 23:00 in London (BST), 07:00 on 2 June in Tokyo
         let episode = SleepEpisode(fragments: [DateInterval(start: end.addingTimeInterval(-.hours(8)), end: end)],
-                                   quality: .recorded, source: .healthKit)
+                                   quality: .recorded, origins: [.healthKit])
         let london = TestClock(timeZone: "Europe/London")
         let tokyo = TestClock(timeZone: "Asia/Tokyo")
         #expect(DayAssigner.day(of: episode, in: london.calendar) == london.day(2026, 6, 1))
@@ -112,7 +112,7 @@ struct DataHandlingTests {
 
     @Test func napsAreShortAndEndInTheDaytime() {
         func episode(_ start: Date, _ end: Date) -> SleepEpisode {
-            SleepEpisode(fragments: [DateInterval(start: start, end: end)], quality: .recorded, source: .healthKit)
+            SleepEpisode(fragments: [DateInterval(start: start, end: end)], quality: .recorded, origins: [.healthKit])
         }
         let nap = episode(clock.date(2026, 5, 2, 14), clock.date(2026, 5, 2, 14, 40))
         let eveningDoze = episode(clock.date(2026, 5, 2, 19), clock.date(2026, 5, 2, 21))

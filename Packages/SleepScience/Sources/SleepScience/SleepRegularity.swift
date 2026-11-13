@@ -17,7 +17,7 @@ public enum SleepRegularity {
         let lastDay = calendar.startOfDay(for: through)
         let firstDay = calendar.date(byAdding: .day, value: -(DisplayConventions.regularityWindowDays - 1), to: lastDay)!
         let window = days.filter { $0.day >= firstDay && $0.day <= lastDay }
-        let withData = Set(window.filter(\.hasData).map(\.day))
+        let withData = Set(window.filter(\.hasNightData).map(\.day))
         guard withData.count >= DisplayConventions.regularityMinimumDays else { return nil }
 
         let asleep = IntervalMath.union(days.flatMap { $0.episodes.flatMap(\.fragments) })
