@@ -1,0 +1,67 @@
+import Foundation
+import SleepScience
+
+/// Raw sleep records from one or more sources, before merging. Merging and day assignment happen in the
+/// science package (`EpisodeMerger`, `DayAssigner`).
+struct SleepRecords: Sendable, Equatable {
+    var samples: [SleepSample] = []
+    /// Start of each local calendar day whose night the user marked "I didn't sleep".
+    var noSleepDays: Set<Date> = []
+
+    static func + (lhs: SleepRecords, rhs: SleepRecords) -> SleepRecords {
+        SleepRecords(samples: lhs.samples + rhs.samples, noSleepDays: lhs.noSleepDays.union(rhs.noSleepDays))
+    }
+}
+
+/// A source of sleep records. Real implementations: `HealthKitSleepStore`, `ManualSleepStore`; combined by
+/// `CombinedSleepStore`; faked by `FixtureSleepStore` for previews and tests.
+@MainActor
+protocol SleepStore: AnyObject {
+    /// Records overlapping `interval`.
+    func records(in interval: DateInterval) async throws -> SleepRecords
+}
+
+/// Merges every source into episodes and days, following SCIENCE.md section 3.
+@MainActor
+final class CombinedSleepStore: SleepStore {
+    private let stores: [any SleepStore]
+
+    init(_ stores: [any SleepStore]) {
+        self.stores = stores
+    }
+
+    /// A store that fails (for example HealthKit unavailable) is left out rather than hiding the others.
+    func records(in interval: DateInterval) async throws -> SleepRecords {
+        var combined = SleepRecords()
+        for store in stores {
+            if let records = try? await store.records(in: interval) {
+                combined = combined + records
+            }
+        }
+        return combined
+    }
+
+    /// Merged history for the `dayCount` calendar days ending on the day containing `now`.
+    func history(days dayCount: Int, endingAt now: Date, calendar: Calendar) async throws -> SleepHistoryView {
+        let lastDay = calendar.startOfDay(for: now)
+        let firstDay = calendar.date(byAdding: .day, value: -(dayCount - 1), to: lastDay)!
+        // An episode that ends on the first day can start the evening before.
+        let queryStart = calendar.date(byAdding: .day, value: -1, to: firstDay)!
+        let records = try await records(in: DateInterval(start: queryStart, end: max(queryStart, now)))
+        return SleepHistoryView(records: records, firstDay: firstDay, lastDay: lastDay, calendar: calendar)
+    }
+}
+
+/// Merged episodes and per-day records over a range, as the UI reads them.
+struct SleepHistoryView: Sendable {
+    var episodes: [SleepEpisode]
+    var days: [SleepDay]
+    var noSleepDays: Set<Date>
+
+    init(records: SleepRecords, firstDay: Date, lastDay: Date, calendar: Calendar) {
+        episodes = EpisodeMerger.episodes(from: records.samples)
+        noSleepDays = records.noSleepDays
+        days = DayAssigner.days(from: episodes, noSleepDays: records.noSleepDays, firstDay: firstDay,
+                                lastDay: lastDay, calendar: calendar)
+    }
+}

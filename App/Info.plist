@@ -26,6 +26,8 @@
 	<string>Sleep reads your sleep from Health to show your sleep history and estimate your energy through the day.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Sleep saves the sleep you log by hand to Health so your other apps can see it.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>Sleep can look at when your phone was still overnight to suggest when you slept. Nothing is saved until you confirm it.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

@@ -54,6 +54,7 @@ targets:
         # Declared in M0, used from M2 (HealthKit) and M5 (background refresh).
         NSHealthShareUsageDescription: Sleep reads your sleep from Health to show your sleep history and estimate your energy through the day.
         NSHealthUpdateUsageDescription: Sleep saves the sleep you log by hand to Health so your other apps can see it.
+        NSMotionUsageDescription: Sleep can look at when your phone was still overnight to suggest when you slept. Nothing is saved until you confirm it.
         UIBackgroundModes:
           - fetch
     entitlements:
@@ -77,12 +78,26 @@ targets:
         TEST_HOST: $(BUILT_PRODUCTS_DIR)/Sleep.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Sleep
         BUNDLE_LOADER: $(TEST_HOST)
 
+  SleepUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: AppUITests
+    dependencies:
+      - target: Sleep
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.jasonliang.sleep.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Sleep
+
 schemes:
   Sleep:
     build:
       targets:
         Sleep: all
         SleepTests: [test]
+        SleepUITests: [test]
     run:
       config: Debug
     test:
@@ -90,4 +105,5 @@ schemes:
       gatherCoverageData: true
       targets:
         - SleepTests
+        - SleepUITests
         - package: SleepScience/SleepScienceTests
