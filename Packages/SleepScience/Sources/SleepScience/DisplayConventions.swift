@@ -27,23 +27,32 @@ public enum DisplayConventions {
     public static let napMaximumDuration: TimeInterval = 3 * 3600
     public static let napEndHours: Range<Int> = 10..<20
 
-    // MARK: Phone-only sources (section 3.1). Display conventions, not a sleep-detection method.
+    // MARK: Phone-only sources (section 3.1). Display conventions, not a validated sleep-detection method.
 
-    /// A motion suggestion for the night ending on day D searches from this time on D−1 …
-    public static let suggestionSearchStart = ClockTime(hour: 18, minute: 0)
-    /// … to this time on D (or now, if earlier).
-    public static let suggestionSearchEnd = ClockTime(hour: 14, minute: 0)
-    /// Movement shorter than this between two still stretches is bridged (the phone picked up briefly).
-    public static let suggestionBridgeGap: TimeInterval = 15 * 60
-    /// A still stretch must last at least this long to be suggested.
-    public static let suggestionMinimumDuration: TimeInterval = 3 * 3600
-    /// The stretch's midpoint must fall from `suggestionMidpointFrom` through midnight to before
-    /// `suggestionMidpointUntil` (local clock).
-    public static let suggestionMidpointFrom = ClockTime(hour: 22, minute: 0)
-    public static let suggestionMidpointUntil = ClockTime(hour: 10, minute: 0)
-    /// A bedtime logged by a Shortcuts action and left open longer than this is closed as "needs review"
-    /// instead of being logged, since a missed wake-up is likelier than a sleep this long.
-    public static let openEpisodeReviewThreshold: TimeInterval = 16 * 3600
+    /// Detection for the night ending on day D searches from this time on D−1 …
+    public static let detectionSearchStart = ClockTime(hour: 18, minute: 0)
+    /// … to this time on D (or now, if earlier). The night's decision is final once this time has passed.
+    public static let detectionSearchEnd = ClockTime(hour: 14, minute: 0)
+    /// Movement shorter than this between two still stretches is bridged (the phone picked up briefly). A stretch
+    /// also counts as ended only once it has been followed by this much movement.
+    public static let detectionBridgeGap: TimeInterval = 15 * 60
+    /// A still stretch must last at least this long to be taken as a night.
+    public static let detectionMinimumDuration: TimeInterval = 1 * 3600
+    /// The stretch's midpoint must fall from `detectionMidpointFrom` through midnight to before
+    /// `detectionMidpointUntil` (local clock).
+    public static let detectionMidpointFrom = ClockTime(hour: 22, minute: 0)
+    public static let detectionMidpointUntil = ClockTime(hour: 10, minute: 0)
+    /// "No sleep detected" needs motion history for at least this share of the search window so far (agreed with
+    /// the user 2026-11-13). Below it the night is missing and gap-filled, never read as an all-nighter.
+    public static let detectionCoverageThreshold = 0.9
+    /// "No sleep detected" becomes provisional this long after habitual wake time on D.
+    public static let provisionalNoSleepDelay: TimeInterval = 2 * 3600
+    /// Step history can only be read as totals over a range, so it is read in slices of this length; a slice with
+    /// any steps counts as movement (agreed with the user 2026-11-13).
+    public static let stepSliceLength: TimeInterval = 5 * 60
+    /// A bedtime logged by a Shortcuts action and left open longer than this is discarded in favour of motion
+    /// detection, since a missed wake-up is likelier than a sleep this long.
+    public static let openEpisodeDiscardThreshold: TimeInterval = 16 * 3600
 
     // MARK: Model running (section 4)
 

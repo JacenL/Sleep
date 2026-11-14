@@ -1,36 +1,44 @@
 import Foundation
 
-/// Turns overlapping raw samples from several sources into sleep episodes (SCIENCE.md section 3, rules 1–5a).
+/// Turns overlapping raw samples from several sources into sleep episodes (SCIENCE.md section 3, rules 1–5a, and the
+/// source ranking of section 3.1).
 public enum EpisodeMerger {
     private typealias Piece = (interval: DateInterval, quality: SleepEpisode.Quality, origins: Set<SleepSample.Origin>)
 
-    public static func episodes(from samples: [SleepSample],
+    /// `fallAsleepAllowance` is the user's own setting (section 3.1): it trims the start of every phone-only record.
+    public static func episodes(from samples: [SleepSample], fallAsleepAllowance: TimeInterval = 0,
                                 joinGap: TimeInterval = DisplayConventions.fragmentJoinGap) -> [SleepEpisode] {
         let typed = IntervalMath.union(samples.filter { $0.origin == .typed }.map(\.interval))
         let healthKit = samples.filter { $0.origin == .healthKit }
         let asleep = IntervalMath.union(healthKit.filter { $0.kind == .asleep }.map(\.interval))
         let awake = IntervalMath.union(healthKit.filter { $0.kind == .awake }.map(\.interval))
         let inBed = IntervalMath.union(healthKit.filter { $0.kind == .inBed }.map(\.interval))
-        let phoneSamples = samples.filter(\.origin.isTimeInBed)
-        let phone = IntervalMath.union(phoneSamples.map(\.interval))
+
+        func phone(_ origin: SleepSample.Origin) -> [DateInterval] {
+            IntervalMath.union(samples.filter { $0.origin == origin }.compactMap { sample in
+                let start = sample.interval.start.addingTimeInterval(max(0, fallAsleepAllowance))
+                return start < sample.interval.end ? DateInterval(start: start, end: sample.interval.end) : nil
+            })
+        }
 
         // Rule 2: union of asleep minus awake. Rule 5: typed entries replace everything they overlap.
         let recorded = IntervalMath.subtract(IntervalMath.subtract(asleep, awake), typed)
 
-        // Rules 1 and 5a: a time-in-bed session counts only if no asleep sample falls inside it, and phone-only
-        // sessions take precedence over HealthKit in-bed for the same time. Rule 4: both count as sleep without
-        // correction, flagged as estimated.
-        let phoneUsed = IntervalMath.subtract(phone.filter { !IntervalMath.overlapsAny($0, asleep) }, typed)
-        let inBedUsed = IntervalMath.subtract(inBed.filter { !IntervalMath.overlapsAny($0, asleep) },
-                                              phoneUsed + typed)
+        // Rules 1 and 5a, section 3.1: a time-in-bed session counts only if no asleep sample falls inside it.
+        // Ranking among time-in-bed sources: automation, then motion-detected, then HealthKit in-bed. Rule 4: all
+        // count as sleep without correction, flagged as estimated.
+        func usable(_ intervals: [DateInterval], below higher: [DateInterval]) -> [DateInterval] {
+            IntervalMath.subtract(intervals.filter { !IntervalMath.overlapsAny($0, asleep) }, higher + typed)
+        }
+        let automationUsed = usable(phone(.automation), below: [])
+        let detectedUsed = usable(phone(.motionDetected), below: automationUsed)
+        let inBedUsed = usable(inBed, below: automationUsed + detectedUsed)
 
         var pieces: [Piece] = recorded.map { ($0, .recorded, [.healthKit]) }
             + inBedUsed.map { ($0, .estimated, [.healthKit]) }
+            + automationUsed.map { ($0, .estimated, [.automation]) }
+            + detectedUsed.map { ($0, .estimated, [.motionDetected]) }
             + typed.map { ($0, .manual, [.typed]) }
-        pieces += phoneUsed.map { interval in
-            let origins = Set(phoneSamples.filter { IntervalMath.overlapsAny(interval, [$0.interval]) }.map(\.origin))
-            return (interval, .estimated, origins)
-        }
         pieces.sort { $0.interval.start < $1.interval.start }
 
         // Rule 3: join fragments separated by less than `joinGap` of wake.
@@ -67,6 +75,11 @@ public enum DayAssigner {
         calendar.startOfDay(for: episode.end)
     }
 
+    /// The lowest-ranked kind of main sleep, which motion detection outranks (section 3.1).
+    public static func isHealthKitInBedOnly(_ episode: SleepEpisode) -> Bool {
+        episode.quality == .estimated && episode.origins == [.healthKit]
+    }
+
     /// Episodes shorter than 3 h ending between 10:00 and 20:00 local time are naps.
     public static func isNap(_ episode: SleepEpisode, in calendar: Calendar) -> Bool {
         let hour = calendar.component(.hour, from: episode.end)
@@ -76,8 +89,11 @@ public enum DayAssigner {
 
     /// One `SleepDay` for every calendar day from `firstDay` through `lastDay` inclusive, including days
     /// with no data. Episodes ending outside that range are ignored. `noSleepDays` are days whose night the user
-    /// marked "I didn't sleep": their main sleep is dropped and their naps kept (rule 7).
-    public static func days(from episodes: [SleepEpisode], noSleepDays: Set<Date> = [], firstDay: Date,
+    /// marked "I didn't sleep": their main sleep is dropped and their naps kept (rule 7). `detectedNoSleepDays` are
+    /// nights detection found not slept (section 3.1); they rank like motion-detected sleep, so they only replace
+    /// HealthKit in-bed main sleep and are ignored where higher-ranked main sleep exists.
+    public static func days(from episodes: [SleepEpisode], noSleepDays: Set<Date> = [],
+                            detectedNoSleepDays: Set<Date> = [], firstDay: Date,
                             lastDay: Date, calendar: Calendar) -> [SleepDay] {
         let marked = Set(noSleepDays.map { calendar.startOfDay(for: $0) })
         var byDay: [Date: SleepDay] = [:]
@@ -92,6 +108,14 @@ public enum DayAssigner {
             } else if !entry.noSleepMarked {
                 entry.mainSleep.append(episode)
             }
+            byDay[day] = entry
+        }
+        for day in Set(detectedNoSleepDays.map { calendar.startOfDay(for: $0) }).subtracting(marked) {
+            var entry = byDay[day] ?? SleepDay(day: day)
+            guard entry.mainSleep.allSatisfy(isHealthKitInBedOnly) else { continue }
+            entry.mainSleep = []
+            entry.noSleepMarked = true
+            entry.noSleepDetected = true
             byDay[day] = entry
         }
 

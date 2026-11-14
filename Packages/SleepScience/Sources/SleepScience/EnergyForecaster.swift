@@ -36,14 +36,15 @@ public struct EnergyForecaster: Sendable {
         self.calendar = calendar
     }
 
-    /// `noSleepDays` are days whose night the user marked "I didn't sleep".
-    public func forecast(episodes: [SleepEpisode], noSleepDays: Set<Date> = [], for day: Date,
-                         now: Date? = nil) -> DayForecast {
+    /// `noSleepDays` are days whose night the user marked "I didn't sleep"; `detectedNoSleepDays` were detected.
+    public func forecast(episodes: [SleepEpisode], noSleepDays: Set<Date> = [], detectedNoSleepDays: Set<Date> = [],
+                         for day: Date, now: Date? = nil) -> DayForecast {
         let today = calendar.startOfDay(for: day)
         let simulationStart = calendar.date(byAdding: .day, value: -DisplayConventions.warmUpDays, to: today)!
         let earliest = episodes.map { calendar.startOfDay(for: $0.end) }.min().map { min($0, simulationStart) }
             ?? simulationStart
-        let days = DayAssigner.days(from: episodes, noSleepDays: noSleepDays, firstDay: earliest, lastDay: today, calendar: calendar)
+        let days = DayAssigner.days(from: episodes, noSleepDays: noSleepDays,
+                                   detectedNoSleepDays: detectedNoSleepDays, firstDay: earliest, lastDay: today, calendar: calendar)
         let schedule = HabitualSchedule.from(days: days, through: today, calendar: calendar)
         let acrophase = schedule.acrophaseHours(parameters: parameters)
         let simulated = days.filter { $0.day >= simulationStart }

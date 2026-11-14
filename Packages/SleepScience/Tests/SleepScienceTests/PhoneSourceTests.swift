@@ -34,13 +34,13 @@ struct PhoneSourceTests {
         let samples = [
             SleepSample(start: clock.date(2026, 5, 1, 22), end: clock.date(2026, 5, 2, 8), kind: .inBed, source: "other"),
             SleepSample(start: clock.date(2026, 5, 1, 23), end: clock.date(2026, 5, 2, 7), kind: .inBed,
-                        source: "motion", origin: .motionConfirmed),
+                        source: "motion", origin: .motionDetected),
         ]
         let episodes = EpisodeMerger.episodes(from: samples)
         #expect(episodes.count == 1)
         // HealthKit in-bed still fills the time the phone source does not cover, joined into one episode.
         #expect(episodes[0].span == DateInterval(start: clock.date(2026, 5, 1, 22), end: clock.date(2026, 5, 2, 8)))
-        #expect(episodes[0].origins == [.healthKit, .motionConfirmed])
+        #expect(episodes[0].origins == [.healthKit, .motionDetected])
         #expect(episodes[0].quality == .estimated)
     }
 
@@ -129,71 +129,165 @@ struct PhoneSourceTests {
         #expect(ledger.confidence == .low)
     }
 
-    // MARK: Section 3.1: motion suggestions
+    // MARK: Section 3.1: ranking, allowance and detected markers
+
+    @Test func automationOutranksMotionDetectedWhichOutranksHealthKitInBed() {
+        let samples = [
+            SleepSample(start: clock.date(2026, 5, 1, 22), end: clock.date(2026, 5, 2, 8), kind: .inBed, source: "other"),
+            SleepSample(start: clock.date(2026, 5, 1, 23), end: clock.date(2026, 5, 2, 7), kind: .inBed,
+                        source: "motion", origin: .motionDetected),
+            SleepSample(start: clock.date(2026, 5, 2, 0), end: clock.date(2026, 5, 2, 6), kind: .inBed,
+                        source: "shortcut", origin: .automation),
+        ]
+        let episode = EpisodeMerger.episodes(from: samples)[0]
+        #expect(episode.asleepDuration == .hours(10))
+        #expect(episode.origins == [.healthKit, .motionDetected, .automation])
+    }
+
+    @Test func fallAsleepAllowanceTrimsOnlyPhoneSources() {
+        let samples = [
+            SleepSample(start: clock.date(2026, 5, 1, 23), end: clock.date(2026, 5, 2, 7), kind: .inBed,
+                        source: "motion", origin: .motionDetected),
+            SleepSample(start: clock.date(2026, 5, 2, 23), end: clock.date(2026, 5, 3, 7), kind: .asleep, source: "me",
+                        origin: .typed),
+        ]
+        let episodes = EpisodeMerger.episodes(from: samples, fallAsleepAllowance: .minutes(20))
+        #expect(episodes[0].start == clock.date(2026, 5, 1, 23, 20))
+        #expect(episodes[1].start == clock.date(2026, 5, 2, 23))
+    }
+
+    @Test func detectedNoSleepReplacesHealthKitInBedButNotAsleep() {
+        func night(_ kind: SleepSample.Kind) -> [SleepEpisode] {
+            EpisodeMerger.episodes(from: [SleepSample(start: clock.date(2026, 5, 1, 23), end: clock.date(2026, 5, 2, 7),
+                                                      kind: kind, source: "other")])
+        }
+        let marked = clock.day(2026, 5, 2)
+        let overInBed = DayAssigner.days(from: night(.inBed), detectedNoSleepDays: [marked], firstDay: marked,
+                                         lastDay: marked, calendar: clock.calendar)[0]
+        #expect(overInBed.noSleepDetected && overInBed.mainSleep.isEmpty)
+        let overAsleep = DayAssigner.days(from: night(.asleep), detectedNoSleepDays: [marked], firstDay: marked,
+                                          lastDay: marked, calendar: clock.calendar)[0]
+        #expect(!overAsleep.noSleepMarked && overAsleep.mainSleep.count == 1)
+    }
+
+    @Test func detectionAppliesOnlyWithoutHigherRankedNightData() {
+        let day = clock.day(2026, 5, 2)
+        let inBed = EpisodeMerger.episodes(from: [SleepSample(start: clock.date(2026, 5, 1, 23),
+                                                              end: clock.date(2026, 5, 2, 7), kind: .inBed, source: "x")])
+        let typed = EpisodeMerger.episodes(from: [SleepSample(start: clock.date(2026, 5, 1, 23),
+                                                              end: clock.date(2026, 5, 2, 7), kind: .asleep, source: "me",
+                                                              origin: .typed)])
+        #expect(NightDetector.needsDetection(SleepDay(day: day)))
+        #expect(NightDetector.needsDetection(SleepDay(day: day, mainSleep: inBed)))
+        #expect(!NightDetector.needsDetection(SleepDay(day: day, mainSleep: typed)))
+        #expect(!NightDetector.needsDetection(SleepDay(day: day, noSleepMarked: true)))
+    }
+
+    // MARK: Section 3.1: detection rule
 
     private func records(_ pairs: [(Date, Bool)]) -> [MotionRecord] {
         pairs.map { MotionRecord(start: $0.0, isStill: $0.1) }
     }
 
-    private var morning: Date { clock.date(2026, 5, 2, 12) }
+    private var afternoon: Date { clock.date(2026, 5, 2, 15) }
+    private var night: Date { clock.day(2026, 5, 2) }
 
-    @Test func suggestsTheOvernightStillStretch() {
+    private func detect(_ activity: [MotionRecord], steps: [StepSlice] = [], now: Date? = nil) -> NightDetection {
+        NightDetector.detect(nightEndingOn: night, activity: activity, steps: steps,
+                             habitualWake: ClockTime(hour: 7, minute: 0), now: now ?? afternoon, calendar: clock.calendar)
+    }
+
+    @Test func outcomeCandidateIsLoggedAsANight() {
         let history = records([(clock.date(2026, 5, 1, 17), false), (clock.date(2026, 5, 1, 23, 40), true),
                                (clock.date(2026, 5, 2, 7, 10), false)])
-        let suggestion = NightSuggester.suggestion(forNightEndingOn: clock.day(2026, 5, 2), records: history,
-                                                   now: morning, calendar: clock.calendar)
-        #expect(suggestion == DateInterval(start: clock.date(2026, 5, 1, 23, 40), end: clock.date(2026, 5, 2, 7, 10)))
+        #expect(detect(history) == .night(DateInterval(start: clock.date(2026, 5, 1, 23, 40),
+                                                       end: clock.date(2026, 5, 2, 7, 10))))
+    }
+
+    @Test func outcomeFullCoverageWithoutCandidateIsNoSleep() {
+        // Moving all night, with only short still spells.
+        var pairs: [(Date, Bool)] = [(clock.date(2026, 5, 1, 17), false)]
+        var t = clock.date(2026, 5, 1, 19)
+        while t < clock.date(2026, 5, 2, 13) {
+            pairs.append((t, true))
+            pairs.append((t.addingTimeInterval(.minutes(40)), false))
+            t = t.addingTimeInterval(.hours(1))
+        }
+        #expect(detect(records(pairs)) == .noSleep(provisional: false))
+    }
+
+    @Test func outcomeMissingOrSparseHistoryIsNeverNoSleep() {
+        #expect(detect([]) == .undecided)
+        // History starts at 05:00: 9 of 20 hours covered.
+        #expect(detect(records([(clock.date(2026, 5, 2, 5), false)])) == .undecided)
+        // 90% coverage is enough: history from 20:00 covers 18 of 20 hours.
+        #expect(detect(records([(clock.date(2026, 5, 1, 20), false)])) == .noSleep(provisional: false))
+        #expect(detect(records([(clock.date(2026, 5, 1, 20, 5), false)])) == .undecided)
     }
 
     @Test func bridgesBriefMovementButNotLongMovement() {
         let brief = records([(clock.date(2026, 5, 1, 23), true), (clock.date(2026, 5, 2, 3), false),
                              (clock.date(2026, 5, 2, 3, 10), true), (clock.date(2026, 5, 2, 7), false)])
-        #expect(NightSuggester.suggestion(forNightEndingOn: clock.day(2026, 5, 2), records: brief, now: morning,
-                                          calendar: clock.calendar)
-                == DateInterval(start: clock.date(2026, 5, 1, 23), end: clock.date(2026, 5, 2, 7)))
-
-        // 20 min of movement splits the night; the longer 4 h part is suggested.
+        #expect(detect(brief) == .night(DateInterval(start: clock.date(2026, 5, 1, 23), end: clock.date(2026, 5, 2, 7))))
+        // 20 min of movement splits the night; the longer 4 h part is taken.
         let long = records([(clock.date(2026, 5, 1, 23), true), (clock.date(2026, 5, 2, 3), false),
                             (clock.date(2026, 5, 2, 3, 20), true), (clock.date(2026, 5, 2, 7), false)])
-        #expect(NightSuggester.suggestion(forNightEndingOn: clock.day(2026, 5, 2), records: long, now: morning,
-                                          calendar: clock.calendar)
-                == DateInterval(start: clock.date(2026, 5, 1, 23), end: clock.date(2026, 5, 2, 3)))
+        #expect(detect(long) == .night(DateInterval(start: clock.date(2026, 5, 1, 23), end: clock.date(2026, 5, 2, 3))))
     }
 
-    @Test func rejectsShortAndDaytimeStretches() {
-        let short = records([(clock.date(2026, 5, 2, 1), true), (clock.date(2026, 5, 2, 3, 59), false)])
-        #expect(NightSuggester.suggestion(forNightEndingOn: clock.day(2026, 5, 2), records: short, now: morning,
-                                          calendar: clock.calendar) == nil)
-        // A phone left on a desk all evening: long enough, but centred at 20:00.
-        let desk = records([(clock.date(2026, 5, 1, 18), true), (clock.date(2026, 5, 1, 22), false)])
-        #expect(NightSuggester.suggestion(forNightEndingOn: clock.day(2026, 5, 2), records: desk, now: morning,
-                                          calendar: clock.calendar) == nil)
+    @Test func stepsBreakAStillStretch() {
+        let still = records([(clock.date(2026, 5, 1, 23), true), (clock.date(2026, 5, 2, 7), false)])
+        // 30 min of walking at 02:00, while the activity record still says stationary.
+        let walk = (0..<6).map { i in
+            StepSlice(interval: DateInterval(start: clock.date(2026, 5, 2, 2).addingTimeInterval(.minutes(5 * Double(i))),
+                                             duration: .minutes(5)), steps: 40)
+        }
+        #expect(detect(still, steps: walk) == .night(DateInterval(start: clock.date(2026, 5, 2, 2, 30),
+                                                                  end: clock.date(2026, 5, 2, 7))))
+        // Slices with zero steps are not movement.
+        let quiet = walk.map { StepSlice(interval: $0.interval, steps: 0) }
+        #expect(detect(still, steps: quiet) == .night(DateInterval(start: clock.date(2026, 5, 1, 23),
+                                                                   end: clock.date(2026, 5, 2, 7))))
     }
 
-    @Test func clipsToTheSearchWindowAndToNow() {
-        let history = records([(clock.date(2026, 5, 1, 15), true), (clock.date(2026, 5, 2, 9), false)])
-        #expect(NightSuggester.suggestion(forNightEndingOn: clock.day(2026, 5, 2), records: history, now: morning,
-                                          calendar: clock.calendar)
-                == DateInterval(start: clock.date(2026, 5, 1, 18), end: clock.date(2026, 5, 2, 9)))
-
-        let ongoing = records([(clock.date(2026, 5, 1, 23), true)])
-        #expect(NightSuggester.suggestion(forNightEndingOn: clock.day(2026, 5, 2), records: ongoing,
-                                          now: clock.date(2026, 5, 2, 6), calendar: clock.calendar)
-                == DateInterval(start: clock.date(2026, 5, 1, 23), end: clock.date(2026, 5, 2, 6)))
+    @Test func oneHourMinimumAndOvernightMidpoint() {
+        #expect(detect(records([(clock.date(2026, 5, 1, 17), false), (clock.date(2026, 5, 2, 1), true),
+                                (clock.date(2026, 5, 2, 2), false)]))
+                == .night(DateInterval(start: clock.date(2026, 5, 2, 1), end: clock.date(2026, 5, 2, 2))))
+        // A phone on a desk all evening: long enough, but centred at 20:00; the rest of the night is movement.
+        #expect(detect(records([(clock.date(2026, 5, 1, 17), true), (clock.date(2026, 5, 1, 22), false)]))
+                == .noSleep(provisional: false))
     }
 
-    @Test func picksTheLongestQualifyingStretch() {
-        let history = records([(clock.date(2026, 5, 1, 21), true), (clock.date(2026, 5, 2, 0, 30), false),
-                               (clock.date(2026, 5, 2, 1, 30), true), (clock.date(2026, 5, 2, 8), false)])
-        #expect(NightSuggester.suggestion(forNightEndingOn: clock.day(2026, 5, 2), records: history, now: morning,
-                                          calendar: clock.calendar)
-                == DateInterval(start: clock.date(2026, 5, 2, 1, 30), end: clock.date(2026, 5, 2, 8)))
+    @Test func aNightIsLoggedOnlyAfterFifteenMinutesOfMovement() {
+        let history = records([(clock.date(2026, 5, 1, 17), false), (clock.date(2026, 5, 1, 23), true),
+                               (clock.date(2026, 5, 2, 7), false)])
+        #expect(detect(history, now: clock.date(2026, 5, 2, 7, 10)) == .undecided)
+        #expect(detect(history, now: clock.date(2026, 5, 2, 7, 15))
+                == .night(DateInterval(start: clock.date(2026, 5, 1, 23), end: clock.date(2026, 5, 2, 7))))
+        // Still asleep: the stretch is ongoing, so no conclusion yet, and certainly not "no sleep".
+        #expect(detect(records([(clock.date(2026, 5, 1, 17), false), (clock.date(2026, 5, 1, 23), true)]),
+                       now: clock.date(2026, 5, 2, 9, 30)) == .undecided)
+    }
+
+    @Test func provisionalNoSleepIsReplacedByALateStretch() {
+        // Moving all night; the phone is put down at 09:10 and picked up at 10:20. Habitual wake 07:00, so "no sleep"
+        // is provisional from 09:00.
+        let history = records([(clock.date(2026, 5, 1, 17), false), (clock.date(2026, 5, 2, 9, 10), true),
+                               (clock.date(2026, 5, 2, 10, 20), false)])
+        #expect(detect(history, now: clock.date(2026, 5, 2, 8, 59)) == .undecided)
+        #expect(detect(history, now: clock.date(2026, 5, 2, 9, 15)) == .noSleep(provisional: true))
+        #expect(detect(history, now: clock.date(2026, 5, 2, 10, 40))
+                == .night(DateInterval(start: clock.date(2026, 5, 2, 9, 10), end: clock.date(2026, 5, 2, 10, 20))))
     }
 
     @Test func dstSpringForwardStretchIsMeasuredInRealTime() {
-        // 2026-03-08 02:00 EST jumps to 03:00 EDT: 23:30 to 02:20 local is only 1 h 50 min of real time.
-        let history = records([(clock.date(2026, 3, 7, 23, 30), true), (clock.date(2026, 3, 8, 3, 20), false)])
-        #expect(NightSuggester.suggestion(forNightEndingOn: clock.day(2026, 3, 8), records: history,
-                                          now: clock.date(2026, 3, 8, 12), calendar: clock.calendar) == nil)
+        // 2026-03-08 02:00 EST jumps to 03:00 EDT: 01:30 to 03:20 local is only 50 min of real time.
+        let history = records([(clock.date(2026, 3, 7, 17), false), (clock.date(2026, 3, 8, 1, 30), true),
+                               (clock.date(2026, 3, 8, 3, 20), false)])
+        let result = NightDetector.detect(nightEndingOn: clock.day(2026, 3, 8), activity: history, steps: [],
+                                          habitualWake: ClockTime(hour: 7, minute: 0),
+                                          now: clock.date(2026, 3, 8, 15), calendar: clock.calendar)
+        #expect(result == .noSleep(provisional: false))
     }
 }

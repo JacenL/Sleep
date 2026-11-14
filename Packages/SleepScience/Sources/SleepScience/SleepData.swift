@@ -5,19 +5,19 @@ import Foundation
 public struct SleepSample: Sendable, Hashable {
     public enum Kind: Sendable, Hashable { case asleep, inBed, awake }
 
-    /// Where a record came from. Ranks the record in merging (SCIENCE.md section 3, rules 5 and 5a).
+    /// Where a record came from. Ranks the record in merging (SCIENCE.md section 3, rules 5 and 5a, and 3.1).
     public enum Origin: String, Sendable, Hashable, CaseIterable, Codable {
         /// HealthKit, from any app or device. Its `kind` is taken at face value.
         case healthKit
-        /// Bedtime and wake-up logged by the app's Shortcuts actions or its in-app button. Time in bed.
+        /// Bedtime and wake-up logged by the app's Shortcuts actions or its in-app control. Time in bed.
         case automation
-        /// A motion suggestion the user confirmed without editing. Time in bed.
-        case motionConfirmed
+        /// Detected automatically from the phone's motion and step history. Time in bed.
+        case motionDetected
         /// Typed or edited by the user: their stated truth.
         case typed
 
         /// Phone-only sources record time in bed, not time asleep (section 3.1).
-        public var isTimeInBed: Bool { self == .automation || self == .motionConfirmed }
+        public var isTimeInBed: Bool { self == .automation || self == .motionDetected }
     }
 
     public var interval: DateInterval
@@ -80,14 +80,18 @@ public struct SleepDay: Sendable, Hashable {
     public var day: Date
     public var mainSleep: [SleepEpisode]
     public var naps: [SleepEpisode]
-    /// The user said they did not sleep the night ending on this day (SCIENCE.md section 3, rule 7).
+    /// The night ending on this day was not slept (SCIENCE.md section 3, rule 7), said by the user or detected.
     public var noSleepMarked: Bool
+    /// The no-sleep marker came from motion detection (section 3.1), not from the user.
+    public var noSleepDetected: Bool
 
-    public init(day: Date, mainSleep: [SleepEpisode] = [], naps: [SleepEpisode] = [], noSleepMarked: Bool = false) {
+    public init(day: Date, mainSleep: [SleepEpisode] = [], naps: [SleepEpisode] = [], noSleepMarked: Bool = false,
+                noSleepDetected: Bool = false) {
         self.day = day
         self.mainSleep = mainSleep
         self.naps = naps
-        self.noSleepMarked = noSleepMarked
+        self.noSleepMarked = noSleepMarked || noSleepDetected
+        self.noSleepDetected = noSleepDetected
     }
 
     public var episodes: [SleepEpisode] { (mainSleep + naps).sorted { $0.start < $1.start } }
