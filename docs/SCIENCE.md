@@ -82,7 +82,9 @@ HealthKit `sleepAnalysis` samples arrive from several sources and overlap.
    the debt ledger counts it with that day's naps as its only sleep, the
    regularity index treats it as awake, and the habitual schedule ignores
    it. Without this marker a real all-nighter is gap-filled as a normal
-   night.
+   night. Since the 3.1 revision the marker is normally set by motion
+   detection ("no sleep detected"), not by the user; a hand-set marker
+   and a detected one behave identically, and the user can remove either.
 8. **Nap-only days** (decided 2026-11-13). A day on which only naps end
    (no main sleep, no rule-7 marker) does not know its night. The night is
    treated as missing: the model gets a filled habitual night plus the
@@ -93,44 +95,91 @@ HealthKit `sleepAnalysis` samples arrive from several sources and overlap.
 
 ### 3.1 Phone-only sources
 
-- **Automation-logged**: bedtime and wake-up recorded by App Intents that
-  the user triggers from iOS Shortcuts automations (Sleep Focus on/off,
-  alarm stopped) or from the in-app button. Start and end are the moments
-  the automation fired.
-- **Motion-suggested**: the app reads the phone's stored motion history and
-  proposes the longest overnight stationary stretch as a candidate night.
-  It is **only ever a suggestion**: nothing enters the sleep history until
-  the user confirms or adjusts it. A stationary phone is not evidence of
-  sleep (it may be on a desk), so an unconfirmed suggestion is never fed to
-  the model, the ledger, or notifications.
+Revised 2026-11-13 at the owner's direction: tracking is **fully
+automatic**, in the manner of commercial phone-only sleep apps. The user is
+never asked to confirm a night. Wrong nights are corrected afterwards by
+editing. This replaces the earlier "suggest and confirm" design.
 
-Consequence to state in the explainer: time in bed overstates sleep by the
-time taken to fall asleep plus time awake in the night, so on estimated
-nights the debt and energy figures are somewhat optimistic. The size of
-that bias is not known for the individual and the app does not correct for
-it.
+**Evidence status (state this in the explainer).** Phone *usage* (screen
+touches) has published validation against wrist actigraphy for sleep onset
+and wake time (Borger 2019; Cuttone 2017; both `UNVERIFIED`: found by
+search, full text not yet read by the implementer). iOS gives apps no
+readable usage history, so this app cannot use that signal. What it can
+read is stored motion and step history. No published validation of
+motion-stillness as a sleep detector was found. The rule below is therefore
+a **display convention**, recorded in `DisplayConventions.swift`: it must
+not be described as sleep detection or as scientifically validated, and
+every night it produces is labelled "estimated time in bed".
 
-The candidate-detection rule for motion suggestions is a display
-convention (agreed with the user 2026-11-13, recorded in
-`DisplayConventions.swift`). It is not a scientific sleep-detection method
-and must not be described as one. For the night ending on day D:
+Sources, highest rank first (all below hand entries and `asleep*` samples,
+all above HealthKit `inBed`):
+
+1. **Automation-logged**: bedtime and wake-up recorded by App Intents from
+   iOS Shortcuts automations or the in-app control. Optional; the app must
+   work fully without them.
+2. **Motion-detected**: derived from the phone's stored motion and step
+   history with no user action.
+
+**Detection rule for the night ending on day D.** Applied only when D has
+no night data from a higher-ranked source and no hand entry.
 
 - Search motion history from 18:00 on D−1 to 14:00 on D, or to now if
-  earlier. iOS keeps seven days of motion history.
-- Records reported as stationary, or with no estimate (phone off), count
-  as still; every other state counts as movement.
+  earlier. iOS keeps about seven days.
+- Records reported as stationary, or with no estimate (phone off), count as
+  still; every other state counts as movement. Any interval with recorded
+  steps counts as movement.
 - Movement shorter than 15 min between still stretches is bridged.
-- Candidates are still stretches of at least 3 h whose midpoint falls
-  between 22:00 and 10:00 local time. The longest is suggested.
-- A suggestion is offered only when D has no night data (rule 7 marker or
-  main sleep). Its wording says "your phone was still", never "you slept".
+- Candidates are still stretches of at least **1 h** whose midpoint falls
+  between 22:00 and 10:00 local time. The longest is taken as the night.
+- Three outcomes:
 
-Phone usage (screen unlocks) is not used: iOS gives apps no readable
-history of it.
+| Motion history for the window | Result |
+|---|---|
+| A candidate exists | Logged automatically as a motion-detected episode, `quality: .estimated` |
+| History covers the window and there is no candidate | **No sleep detected**: a rule-7 marker with origin "detected". The phone moving all night is treated as evidence the user was awake |
+| No history, or it does not cover the window (permission off, unavailable, gaps) | Missing: gap-filled as in section 4, low-confidence. Absence of data is never read as an all-nighter |
+
+- "Covers the window" (agreed with the user 2026-11-13, a convention):
+  motion history arrives as state changes, so the window counts as covered
+  from the first record onward, phone-off periods included. At least 90 %
+  of the window searched so far must be covered; below that the night is
+  missing.
+- Step history can only be read as totals over a range, so it is read in
+  5-minute slices; a slice with at least one step is movement (agreed with
+  the user 2026-11-13, a convention). Steps and motion share the one Motion
+  & Fitness permission, and iOS keeps about seven days of each.
+- **Timing.** A night is logged once its still stretch has ended and been
+  followed by at least 15 min of movement. "No sleep detected" is
+  provisional from two hours after habitual wake time, so the day's curve
+  reflects it, and is replaced if a candidate later appears before the
+  window closes at 14:00.
+- **Back-fill.** On first run and after any gap in use, every undecided
+  night in the available history is resolved by this rule in one pass.
+  There is no queue of nights awaiting the user.
+- **Corrections.** The user can edit or delete any detected night or
+  remove a detected "no sleep" marker. The result is a hand entry (rule 5)
+  and detection never overwrites it.
+- **Fall-asleep allowance.** An optional setting, default 0 min, that
+  trims the start of automation-logged and motion-detected episodes. It is
+  the user's own statement about themselves, not an estimate by the app;
+  when non-zero the explainer says so.
+- Naps are not detected (rule 8 stands): a phone lying still in the
+  daytime is usually on a desk.
+
+Known failure cases to list in the explainer: lying still but awake counts
+as sleep; a phone left in another room or switched off counts as sleep for
+as long as it is still; sleeping in a moving vehicle is read as no sleep;
+using the phone in bed shortens the detected night.
+
+Consequence: time in bed overstates sleep by the time taken to fall asleep
+plus time awake in the night, so on estimated nights the debt and energy
+figures are somewhat optimistic. The size of that bias is not known for the
+individual and, apart from the user's own fall-asleep allowance, the app
+does not correct for it.
 
 A bedtime logged by a Shortcuts action and still open after 16 h is closed
-as "needs review" and not counted until the user confirms or edits it (a
-display convention: a missed wake-up is likelier than a 16 h sleep).
+and discarded in favour of motion detection for that night (a display
+convention: a missed wake-up is likelier than a 16 h sleep).
 
 ## 4. Alertness model (v1): Three-Process Model
 
@@ -276,6 +325,65 @@ these only from the papers' published equations and parameters, as a second
 `AlertnessModel`, and compare against v1 with the golden tests before
 switching.
 
+### 4.1 Planned evaluation: SAFTE as the schedule model
+
+The owner wants a daily energy schedule with distinct zones (grogginess,
+morning peak, afternoon dip, evening peak, wind-down), as commercial apps
+show, but only if a published model produces them. v1 does not (see the
+literature note above). Before the Today screen is built (ROADMAP M2b),
+evaluate SAFTE (Hursh 2004) as a second `AlertnessModel`.
+
+Why SAFTE: it is published with its equations, was developed for the US
+military and validated against laboratory performance data and railroad
+accident risk, includes sleep inertia and a chronic-restriction term, and
+its output is predicted cognitive effectiveness as a percentage of a
+rested baseline, which is a published quantity that could replace the
+display convention in section 6.
+
+Everything in the next paragraph is `UNVERIFIED`, written from memory by
+the spec's author. Read Hursh 2004 (and the SAFTE chapter or technical
+reports it points to) before using any of it; correct this section from
+the source.
+
+- Reservoir of capacity 2880 units, depleted while awake at a constant
+  rate and refilled in sleep at an intensity that depends on reservoir
+  deficit and circadian phase.
+- Circadian term with a 24 h and a 12 h cosine,
+  `c = cos(2π(T − p)/24) + β·cos(4π(T − p − p′)/24)`, with `p` about 18:00,
+  `p′` about 3 h and `β` about 0.5. The 12 h weight relative to the 24 h
+  term is far larger than in the three-process model, which is why a
+  visible afternoon dip is expected.
+- Effectiveness `E = 100·(R/Rc) + C + I`, where the circadian amplitude
+  grows with reservoir deficit and `I` is a sleep-inertia term decaying
+  over roughly the first hours after waking.
+
+Evaluation procedure:
+
+1. Verify the equations and every parameter against the primary source;
+   report confirmed / corrected / could not check, as in M1.
+2. Implement as `SAFTEModel` behind `AlertnessModel`. Do not alter
+   `ThreeProcessModel`.
+3. Golden tests for whatever the source publishes (worked examples, figure
+   values), plus the existing behavioural tests where they apply.
+4. Extend the `sleep-curve` CLI to print both models side by side for the
+   presets (regular, 6 h, deprived, shifted).
+5. Report to the user, for a regular schedule: which zones each model
+   produces under the section 7 prominence rule, at what times, and where
+   the models disagree. The user chooses the model. If SAFTE cannot be
+   verified from accessible sources, say so and keep v1.
+
+Zones are shown only where the chosen model produces them. No zone is
+drawn in to match another app.
+
+**Melatonin / wind-down window (proposed, `UNVERIFIED`).** Commercial apps
+show a "melatonin window". Dim-light melatonin onset is reported to fall a
+few hours before habitual sleep onset on average, with a spread between
+individuals of several hours (Shekleton 2013 reports a 5 to 6 hour range
+in the phase relationship with bedtime). In M2b, find and read a primary
+source for the average interval, then specify the window in section 7 as
+an approximate, habit-level prompt with its uncertainty stated. Until
+then the 90 min wind-down convention stands.
+
 ## 5. Sleep debt
 
 Laboratory definition: cumulative sleep lost relative to need over a period
@@ -319,6 +427,10 @@ and `now%` as the live value. Copy: "of your rested peak", never "of your
 maximum potential" or anything implying measurement.
 
 ## 7. Events and notifications
+
+The event set below is for v1. It is revisited in M2b (section 4.1): if a
+different model is chosen, this table is rewritten for that model's output
+scale and thresholds before any UI is built on it.
 
 From the predicted curve `A(t)` for the current waking day (wake time to
 habitual bedtime), sampled every 5 minutes:
@@ -431,6 +543,8 @@ was read for Åkerstedt 2004, Ingre 2014, Åkerstedt & Folkard 1995, Phillips
 2017, Goel 2013, Bes 2009 and Shekleton 2013; the others were checked from
 their abstracts.
 
+- Borger JN, Huber R, Ghosh A. Capturing sleep-wake cycles by using day-to-day smartphone touchscreen interactions. NPJ Digit Med. 2019;2:73. (`UNVERIFIED`: full text not read.)
+- Cuttone A, et al. SensibleSleep: a Bayesian model for learning sleep patterns from smartphone events. PLoS One. 2017;12(1):e0169901. (`UNVERIFIED`: full text not read.)
 - Åkerstedt T, Folkard S. Quantitative model for vigilance regulation and its application in transport operations. In: Vallet M, Khardi S, eds. Vigilance et transports. Presses universitaires de Lyon; 1995:199–206.
 - Åkerstedt T, Folkard S. The three-process model of alertness and its extension to performance, sleep latency, and sleep length. Chronobiol Int. 1997;14(2):115–123. (Uses a 1–16 scale.)
 - Åkerstedt T, Folkard S, Portin C. Predictions from the three-process model of alertness. Aviat Space Environ Med. 2004;75(3 Suppl):A75–83.

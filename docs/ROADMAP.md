@@ -48,38 +48,69 @@ verification report.
   histories (regular sleeper, short sleeper, irregular, sparse, empty).
 - HealthKit authorisation flow, anchored queries, observer query with
   background delivery.
-- Manual tracking: start/stop sleep, add/edit/delete an entry, and an
-  explicit "I didn't sleep" entry.
-- **Automatic tracking without a wearable** (the owner has no Apple Watch,
-  so this is the main path, not an extra). See SCIENCE.md section 3.1.
-  - App Intents `Log bedtime` and `Log wake-up`, exposed to Shortcuts and
-    runnable in the background without opening the app. They must be safe
-    against misfires: a second bedtime replaces an open one, a wake-up with
-    no open bedtime is ignored, and an implausibly long open episode is
-    closed as "needs review" instead of being logged.
-  - Motion-suggested nights: a `MotionHistoryProvider` protocol with a
-    CoreMotion implementation and a fake. Before building, read Apple's
-    current documentation for motion-activity history and confirm how far
-    back it goes, what permission it needs, and whether it works on a free
-    development team; report what you find. Add `NSMotionUsageDescription`.
-    Suggestions are stored separately from sleep entries until confirmed.
-  - Update `EpisodeMerger` in the science package for the amended
-    precedence in SCIENCE.md section 3 (rules 5 and 5a), with tests.
-- Each entry records its origin (typed, automation, motion-confirmed,
+- Manual tracking: add/edit/delete an entry, and an "I didn't sleep" entry.
+- App Intents `Log bedtime` and `Log wake-up` for Shortcuts (optional for
+  the user), safe against misfires.
+- Each entry records its origin (typed, automation, motion-detected,
   HealthKit) so the UI can show it and the merger can rank it.
 
-Done when: unit tests cover merging, fixtures, intent misfire cases and the
-suggestion rule; in the simulator, sleep added in the Health app appears in
-a debug list, running each intent from the Shortcuts app creates the
-expected entry, and manual entries persist across relaunch. Motion history
-and real automations can only be confirmed on a physical iPhone: say so in
-the report and list the steps for the user to try.
+### M2 rework — automatic tracking (2026-11-13)
 
-## M3 — Today
+The first M2 build stored a motion *suggestion* for every unlogged night
+and asked the user to confirm each one. The owner rejected this: the list
+is too long and nothing should need confirming. Rebuild to SCIENCE.md
+section 3.1 as revised:
 
-Build the Today screen per `docs/DESIGN.md`, driven by fixtures first, then
-live data. Energy map, headline ring, stat tiles, next-up, empty and
-permission-denied states.
+- Replace suggestions with **automatic detection**: a qualifying still
+  stretch is logged as a motion-detected night; full motion coverage with
+  no stretch sets a detected "no sleep" marker; missing coverage is left
+  to gap filling. Remove the pending-suggestion store, its UI list, and the
+  "needs review" state.
+- Add step history (CMPedometer) as a movement signal. Read Apple's current
+  documentation first for its history depth and permission and report it.
+- Lower the candidate minimum to 1 h; add the provisional "no sleep"
+  timing, one-pass back-fill, the coverage threshold (propose, agree with
+  the user, record as a convention) and the optional fall-asleep allowance.
+- Hand edits always win and are never overwritten by re-detection.
+- Put the detection rule itself in the science package as pure functions
+  over plain motion/step records, so it is unit-tested without CoreMotion.
+- Tests: each row of the 3.1 outcome table; bridging; steps breaking a
+  stretch; provisional marker replaced by a late stretch; back-fill of
+  seven nights producing no pending items; a hand edit surviving
+  re-detection; denied permission never producing "no sleep".
+
+Done when: all of the above tests pass with the earlier M2 tests; in the
+simulator with the fake motion provider, a fresh install shows the past
+week resolved with nothing to confirm; manual entries persist across
+relaunch; Shortcuts intents still create entries. Real motion and step
+history can only be confirmed on a physical iPhone: say so in the report
+and list the steps for the user to try over two or three nights.
+
+## M2b — Schedule model evaluation
+
+Science work, like M1: plan mode, verify before coding. Follow SCIENCE.md
+section 4.1 exactly.
+
+- Verify SAFTE's equations and parameters against the primary sources and
+  report confirmed / corrected / could not check.
+- Implement `SAFTEModel` behind `AlertnessModel`; extend the `sleep-curve`
+  CLI to print both models side by side.
+- Find and read a primary source for the melatonin-onset-to-bedtime
+  interval and propose the wind-down / melatonin window.
+- Report which zones each model produces on a regular schedule and after
+  short sleep. **Stop for the user's choice of model.**
+- Then rewrite SCIENCE.md sections 6 and 7 for the chosen model (zones,
+  thresholds, percent figure) and update the golden tests.
+
+Done when: the user has chosen a model from the side-by-side report, the
+spec matches the choice, and all tests pass. If SAFTE cannot be verified,
+v1 stays and DESIGN.md's zone list simply shows fewer zones.
+
+## M3 — Energy (home screen)
+
+Build the Energy screen per `docs/DESIGN.md`, driven by fixtures first,
+then live data: energy schedule, zone list, current-zone state, figures,
+last-night line, empty and permission-denied states.
 
 Done when: verified in the simulator in dark and light mode with each
 fixture history and at the largest Dynamic Type size.
@@ -110,7 +141,7 @@ Insights screen, "How this is calculated", onboarding, settings, CSV
 export, accessibility pass, app icon.
 
 Done when: a fresh install can be walked from onboarding to a populated
-Today screen with permissions denied and with permissions granted.
+Energy screen with permissions denied and with permissions granted.
 
 ## Later (not scheduled)
 

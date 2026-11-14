@@ -2,7 +2,7 @@
 
 ## Principles
 
-- **One answer per screen.** Today answers "how much energy do I have and
+- **One answer per screen.** Energy answers "how much energy do I have and
   when does it change?". Sleep answers "how have I been sleeping?".
 - **Dark first.** This app is opened at night and on waking. Design in dark
   mode, then verify light mode. No pure white on pure black for large areas.
@@ -46,60 +46,85 @@
 
 ## Screens
 
-Tab bar: **Today**, **Sleep**, **Insights**. Settings is reached from a
-toolbar button on Today.
+**Approach** (owner's direction, 2026-11-13): the app follows the general
+method of commercial energy-schedule sleep apps. Sleep is tracked with no
+effort from the user; the home screen is today's energy schedule, read as
+a sequence of named zones with clock times; sleep debt is the one headline
+number for sleep; history and explanation sit behind those. This is a
+similarity of *method only*. The visual design, names, wording, icons,
+colours and layouts are this app's own (see "Visual language"); never
+copy another product's look, copy or assets. Unlike those apps, every
+figure here traces to SCIENCE.md.
 
-### Today
+Tab bar: **Energy**, **Sleep**, **Insights**. Settings is reached from a
+toolbar button on Energy.
+
+### Energy (home)
 
 Top to bottom:
 
-1. **Headline**: `now%` as a large numeral with "of your rested peak"
-   beneath, inside a thin ring coloured by the energy gradient. Beside it,
-   one line of state: "Rising toward your morning peak, about 10:40".
-2. **Energy map** (the centrepiece): area chart of predicted alertness from
-   today's wake time to tonight's habitual bedtime, extended lightly into
-   the night. A vertical "now" rule. Markers for morning peak, afternoon
-   dip, evening peak, wind-down. Last night's sleep shown as a sleep-hued
-   band on the left edge of the time axis. Scrubbing with a finger shows
-   time and value. The y-axis has no numbers; it has two faint guide labels,
-   "rested peak" and "low".
-3. **Three stat tiles**: Last night (duration, onset–wake), Sleep debt
-   (hours and minutes, with a 14-day trend sparkline), Today's capacity
-   (`today%`).
-4. **Next up**: the next event with a relative time ("Afternoon dip in
-   2 h 10 min").
-5. If awake state is unknown (no sleep recorded for last night): a single
-   prompt card above the low-confidence curve.
-   - With a motion suggestion: "Your phone was still 23:40 to 07:10. Is
-     that when you slept?" with **Yes**, **Adjust** (opens the entry editor
-     pre-filled) and **I didn't sleep**. The wording says "phone was
-     still", never "you slept".
-   - Without one: "When did you sleep?" with **Add** and **I didn't sleep**.
+1. **State line**: the current zone and what comes next, in words:
+   "Morning peak · until about 11:50" then "Afternoon dip from about
+   13:30". This is the first thing read.
+2. **Energy schedule** (the centrepiece): the predicted curve from today's
+   wake time to tonight's habitual bedtime, extended lightly into the
+   night. The curve is divided into its zones, each a labelled segment
+   with a start time on the axis. A vertical "now" rule. Last night's
+   sleep is a sleep-hued band at the left edge. Scrubbing shows time,
+   zone and value. No y-axis numbers; two faint guides, "rested peak" and
+   "low".
+3. **Zone list**: one row per zone in time order, each with a symbol, a
+   name, its time range and one plain line of meaning ("Good window for
+   demanding work"). Past zones are dimmed, the current one highlighted,
+   upcoming ones show a countdown. Tapping a row opens a short
+   explanation with its source.
+4. **Two figures**: now, and today's capacity (per SCIENCE.md section 6 or
+   its M2b replacement), each with an info button.
+5. **Last night line**: one quiet line stating what was recorded and how,
+   with an Edit link: "Last night: 23:40 to 07:10 · detected from phone
+   motion · Edit", or "No sleep detected last night · Edit", or "Last
+   night unknown, using your usual night · Add". It never asks a question
+   and never blocks the screen.
 
-A "Going to sleep" / "I'm awake" button sits in the bottom toolbar. It
-shares its logic with the Shortcuts actions, so a bedtime logged by an
-automation shows the button in its "I'm awake" state. It is hidden when
-HealthKit is supplying nightly asleep data.
+The zones shown are exactly those the chosen model emits (SCIENCE.md
+section 7). If the model produces only a daily peak and a wind-down, the
+schedule shows two zones. Do not add zones for symmetry or to resemble
+another app.
 
-Nights from automations or confirmed motion suggestions carry the
-"estimated" hatching and, in Day detail, a one-line origin: "Logged by
-automation · time in bed" or "Confirmed from phone motion · time in bed".
+There is no confirm list, prompt card, or badge asking the user to verify
+sleep anywhere in the app.
 
 ### Sleep
 
-1. **Segmented control**: Timeline | Month.
-2. **Timeline** (default): one row per day, newest first. Each row is a
+1. **Sleep debt** (headline): hours and minutes as a large numeral with a
+   14-day trend line beneath and "over the last 14 nights" as its label.
+   No verdict words such as "high" or "bad": thresholds for those would be
+   invented. An info button opens the nightly contributions.
+2. **Last night card**: time asleep (or "estimated time in bed"),
+   start to end, origin, against sleep need, with Edit.
+3. **Segmented control**: Timeline | Month.
+4. **Timeline** (default): one row per day, newest first. Each row is a
    24-hour horizontal axis running noon to noon, so a night is one unbroken
    bar; sleep episodes drawn as rounded bars in the sleep hue, naps
    included. Duration at the row's right edge. A faint vertical guide marks
    habitual onset and wake so irregularity is visible at a glance. This is
-   the "daily map".
-3. **Month**: calendar grid. Each day cell holds a filled circle whose fill
+   the "daily map". A detected no-sleep night is an explicit "No sleep"
+   row, visually distinct from a night with no data.
+5. **Month**: calendar grid. Each day cell holds a filled circle whose fill
    level is sleep relative to need (full at or above need), with the
    duration beneath. Days with no data are an empty outline, never zero.
-4. Tapping a day opens **Day detail**: that night's episodes (with stages
-   if HealthKit supplied them, attributed to the source), that day's energy
-   map as it was predicted, and edit/add/delete for manual entries.
+6. Tapping a day opens **Day detail**: that night's episodes (with stages
+   if HealthKit supplied them, attributed to the source), its origin line,
+   that day's energy schedule as it was predicted, and edit/add/delete.
+7. A "+" toolbar button adds a night or nap by hand. A secondary "Going to
+   sleep" / "I'm awake" control lives here for users who want to log
+   explicitly; it shares its logic with the Shortcuts actions.
+
+Estimated nights (automation-logged or motion-detected) carry the
+"estimated" hatching and an origin line: "Detected from phone motion ·
+time in bed" or "Logged by automation · time in bed". Wording for
+detection is always "detected from phone motion", never "you slept" or
+"sleep detected" as a claim.
 
 ### Insights
 
@@ -117,22 +142,22 @@ notification toggles per event type plus quiet hours, data sources
 (HealthKit status, link to the Health app's permissions), **Automatic
 tracking** (see below), export data as CSV, delete all data.
 
-**Automatic tracking** is a short illustrated guide, since the automations
-are created by the user in the Shortcuts app and cannot be installed by
-this app: turn on Sleep Focus with a schedule; add an automation "When
-Sleep Focus turns on → Log bedtime"; add "When my alarm is stopped → Log
-wake-up" (or Sleep Focus turns off); set each to run immediately without
-asking. It shows when each action last ran, so the user can tell the
-automations are working, and has the toggle and permission state for motion
-suggestions.
+**Automatic tracking** shows how nights are being recorded: Motion &
+Fitness permission state with a link to fix it, when detection last ran,
+the optional fall-asleep allowance, and the known failure cases from
+SCIENCE.md section 3.1 in plain words (phone in another room, lying awake,
+sleeping in a vehicle). Below that, an optional short guide to adding
+Shortcuts automations for Sleep Focus and the alarm, for users who want
+bedtime and wake-up logged at the exact moment.
 
 ### Onboarding
 
 Three screens at most: what the app does and that its energy figures are
-predictions; sleep need; permissions (Health, then notifications), each
+predictions; sleep need; permissions, each
 requested at the moment its value is explained. The app must be fully
-usable with both denied. Onboarding ends by offering the Automatic tracking
-guide, skippable.
+usable with both denied. Permissions are Motion & Fitness first (it is what
+makes tracking automatic), then notifications, then Health. Onboarding says
+plainly that the phone should stay within reach of the bed overnight.
 
 ## Copy rules
 

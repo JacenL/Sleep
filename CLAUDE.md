@@ -13,15 +13,35 @@ Read these before touching the matching area. They are the source of truth:
 - `docs/ROADMAP.md` — build order and the definition of done for each
   milestone. Work on one milestone at a time, in order.
 
+## Product direction
+
+The owner wants this app to work like commercial energy-schedule sleep apps
+(RISE is the reference they named) in two respects: how sleep is tracked
+(automatically, from the phone, with no confirmation step) and the general
+UI method (home screen is today's energy schedule as named zones; sleep
+debt is the headline sleep number). Two limits on that:
+
+- **Method, not appearance.** Never copy another app's name, wording, icons,
+  colours, illustrations, screen layouts or assets. The visual design is
+  this app's own, defined in `docs/DESIGN.md`.
+- **Published science only.** Where a commercial app uses an undisclosed
+  formula (debt weighting, sleep-need estimation, the energy curve), do not
+  imitate it. Use a published, verified model, or a clearly labelled
+  convention, per the rigor rules below. A feature that cannot be grounded
+  is left out or shown with its uncertainty, not approximated to look
+  similar.
+
 ## Stack
 
 - Swift 6, SwiftUI, iOS 26 deployment target, Xcode 26. iPhone only.
 - Swift Charts for every chart. SwiftData for local storage.
 - HealthKit (read sleep analysis; write only the user's manual entries).
 - The owner has no Apple Watch or other wearable. Phone-only tracking is the
-  main path: App Intents triggered by Shortcuts automations, plus
-  motion-history suggestions the user confirms (CoreMotion). HealthKit is
-  kept so a wearable added later works with no changes.
+  main path and is fully automatic: nights are detected from the phone's
+  motion and step history (CoreMotion) with nothing for the user to
+  confirm, and corrected by editing afterwards. Shortcuts automations are
+  an optional extra. HealthKit is kept so a wearable added later works with
+  no changes.
 - UserNotifications, local only. No push, no server.
 - No third-party dependencies. If one seems necessary, stop and ask.
 - XcodeGen: `project.yml` is the source of truth for the Xcode project.
@@ -33,7 +53,7 @@ Read these before touching the matching area. They are the source of truth:
 ```
 project.yml                 XcodeGen spec
 App/                        app target: SwiftUI views, view models, app wiring
-  Features/Today/           energy curve, % of rested peak, debt, next event
+  Features/Today/           the Energy home screen: schedule, zones, figures
   Features/Sleep/           calendar heat map, 24h timeline, entry editor
   Features/Insights/        trends, regularity, how-this-is-calculated
   Features/Settings/
