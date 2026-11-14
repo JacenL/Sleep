@@ -12,6 +12,12 @@ final class AppEnvironment {
            let history = FixtureSleepStore.History(rawValue: name) {
             return .preview(history)
         }
+        // `-fakeMotion YES` runs a fresh, in-memory install on an invented week of phone motion, since the
+        // simulator has no motion hardware.
+        if UserDefaults.standard.bool(forKey: "fakeMotion") {
+            return AppEnvironment(container: Persistence.inMemory(), healthKit: nil,
+                                  motion: FakeMotionHistoryProvider.sampleWeek(endingAt: .now, calendar: .current))
+        }
         #endif
         return AppEnvironment(container: Persistence.shared, healthKit: HealthKitSleepStore(),
                               motion: CoreMotionHistoryProvider())
@@ -39,6 +45,15 @@ final class AppEnvironment {
         context.insert(created)
         try? context.save()
         return created
+    }
+
+    /// Discards stale bedtimes and resolves every recent night from motion history. Safe to call often.
+    func runDetection(now: Date = .now, calendar: Calendar = .current) async throws {
+        try manual.discardStaleOpenEntries(now: now)
+        try await NightDetectionService(provider: motion, manualStore: manual, combined: combined)
+            .run(now: now, calendar: calendar)
+        if motion.mayRead { settings().lastDetectionRun = now }
+        try container.mainContext.save()
     }
 
     /// Environment for previews and tests: in-memory storage, no HealthKit, scripted motion.

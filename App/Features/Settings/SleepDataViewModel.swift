@@ -20,6 +20,7 @@ final class SleepDataViewModel {
         let day: Date
         let episodes: [EpisodeRow]
         let noSleepMarked: Bool
+        let noSleepDetected: Bool
         let total: TimeInterval
     }
 
@@ -32,17 +33,17 @@ final class SleepDataViewModel {
 
     private(set) var days: [DayRow] = []
     private(set) var entries: [SleepEntry] = []
-    private(set) var suggestions: [MotionSuggestion] = []
-    private(set) var needsReview: [SleepEntry] = []
     private(set) var openBedtime: Date?
     private(set) var healthAccess: HealthKitSleepStore.AccessState = .unavailable
     private(set) var motionAuthorization: MotionAuthorization = .notDetermined
     private(set) var motionAvailable = false
+    private(set) var lastDetectionRun: Date?
     private(set) var hasLoaded = false
-    var motionSuggestionsEnabled = false {
+    /// The user's fall-asleep allowance in minutes (SCIENCE.md 3.1).
+    var fallAsleepMinutes = 0 {
         didSet {
-            guard hasLoaded, oldValue != motionSuggestionsEnabled else { return }
-            env.settings().motionSuggestionsEnabled = motionSuggestionsEnabled
+            guard hasLoaded, oldValue != fallAsleepMinutes else { return }
+            env.settings().fallAsleepMinutes = fallAsleepMinutes
             Task { await load() }
         }
     }
@@ -59,29 +60,26 @@ final class SleepDataViewModel {
     var lastNight: Date { calendar.startOfDay(for: .now) }
     var lastNightMarkedNoSleep: Bool { days.first { $0.day == lastNight }?.noSleepMarked ?? false }
 
+    /// Detection runs on every load, so opening the screen resolves the past week with nothing to confirm.
     func load(now: Date = .now) async {
         do {
             let manual = env.manual
-            try manual.reviewStaleOpenEntries(now: now)
+            try await env.runDetection(now: now, calendar: calendar)
             if let healthAccessOverride {
                 healthAccess = healthAccessOverride
             } else {
                 healthAccess = await env.healthKit?.accessState() ?? .unavailable
             }
+            let settings = env.settings()
             motionAvailable = env.motion.isAvailable
-            motionSuggestionsEnabled = env.settings().motionSuggestionsEnabled
-
-            let history = try await env.combined.history(days: Self.dayCount, endingAt: now, calendar: calendar)
-            if motionSuggestionsEnabled {
-                try await MotionSuggestionService(provider: env.motion, manualStore: manual)
-                    .refresh(days: history.days, now: now, calendar: calendar)
-            }
             motionAuthorization = env.motion.authorization
+            lastDetectionRun = settings.lastDetectionRun
+            fallAsleepMinutes = settings.fallAsleepMinutes
 
+            let history = try await env.combined.history(days: Self.dayCount, endingAt: now, calendar: calendar,
+                                                         fallAsleepAllowance: Double(settings.fallAsleepMinutes) * 60)
             days = history.days.reversed().map(dayRow)
-            entries = try manual.entries().filter { $0.status != .needsReview }
-            needsReview = try manual.entriesNeedingReview()
-            suggestions = try manual.pendingSuggestions()
+            entries = try manual.entries()
             openBedtime = try manual.openEntry()?.start
             hasLoaded = true
         } catch {
@@ -96,7 +94,7 @@ final class SleepDataViewModel {
                               isNap: day.naps.contains(episode), isEstimated: episode.quality == .estimated,
                               originText: Self.originText(episode.origins))
                },
-               noSleepMarked: day.noSleepMarked, total: day.totalSleep)
+               noSleepMarked: day.noSleepMarked, noSleepDetected: day.noSleepDetected, total: day.totalSleep)
     }
 
     static func originText(_ origins: Set<SleepSample.Origin>) -> String {
@@ -104,7 +102,7 @@ final class SleepDataViewModel {
             switch origin {
             case .healthKit: "Health"
             case .automation: "Logged by automation · time in bed"
-            case .motionConfirmed: "Confirmed from phone motion · time in bed"
+            case .motionDetected: "Detected from phone motion · time in bed"
             case .typed: "Entered by you"
             }
         }.joined(separator: " + ")
@@ -162,17 +160,5 @@ final class SleepDataViewModel {
                 try env.manual.unmarkNoSleep(nightEndingOn: day)
             }
         }
-    }
-
-    func confirm(_ suggestion: MotionSuggestion) async {
-        await perform { try env.manual.confirm(suggestion) }
-    }
-
-    func adjust(_ suggestion: MotionSuggestion, start: Date, end: Date) async {
-        await perform { try env.manual.adjust(suggestion, start: start, end: end) }
-    }
-
-    func rejectAsNoSleep(_ suggestion: MotionSuggestion) async {
-        await perform { try env.manual.rejectAsNoSleep(suggestion) }
     }
 }

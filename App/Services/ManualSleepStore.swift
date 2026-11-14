@@ -2,12 +2,12 @@ import Foundation
 import SwiftData
 import SleepScience
 
-/// Sleep the app records itself, in SwiftData: typed entries, Shortcuts/button logging, confirmed motion
-/// suggestions and "I didn't sleep" marks.
+/// Sleep the app records itself, in SwiftData: typed entries, Shortcuts/in-app logging, motion-detected nights and
+/// "no sleep" marks (said by the user or detected).
 @MainActor
 final class ManualSleepStore: SleepStore {
     enum BedtimeResult: Equatable { case started, replacedOpenBedtime }
-    enum WakeResult: Equatable { case logged, needsReview, ignoredNoOpenBedtime }
+    enum WakeResult: Equatable { case logged, discardedTooLong, ignoredNoOpenBedtime }
 
     /// Held so the context's container outlives every use of the context.
     let container: ModelContainer
@@ -30,18 +30,22 @@ final class ManualSleepStore: SleepStore {
             .filter { $0.status == .complete }
             .compactMap { entry -> SleepSample? in
                 guard let span = entry.interval, span.intersects(interval) else { return nil }
-                // Typed entries count as sleep; phone-only origins as time in bed (SCIENCE.md rules 5, 5a).
+                // Typed entries count as sleep; phone-only origins as time in bed (SCIENCE.md rules 5, 5a, 3.1).
                 return SleepSample(interval: span, kind: entry.origin == .typed ? .asleep : .inBed,
                                    source: Bundle.main.bundleIdentifier ?? "Sleep", origin: entry.origin)
             }
         let cal = calendar()
-        let days = try context.fetch(FetchDescriptor<NoSleepMark>())
-            .compactMap { $0.day(in: cal) }
-            .filter { day in
-                let end = cal.date(byAdding: .day, value: 1, to: day)!
-                return day < interval.end && end > interval.start
+        var records = SleepRecords(samples: samples)
+        for mark in try marks() {
+            guard let day = mark.day(in: cal), let end = cal.date(byAdding: .day, value: 1, to: day),
+                  day < interval.end, end > interval.start else { continue }
+            if mark.isDetected {
+                records.detectedNoSleepDays.insert(day)
+            } else {
+                records.noSleepDays.insert(day)
             }
-        return SleepRecords(samples: samples, noSleepDays: Set(days))
+        }
+        return records
     }
 
     /// All entries, newest first.
@@ -53,9 +57,24 @@ final class ManualSleepStore: SleepStore {
         try entries().first { $0.status == .open }
     }
 
+    private func marks() throws -> [NoSleepMark] {
+        try context.fetch(FetchDescriptor<NoSleepMark>())
+    }
+
+    /// Nights the user marked "I didn't sleep", newest first.
     func noSleepDays() throws -> [Date] {
         let cal = calendar()
-        return try context.fetch(FetchDescriptor<NoSleepMark>()).compactMap { $0.day(in: cal) }.sorted(by: >)
+        return try marks().filter { !$0.isDetected }.compactMap { $0.day(in: cal) }.sorted(by: >)
+    }
+
+    /// Nights detection marked "no sleep", newest first.
+    func detectedNoSleepDays() throws -> [Date] {
+        let cal = calendar()
+        return try marks().filter(\.isDetected).compactMap { $0.day(in: cal) }.sorted(by: >)
+    }
+
+    private func night(of entry: SleepEntry) -> Date? {
+        entry.end.map { calendar().startOfDay(for: $0) }
     }
 
     // MARK: Typed entries
@@ -64,64 +83,73 @@ final class ManualSleepStore: SleepStore {
     func add(start: Date, end: Date, now: Date = .now) throws -> SleepEntry {
         let entry = SleepEntry(start: start, end: max(start, end), origin: .typed, status: .complete, now: now)
         context.insert(entry)
-        try clearNoSleepMark(ifMainSleep: entry)
+        try clearNoSleepMarks(ifMainSleep: entry)
         try context.save()
         return entry
     }
 
-    /// Any edit makes the entry the user's stated truth (SCIENCE.md rule 5a, last sentence).
+    /// Any edit makes the entry the user's stated truth, which detection never overwrites (SCIENCE.md 3.1).
     func update(_ entry: SleepEntry, start: Date, end: Date, now: Date = .now) throws {
         entry.start = start
         entry.end = max(start, end)
         entry.origin = .typed
         entry.status = .complete
         entry.updatedAt = now
-        try clearNoSleepMark(ifMainSleep: entry)
+        try clearNoSleepMarks(ifMainSleep: entry)
         try context.save()
     }
 
+    /// Deleting a detected night is a correction: detection never fills that night again.
     func delete(_ entry: SleepEntry) throws {
+        if entry.origin == .motionDetected, let night = night(of: entry) {
+            try suppressDetection(nightEndingOn: night)
+        }
         context.delete(entry)
         try context.save()
     }
 
-    // MARK: "I didn't sleep"
+    // MARK: "No sleep"
 
     func markNoSleep(nightEndingOn day: Date) throws {
         let cal = calendar()
         let start = cal.startOfDay(for: day)
-        guard try !noSleepDays().contains(start) else { return }
+        for mark in try marks() where mark.day(in: cal) == start {
+            if !mark.isDetected { return }
+            context.delete(mark)
+        }
         context.insert(NoSleepMark(day: start, calendar: cal))
         try context.save()
     }
 
+    /// Removing a detected mark is a correction: detection never marks that night again.
     func unmarkNoSleep(nightEndingOn day: Date) throws {
         let cal = calendar()
         let start = cal.startOfDay(for: day)
-        for mark in try context.fetch(FetchDescriptor<NoSleepMark>()) where mark.day(in: cal) == start {
+        for mark in try marks() where mark.day(in: cal) == start {
+            if mark.isDetected { try suppressDetection(nightEndingOn: start) }
             context.delete(mark)
         }
         try context.save()
     }
 
-    /// The most recent statement wins: recording main sleep for a night removes an earlier "I didn't sleep".
-    private func clearNoSleepMark(ifMainSleep entry: SleepEntry) throws {
+    /// The most recent statement wins: recording main sleep for a night removes any "no sleep" mark on it.
+    private func clearNoSleepMarks(ifMainSleep entry: SleepEntry) throws {
         guard let span = entry.interval else { return }
         let cal = calendar()
         let episode = SleepEpisode(fragments: [span], quality: .manual, origins: [entry.origin])
         guard !DayAssigner.isNap(episode, in: cal) else { return }
         let day = DayAssigner.day(of: episode, in: cal)
-        for mark in try context.fetch(FetchDescriptor<NoSleepMark>()) where mark.day(in: cal) == day {
+        for mark in try marks() where mark.day(in: cal) == day {
             context.delete(mark)
         }
     }
 
-    // MARK: Bedtime and wake-up (Shortcuts actions and the in-app button share this)
+    // MARK: Bedtime and wake-up (Shortcuts actions and the in-app control share this)
 
     /// A second bedtime replaces an open one, since the first was a misfire or a false start.
     @discardableResult
     func logBedtime(at time: Date) throws -> BedtimeResult {
-        try reviewStaleOpenEntries(now: time)
+        try discardStaleOpenEntries(now: time)
         if let open = try openEntry() {
             open.start = time
             open.updatedAt = time
@@ -133,91 +161,83 @@ final class ManualSleepStore: SleepStore {
         return .started
     }
 
-    /// A wake-up with no open bedtime is ignored; one after an implausibly long open episode is set aside
-    /// for review instead of being counted.
+    /// A wake-up with no open bedtime is ignored; one after an implausibly long open episode discards it, leaving
+    /// the night to motion detection (SCIENCE.md 3.1).
     @discardableResult
     func logWakeUp(at time: Date) throws -> WakeResult {
         guard let open = try openEntry(), time > open.start else { return .ignoredNoOpenBedtime }
+        if time.timeIntervalSince(open.start) > DisplayConventions.openEpisodeDiscardThreshold {
+            context.delete(open)
+            try context.save()
+            return .discardedTooLong
+        }
         open.end = time
+        open.status = .complete
         open.updatedAt = time
-        let tooLong = time.timeIntervalSince(open.start) > DisplayConventions.openEpisodeReviewThreshold
-        open.status = tooLong ? .needsReview : .complete
-        if !tooLong { try clearNoSleepMark(ifMainSleep: open) }
+        try clearDetection(nightEndingOn: calendar().startOfDay(for: time))
+        try clearNoSleepMarks(ifMainSleep: open)
         try context.save()
-        return tooLong ? .needsReview : .logged
+        return .logged
     }
 
-    /// Closes open bedtimes older than the review threshold, so a missed wake-up never becomes a huge night.
-    func reviewStaleOpenEntries(now: Date) throws {
+    func discardStaleOpenEntries(now: Date) throws {
         var changed = false
         for entry in try entries() where entry.status == .open
-            && now.timeIntervalSince(entry.start) > DisplayConventions.openEpisodeReviewThreshold {
-            entry.status = .needsReview
-            entry.updatedAt = now
+            && now.timeIntervalSince(entry.start) > DisplayConventions.openEpisodeDiscardThreshold {
+            context.delete(entry)
             changed = true
         }
         if changed { try context.save() }
     }
 
-    func entriesNeedingReview() throws -> [SleepEntry] {
-        try entries().filter { $0.status == .needsReview }
-    }
+    // MARK: Motion detection results
 
-    // MARK: Motion suggestions
-
-    func pendingSuggestions() throws -> [MotionSuggestion] {
-        try context.fetch(FetchDescriptor<MotionSuggestion>(sortBy: [SortDescriptor(\.start, order: .reverse)]))
-            .filter { $0.status == .pending }
-    }
-
-    /// "Yes": the stretch becomes a time-in-bed entry, still marked as coming from phone motion.
-    func confirm(_ suggestion: MotionSuggestion, now: Date = .now) throws {
-        let entry = SleepEntry(start: suggestion.start, end: suggestion.end, origin: .motionConfirmed,
-                               status: .complete, now: now)
-        context.insert(entry)
-        suggestion.status = .confirmed
-        try clearNoSleepMark(ifMainSleep: entry)
-        try context.save()
-    }
-
-    /// "Adjust": the edited times are the user's own statement.
-    func adjust(_ suggestion: MotionSuggestion, start: Date, end: Date, now: Date = .now) throws {
-        suggestion.status = .confirmed
-        try add(start: start, end: end, now: now)
-    }
-
-    /// "I didn't sleep" on a suggestion card.
-    func rejectAsNoSleep(_ suggestion: MotionSuggestion) throws {
-        suggestion.status = .dismissed
-        try markNoSleep(nightEndingOn: suggestion.end)
-    }
-
-    /// Records a suggestion for the night it ends on. A pending one for the same night is updated (the night
-    /// may still have been in progress last time); a confirmed or dismissed one is never offered again.
-    func storeSuggestion(_ interval: DateInterval) throws {
+    func isDetectionSuppressed(nightEndingOn day: Date) throws -> Bool {
         let cal = calendar()
-        let night = cal.startOfDay(for: interval.end)
-        let sameNight = try context.fetch(FetchDescriptor<MotionSuggestion>())
-            .filter { cal.startOfDay(for: $0.end) == night }
-        if let pending = sameNight.first(where: { $0.status == .pending }) {
-            pending.start = interval.start
-            pending.end = interval.end
-        } else if sameNight.isEmpty {
-            context.insert(MotionSuggestion(interval: interval))
-        } else {
-            return
+        let start = cal.startOfDay(for: day)
+        return try context.fetch(FetchDescriptor<DetectionSuppression>()).contains { $0.day(in: cal) == start }
+    }
+
+    private func suppressDetection(nightEndingOn day: Date) throws {
+        guard try !isDetectionSuppressed(nightEndingOn: day) else { return }
+        context.insert(DetectionSuppression(day: day, calendar: calendar()))
+    }
+
+    /// Whether a final detection is already stored for the night, so re-detection leaves it alone. This also keeps
+    /// a decided night from being lost when its motion history ages out after seven days.
+    func hasFinalDetection(nightEndingOn day: Date) throws -> Bool {
+        let cal = calendar()
+        let start = cal.startOfDay(for: day)
+        if try marks().contains(where: { $0.isDetected && $0.detectionFinal && $0.day(in: cal) == start }) { return true }
+        return try entries().contains { $0.origin == .motionDetected && $0.detectionFinal && night(of: $0) == start }
+    }
+
+    /// Removes any detection stored for the night (a detected entry or detected mark). Hand entries are untouched.
+    func clearDetection(nightEndingOn day: Date) throws {
+        let cal = calendar()
+        let start = cal.startOfDay(for: day)
+        for mark in try marks() where mark.isDetected && mark.day(in: cal) == start {
+            context.delete(mark)
+        }
+        for entry in try entries() where entry.origin == .motionDetected && night(of: entry) == start {
+            context.delete(entry)
+        }
+    }
+
+    /// Replaces whatever detection had stored for the night with `detection`.
+    func store(_ detection: NightDetection, nightEndingOn day: Date, final: Bool, now: Date) throws {
+        let cal = calendar()
+        try clearDetection(nightEndingOn: day)
+        switch detection {
+        case .night(let interval):
+            context.insert(SleepEntry(start: interval.start, end: interval.end, origin: .motionDetected,
+                                      status: .complete, now: now, detectionFinal: final))
+        case .noSleep(let provisional):
+            context.insert(NoSleepMark(day: cal.startOfDay(for: day), calendar: cal, isDetected: true,
+                                       detectionFinal: final && !provisional))
+        case .undecided:
+            break
         }
         try context.save()
-    }
-
-    /// Withdraws pending suggestions for nights that now have night data from any source.
-    func withdrawSuggestions(forNightsWithData days: Set<Date>) throws {
-        let cal = calendar()
-        var changed = false
-        for suggestion in try pendingSuggestions() where days.contains(cal.startOfDay(for: suggestion.end)) {
-            suggestion.status = .dismissed
-            changed = true
-        }
-        if changed { try context.save() }
     }
 }

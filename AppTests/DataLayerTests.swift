@@ -144,28 +144,27 @@ struct BedtimeLoggingTests {
         #expect(try store.entries().count == 1)
     }
 
-    @Test func implausiblyLongEpisodeNeedsReviewAndIsNotCounted() async throws {
+    @Test func implausiblyLongEpisodeIsDiscarded() async throws {
         let store = makeStore()
         try store.logBedtime(at: date(5, 1, 23))
-        #expect(try store.logWakeUp(at: date(5, 2, 17)) == .needsReview)
-        #expect(try store.entriesNeedingReview().count == 1)
-        #expect(try store.currentRecords(in: DateInterval(start: date(5, 1, 0), end: date(5, 3, 0))).samples.isEmpty)
+        #expect(try store.logWakeUp(at: date(5, 2, 17)) == .discardedTooLong)
+        #expect(try store.entries().isEmpty)
     }
 
-    @Test func staleOpenBedtimeIsClosedForReviewBeforeANewOne() async throws {
+    @Test func staleOpenBedtimeIsDiscardedBeforeANewOne() async throws {
         let store = makeStore()
         try store.logBedtime(at: date(5, 1, 23))
         #expect(try store.logBedtime(at: date(5, 2, 23)) == .started)
-        #expect(try store.entriesNeedingReview().count == 1)
+        #expect(try store.entries().count == 1)
         #expect(try store.openEntry()?.start == date(5, 2, 23))
     }
 
     @Test func editingAnEntryMakesItTyped() async throws {
         let store = makeStore()
         try store.logBedtime(at: date(5, 1, 23))
-        try store.logWakeUp(at: date(5, 2, 17))
-        let entry = try #require(try store.entriesNeedingReview().first)
-        try store.update(entry, start: date(5, 1, 23), end: date(5, 2, 7))
+        try store.logWakeUp(at: date(5, 2, 7))
+        let entry = try #require(try store.entries().first)
+        try store.update(entry, start: date(5, 1, 23, 30), end: date(5, 2, 7))
         #expect(entry.origin == .typed)
         #expect(entry.status == .complete)
     }
@@ -181,68 +180,134 @@ struct BedtimeLoggingTests {
 }
 
 @MainActor
-struct MotionSuggestionTests {
-    private let stillNight = [MotionRecord(start: date(5, 1, 18), isStill: false),
-                              MotionRecord(start: date(5, 1, 23, 40), isStill: true),
-                              MotionRecord(start: date(5, 2, 7, 10), isStill: false)]
-
-    private func refresh(_ store: ManualSleepStore, days: [SleepDay] = [], now: Date = date(5, 2, 12),
-                         history: [MotionRecord]? = nil) async throws {
-        let provider = FakeMotionHistoryProvider(history: history ?? stillNight)
-        try await MotionSuggestionService(provider: provider, manualStore: store)
-            .refresh(days: days, now: now, calendar: calendar)
+struct NightDetectionTests {
+    /// Moving by day, still 23:00–07:00 each night, for the week before `now` on 9 May.
+    private func week(skippingNight skipped: Int? = nil) -> [MotionRecord] {
+        var records: [MotionRecord] = []
+        for d in 1...9 {
+            records.append(MotionRecord(start: date(5, d, 8), isStill: false))
+            if d != skipped { records.append(MotionRecord(start: date(5, d, 23), isStill: true)) }
+        }
+        return records.filter { $0.start < date(5, 9, 15) }
     }
 
-    @Test func suggestsANightWithNoDataAndKeepsItOutOfTheRecords() async throws {
-        let store = makeStore()
-        try await refresh(store)
-        let suggestion = try #require(try store.pendingSuggestions().first)
-        #expect(suggestion.interval == DateInterval(start: date(5, 1, 23, 40), end: date(5, 2, 7, 10)))
-        #expect(try store.currentRecords(in: DateInterval(start: date(5, 1, 0), end: date(5, 3, 0))).samples.isEmpty)
+    @MainActor
+    private struct Rig {
+        let store: ManualSleepStore
+        let provider: FakeMotionHistoryProvider
+        let combined: CombinedSleepStore
+
+        func run(at now: Date) async throws {
+            try await NightDetectionService(provider: provider, manualStore: store, combined: combined)
+                .run(now: now, calendar: calendar)
+        }
+
+        func night(_ month: Int, _ d: Int) throws -> (entry: SleepEntry?, detectedNoSleep: Bool) {
+            let entry = try store.entries().first { $0.end.map(calendar.startOfDay(for:)) == day(month, d) }
+            return (entry, try store.detectedNoSleepDays().contains(day(month, d)))
+        }
     }
 
-    @Test func doesNotSuggestForANightThatHasDataOrIsMarked() async throws {
+    private func rig(_ history: [MotionRecord], others: [any SleepStore] = []) -> Rig {
         let store = makeStore()
-        try await refresh(store, days: [SleepDay(day: day(5, 2), noSleepMarked: true)])
-        #expect(try store.pendingSuggestions().isEmpty)
+        return Rig(store: store, provider: FakeMotionHistoryProvider(history: history),
+                   combined: CombinedSleepStore([store] + others))
     }
 
-    @Test func confirmingCreatesAMotionConfirmedEntry() async throws {
-        let store = makeStore()
-        try await refresh(store)
-        try store.confirm(try #require(try store.pendingSuggestions().first))
-        let samples = try store.currentRecords(in: DateInterval(start: date(5, 1, 0), end: date(5, 3, 0))).samples
-        #expect(samples.map(\.origin) == [.motionConfirmed])
-        #expect(try store.pendingSuggestions().isEmpty)
-        // Not offered again on the next refresh.
-        try await refresh(store)
-        #expect(try store.pendingSuggestions().isEmpty)
+    @Test func backFillResolvesEveryNightOfTheWeekInOnePass() async throws {
+        // Night ending 6 May moves throughout (records continue every evening, so coverage is full).
+        var history = week(skippingNight: 5)
+        history.append(MotionRecord(start: date(5, 5, 23, 30), isStill: false))
+        history.sort { $0.start < $1.start }
+        let r = rig(history)
+        try await r.run(at: date(5, 9, 15))
+        for d in 3...9 where d != 6 {
+            let night = try r.night(5, d)
+            #expect(night.entry?.origin == .motionDetected, "night ending 5 May \(d)")
+            #expect(night.entry?.interval == DateInterval(start: date(5, d - 1, 23), end: date(5, d, 8)))
+            #expect(night.entry?.detectionFinal == true)
+        }
+        #expect(try r.night(5, 6).detectedNoSleep)
+        // Nothing is waiting for the user: every night is an entry or a marker, and re-running changes nothing.
+        let count = try r.store.entries().count
+        try await r.run(at: date(5, 9, 16))
+        #expect(try r.store.entries().count == count)
     }
 
-    @Test func rejectingMarksTheNightAsNotSlept() async throws {
-        let store = makeStore()
-        try await refresh(store)
-        try store.rejectAsNoSleep(try #require(try store.pendingSuggestions().first))
-        #expect(try store.noSleepDays() == [day(5, 2)])
+    @Test func handEditSurvivesReDetection() async throws {
+        let r = rig(week())
+        try await r.run(at: date(5, 9, 15))
+        let detected = try #require(try r.night(5, 8).entry)
+        try r.store.update(detected, start: date(5, 7, 22, 30), end: date(5, 8, 6, 45))
+        try await r.run(at: date(5, 9, 16))
+        let nights = try r.store.entries().filter { $0.end.map(calendar.startOfDay(for:)) == day(5, 8) }
+        #expect(nights.count == 1)
+        #expect(nights[0].origin == .typed)
+        #expect(nights[0].start == date(5, 7, 22, 30))
     }
 
-    @Test func aNightInProgressIsUpdatedLater() async throws {
-        let store = makeStore()
-        let ongoing = [MotionRecord(start: date(5, 1, 23), isStill: true)]
-        try await refresh(store, now: date(5, 2, 4), history: ongoing)
-        #expect(try store.pendingSuggestions().first?.end == date(5, 2, 4))
-        try await refresh(store, now: date(5, 2, 12), history: ongoing + [MotionRecord(start: date(5, 2, 7), isStill: false)])
-        #expect(try store.pendingSuggestions().count == 1)
-        #expect(try store.pendingSuggestions().first?.end == date(5, 2, 7))
+    @Test func deletingADetectedNightOrMarkerIsNeverUndone() async throws {
+        let r = rig(week(skippingNight: 5))
+        try await r.run(at: date(5, 9, 15))
+        try r.store.delete(try #require(try r.night(5, 8).entry))
+        try r.store.unmarkNoSleep(nightEndingOn: day(5, 6))
+        try await r.run(at: date(5, 9, 16))
+        #expect(try r.night(5, 8).entry == nil)
+        #expect(try !r.night(5, 6).detectedNoSleep)
     }
 
-    @Test func isWithdrawnWhenTheNightGetsDataElsewhere() async throws {
-        let store = makeStore()
-        try await refresh(store)
-        let night = SleepEpisode(fragments: [DateInterval(start: date(5, 1, 23), end: date(5, 2, 7))], quality: .recorded,
-                                 origins: [.healthKit])
-        try await refresh(store, days: [SleepDay(day: day(5, 2), mainSleep: [night])])
-        #expect(try store.pendingSuggestions().isEmpty)
+    @Test func deniedOrUnavailableMotionNeverProducesNoSleep() async throws {
+        for setup in [{ (p: FakeMotionHistoryProvider) in p.authorization = .denied },
+                      { (p: FakeMotionHistoryProvider) in p.isAvailable = false }] {
+            let r = rig([])
+            setup(r.provider)
+            try await r.run(at: date(5, 9, 15))
+            #expect(try r.store.entries().isEmpty)
+            #expect(try r.store.detectedNoSleepDays().isEmpty)
+        }
+        // Allowed but with no history at all: missing, not an all-nighter.
+        let empty = rig([])
+        try await empty.run(at: date(5, 9, 15))
+        #expect(try empty.store.detectedNoSleepDays().isEmpty)
+    }
+
+    @Test func provisionalNoSleepIsReplacedByALateStretch() async throws {
+        // Moving all night into 9 May; the phone lies still 09:10–10:20. With no stored nights yet the habitual wake
+        // is the default 07:00, so "no sleep" is provisional from 09:00.
+        let history = week().filter { $0.start < date(5, 8, 23) } + [MotionRecord(start: date(5, 9, 9, 10), isStill: true),
+                                                                       MotionRecord(start: date(5, 9, 10, 20), isStill: false)]
+        let r = rig(history)
+        r.provider.history = history.filter { $0.start < date(5, 9, 9, 5) }
+        try await r.run(at: date(5, 9, 9, 5))
+        #expect(try r.night(5, 9).detectedNoSleep)
+        r.provider.history = history
+        try await r.run(at: date(5, 9, 10, 40))
+        #expect(try !r.night(5, 9).detectedNoSleep)
+        #expect(try r.night(5, 9).entry?.interval == DateInterval(start: date(5, 9, 9, 10), end: date(5, 9, 10, 20)))
+    }
+
+    @Test func higherRankedDataReplacesADetection() async throws {
+        let r = rig(week())
+        try await r.run(at: date(5, 9, 15))
+        let health = StubStore([SleepSample(start: date(5, 7, 23, 30), end: date(5, 8, 6), kind: .asleep, source: "x")])
+        let ranked = Rig(store: r.store, provider: r.provider, combined: CombinedSleepStore([r.store, health]))
+        try await ranked.run(at: date(5, 9, 16))
+        #expect(try r.night(5, 8).entry == nil)
+        // A typed entry for the night does the same.
+        try r.store.add(start: date(5, 8, 23), end: date(5, 9, 7))
+        try await r.run(at: date(5, 9, 17))
+        #expect(try r.store.entries().filter { $0.end.map(calendar.startOfDay(for:)) == day(5, 9) }.map(\.origin)
+                == [.typed])
+    }
+
+    @Test func automationWakeUpReplacesTheNightsDetection() async throws {
+        let r = rig(week())
+        try await r.run(at: date(5, 9, 15))
+        try r.store.logBedtime(at: date(5, 9, 23))
+        // Pretend the 9 May night was detected, then the user's automation logs that night.
+        try r.store.logWakeUp(at: date(5, 10, 7))
+        #expect(try r.store.entries().filter { $0.end.map(calendar.startOfDay(for:)) == day(5, 10) }.map(\.origin)
+                == [.automation])
     }
 }
 

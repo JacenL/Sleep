@@ -21,9 +21,6 @@ struct EntryEditorView: View {
         case .entry(let entry):
             _start = State(initialValue: entry.start)
             _end = State(initialValue: entry.end ?? entry.start.addingTimeInterval(8 * 3600))
-        case .suggestion(let suggestion):
-            _start = State(initialValue: suggestion.start)
-            _end = State(initialValue: suggestion.end)
         }
     }
 
@@ -59,7 +56,6 @@ struct EntryEditorView: View {
         switch target {
         case .new: "Add sleep"
         case .entry: "Edit sleep"
-        case .suggestion: "Adjust times"
         }
     }
 }

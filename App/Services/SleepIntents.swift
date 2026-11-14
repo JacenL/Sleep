@@ -30,7 +30,8 @@ struct LogWakeUpIntent: AppIntent {
         NotificationCenter.default.post(name: .sleepDataChanged, object: nil)
         switch result {
         case .logged: return .result(dialog: "Wake-up logged.")
-        case .needsReview: return .result(dialog: "That night looks too long, so it was saved for you to check.")
+        case .discardedTooLong:
+            return .result(dialog: "That bedtime was too long ago, so it was dropped and phone motion will be used.")
         case .ignoredNoOpenBedtime: return .result(dialog: "No bedtime was logged, so nothing was recorded.")
         }
     }

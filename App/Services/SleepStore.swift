@@ -7,9 +7,17 @@ struct SleepRecords: Sendable, Equatable {
     var samples: [SleepSample] = []
     /// Start of each local calendar day whose night the user marked "I didn't sleep".
     var noSleepDays: Set<Date> = []
+    /// Start of each local calendar day whose night motion detection found not slept.
+    var detectedNoSleepDays: Set<Date> = []
 
     static func + (lhs: SleepRecords, rhs: SleepRecords) -> SleepRecords {
-        SleepRecords(samples: lhs.samples + rhs.samples, noSleepDays: lhs.noSleepDays.union(rhs.noSleepDays))
+        SleepRecords(samples: lhs.samples + rhs.samples, noSleepDays: lhs.noSleepDays.union(rhs.noSleepDays),
+                     detectedNoSleepDays: lhs.detectedNoSleepDays.union(rhs.detectedNoSleepDays))
+    }
+
+    /// Everything except motion detection's own results: the input detection checks for higher-ranked data.
+    var withoutDetections: SleepRecords {
+        SleepRecords(samples: samples.filter { $0.origin != .motionDetected }, noSleepDays: noSleepDays)
     }
 }
 
@@ -41,14 +49,23 @@ final class CombinedSleepStore: SleepStore {
         return combined
     }
 
-    /// Merged history for the `dayCount` calendar days ending on the day containing `now`.
-    func history(days dayCount: Int, endingAt now: Date, calendar: Calendar) async throws -> SleepHistoryView {
+    /// Raw records for the `dayCount` calendar days ending on the day containing `now`, and that day range.
+    func records(days dayCount: Int, endingAt now: Date,
+                 calendar: Calendar) async throws -> (records: SleepRecords, firstDay: Date, lastDay: Date) {
         let lastDay = calendar.startOfDay(for: now)
         let firstDay = calendar.date(byAdding: .day, value: -(dayCount - 1), to: lastDay)!
         // An episode that ends on the first day can start the evening before.
         let queryStart = calendar.date(byAdding: .day, value: -1, to: firstDay)!
         let records = try await records(in: DateInterval(start: queryStart, end: max(queryStart, now)))
-        return SleepHistoryView(records: records, firstDay: firstDay, lastDay: lastDay, calendar: calendar)
+        return (records, firstDay, lastDay)
+    }
+
+    /// Merged history for the `dayCount` calendar days ending on the day containing `now`.
+    func history(days dayCount: Int, endingAt now: Date, calendar: Calendar,
+                 fallAsleepAllowance: TimeInterval = 0) async throws -> SleepHistoryView {
+        let range = try await records(days: dayCount, endingAt: now, calendar: calendar)
+        return SleepHistoryView(records: range.records, firstDay: range.firstDay, lastDay: range.lastDay,
+                                calendar: calendar, fallAsleepAllowance: fallAsleepAllowance)
     }
 }
 
@@ -57,11 +74,14 @@ struct SleepHistoryView: Sendable {
     var episodes: [SleepEpisode]
     var days: [SleepDay]
     var noSleepDays: Set<Date>
+    var detectedNoSleepDays: Set<Date>
 
-    init(records: SleepRecords, firstDay: Date, lastDay: Date, calendar: Calendar) {
-        episodes = EpisodeMerger.episodes(from: records.samples)
+    init(records: SleepRecords, firstDay: Date, lastDay: Date, calendar: Calendar, fallAsleepAllowance: TimeInterval = 0) {
+        episodes = EpisodeMerger.episodes(from: records.samples, fallAsleepAllowance: fallAsleepAllowance)
         noSleepDays = records.noSleepDays
-        days = DayAssigner.days(from: episodes, noSleepDays: records.noSleepDays, firstDay: firstDay,
+        detectedNoSleepDays = records.detectedNoSleepDays
+        days = DayAssigner.days(from: episodes, noSleepDays: records.noSleepDays,
+                                detectedNoSleepDays: records.detectedNoSleepDays, firstDay: firstDay,
                                 lastDay: lastDay, calendar: calendar)
     }
 }
