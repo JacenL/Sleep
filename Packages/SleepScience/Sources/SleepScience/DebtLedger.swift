@@ -17,6 +17,8 @@ public struct DebtLedger: Sendable, Hashable {
         /// Balance at the end of the day, in hours.
         public var balanceHours: Double
         public var containsEstimatedSleep: Bool
+        /// The detector, rather than a person, recorded zero overnight sleep. Naps still count.
+        public var noSleepDetected: Bool = false
     }
 
     /// Oldest first, ending with today.
@@ -46,7 +48,7 @@ public struct DebtLedger: Sendable, Hashable {
                 let sleep = record.totalSleep / 3600
                 let next = min(max(balance + (sleepNeedHours - sleep), 0), cap)
                 entries.append(Entry(day: day, sleepHours: sleep, change: next - balance, balanceHours: next,
-                                     containsEstimatedSleep: record.containsEstimatedSleep))
+                                     containsEstimatedSleep: record.containsEstimatedSleep, noSleepDetected: record.noSleepDetected))
                 balance = next
             } else {
                 entries.append(Entry(day: day, sleepHours: nil, change: 0, balanceHours: balance,

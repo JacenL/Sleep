@@ -16,6 +16,10 @@ public struct DayForecast: Sendable {
     public var todayPercent: Double
     /// The current point on the curve as a percentage, when `now` falls in the waking day.
     public var nowPercent: Double?
+    /// Exact pre-fill history behind this waking day, including the warm-up period.
+    /// Keep assumed nights distinguishable from automatic zeros and time in bed.
+    public var inputDays: [SleepDay]
+    public var sleepNeedHours: Double
     public var schedule: HabitualSchedule
     /// Low if any part of the waking day rests on assumed sleep or the default schedule.
     public var confidence: Confidence
@@ -72,7 +76,8 @@ public struct EnergyForecaster: Sendable {
         return DayForecast(day: today, wake: wake, bedtime: bedtime, curve: curve, events: events,
                            referencePeak: referencePeak,
                            todayPercent: RestedPeak.percent(todayPeak, referencePeak: referencePeak, parameters: parameters),
-                           nowPercent: nowPercent, schedule: schedule, confidence: confidence)
+                           nowPercent: nowPercent, inputDays: simulated, sleepNeedHours: sleepNeedHours,
+                           schedule: schedule, confidence: confidence)
     }
 }
 

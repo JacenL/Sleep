@@ -308,3 +308,20 @@ extension ProductGoldenTests {
         #expect(result.index == 100)
     }
 }
+
+extension ProductGoldenTests {
+    @Test func forecastAndDebtExposeAssumptionsAndAutomaticZerosSeparately() throws {
+        let episodes = clock.nightlyEpisodes(firstWakeDay: first, nights: 21, hours: 8, skipping: [18, 19])
+        let forecast = EnergyForecaster(calendar: clock.calendar).forecast(
+            episodes: episodes, detectedNoSleepDays: [day(19)], for: day(20))
+        #expect(forecast.inputDays.count == 15)
+        #expect(forecast.inputDays.first?.day == day(6))
+        #expect(forecast.inputDays.filter { !$0.hasNightData }.map(\.day) == [day(18)])
+        #expect(forecast.inputDays.filter(\.noSleepDetected).map(\.day) == [day(19)])
+        let ledger = DebtLedger.compute(days: forecast.inputDays, today: day(20), sleepNeedHours: 8,
+                                        calendar: clock.calendar)
+        #expect(ledger.daysWithoutData == 1)
+        #expect(ledger.balanceHours == 8)
+        #expect(ledger.entries.filter(\.noSleepDetected).map(\.day) == [day(19)])
+    }
+}
