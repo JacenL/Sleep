@@ -4,6 +4,39 @@ Build in this order. Each milestone ends with something that runs and is
 verified. Do not start a milestone until the previous one meets its
 definition of done.
 
+## Status and handoff (2026-12-15)
+
+**Where things are.** M0 and M1 are on `main`. M2, including its automatic
+tracking rework, is on branch `m2-data-layer`, pushed to `origin` but not
+merged. M2 is **not accepted**: it has never run on a real iPhone. M2b has
+not been started.
+
+**Done on 2026-12-15:**
+
+- Detection rule: only still blocks over 30 min are joined (SCIENCE.md 3.1).
+- Step-history callback marked `@Sendable`. It would have trapped on
+  CoreMotion's background queue. Confirmed in the compiled code only: the
+  simulator's pedometer never calls back.
+- Refusing the motion prompt no longer hides existing entries.
+- Edits made while detection re-runs are kept and not duplicated.
+- A stretch ending before midnight is stored once, against the right night.
+- The motion permission text no longer mentions confirming.
+
+**Verified:** science, app and UI tests pass; unsigned device build
+succeeds; data screen checked in the simulator with invented motion.
+
+**Next: the owner's iPhone check.** Install from Xcode, open the app, allow
+Motion & Fitness, open Sleep > Sleep data. Check that it does not crash and
+compare the past week with real bedtimes and wake-ups. Then repeat for two
+or three nights. Do not start M2b until the owner accepts M2.
+
+**Watch for on the device:** first-load time, since step history is one
+query per 5 min (about 240 per night, seven nights on first run), and the
+rule's weak spots listed in SCIENCE.md 3.1. Never commit real sleep data.
+
+**Working with the owner:** give only the current step and wait for the
+result; do not lay out later steps.
+
 ## M0 — Skeleton
 
 - `brew install xcodegen`; `git init`; `.gitignore` (Xcode, `*.xcodeproj`,
