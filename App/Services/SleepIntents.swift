@@ -10,6 +10,7 @@ struct LogBedtimeIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let result = try AppEnvironment.shared.manual.logBedtime(at: .now)
+        await AppEnvironment.shared.refreshReminders()
         NotificationCenter.default.post(name: .sleepDataChanged, object: nil)
         switch result {
         case .started: return .result(dialog: "Bedtime logged.")
@@ -27,6 +28,7 @@ struct LogWakeUpIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let result = try AppEnvironment.shared.manual.logWakeUp(at: .now)
+        await AppEnvironment.shared.refreshReminders()
         NotificationCenter.default.post(name: .sleepDataChanged, object: nil)
         switch result {
         case .logged: return .result(dialog: "Wake-up logged.")

@@ -25,7 +25,7 @@ final class HealthKitSleepStore: SleepStore {
     private var observer: HKObserverQuery?
 
     /// Called on the main actor after HealthKit reports a change, including in the background.
-    var onChange: (@MainActor () -> Void)?
+    var onChange: (@MainActor () async -> Void)?
 
     var isAvailable: Bool { HKHealthStore.isHealthDataAvailable() }
 
@@ -90,8 +90,13 @@ final class HealthKitSleepStore: SleepStore {
         guard isAvailable, observer == nil else { return }
         let query = HKObserverQuery(sampleType: sleepType, predicate: nil) { [weak self] _, completion, error in
             guard error == nil else { completion(); return }
-            Task { @MainActor in self?.onChange?() }
-            completion()
+            // HealthKit's escaping completion predates Sendable. Only this task owns
+            // the success path and calls it exactly once, after rescheduling.
+            nonisolated(unsafe) let finish = completion
+            Task { @MainActor in
+                defer { finish() }
+                await self?.onChange?()
+            }
         }
         observer = query
         store.execute(query)

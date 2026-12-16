@@ -1,0 +1,68 @@
+import XCTest
+
+final class ReminderUITests: XCTestCase {
+    @MainActor private func open(_ app: XCUIApplication) {
+        app.launch()
+        let link = app.buttons["Reminders"].firstMatch
+        for _ in 0..<4 where !link.isHittable { app.swipeUp() }
+        XCTAssertTrue(link.waitForExistence(timeout: 6))
+        link.tap()
+        XCTAssertTrue(app.navigationBars["Reminders"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor private func screenshot(_ app: XCUIApplication, _ name: String) {
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    @MainActor private func toggle(_ app: XCUIApplication, _ name: String) {
+        let item = app.switches[name].firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 4))
+        item.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+    }
+
+    @MainActor func testConfigureAndDisableReminders() { checkSettings(dark: true) }
+    @MainActor func testConfigureAndDisableLight() { checkSettings(dark: false) }
+
+    @MainActor private func checkSettings(dark: Bool) {
+        let app = XCUIApplication()
+        let suffix = dark ? "-dark" : "-light"
+        app.launchArguments = ["-fixture", "regular", "-previewDark", dark ? "YES" : "NO", "-openOnInsights", "YES"]
+        open(app)
+        screenshot(app, "reminders-off" + suffix)
+        toggle(app, "remind-windDown")
+        toggle(app, "remind-dailyPeak")
+        toggle(app, "quiet-hours")
+        app.navigationBars.buttons["Save"].tap()
+        XCTAssertTrue(app.staticTexts["Reminders are on"].waitForExistence(timeout: 6))
+        screenshot(app, "reminders-on" + suffix)
+        app.swipeUp()
+        XCTAssertTrue(app.staticTexts["Scheduled · next 48 hours"].waitForExistence(timeout: 5))
+        screenshot(app, "reminders-schedule" + suffix)
+        app.buttons["Turn off all reminders"].tap()
+        app.swipeDown()
+        XCTAssertTrue(app.staticTexts["Reminders are off"].waitForExistence(timeout: 5))
+    }
+
+    #if targetEnvironment(simulator)
+    /// Uses the real simulator notification service with a single silent test message.
+    /// The app records the foreground notification delegate callback, not just submission.
+    @MainActor func testSimulatorNotificationArrives() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-fixture", "empty", "-openOnInsights", "YES", "-reminderDeliveryTest", "YES"]
+        open(app)
+        let send = app.buttons["Test simulator delivery"]
+        if !send.isHittable { app.swipeUp() }
+        send.tap()
+        let permission = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        if permission.waitForExistence(timeout: 4), permission.label.contains("Sleep"),
+           permission.label.localizedCaseInsensitiveContains("notification"), permission.buttons["Allow"].exists {
+            permission.buttons["Allow"].tap()
+        }
+        XCTAssertTrue(app.staticTexts["Simulator received reminder"].waitForExistence(timeout: 15))
+        screenshot(app, "reminder-delivered")
+    }
+    #endif
+}

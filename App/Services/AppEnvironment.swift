@@ -10,6 +10,20 @@ final class AppEnvironment {
         // `-fixture <name>` runs the app on an invented history, in memory, for checking screens in the simulator.
         if let name = UserDefaults.standard.string(forKey: "fixture"),
            let history = FixtureSleepStore.History(rawValue: name) {
+            #if targetEnvironment(simulator)
+            if UserDefaults.standard.bool(forKey: "reminderDeliveryTest") {
+                return AppEnvironment(container: Persistence.inMemory(), healthKit: nil, motion: FakeMotionHistoryProvider(),
+                                      extraStores: [FixtureSleepStore(history)],
+                                      reminders: NotificationScheduler(center: DeviceReminderCenter()))
+            }
+            #endif
+            if let decision = UserDefaults.standard.string(forKey: "motionChoice") {
+                let motion = FakeMotionHistoryProvider.sampleWeek(endingAt: .now, calendar: .current)
+                motion.authorization = .notDetermined
+                motion.firstDecision = decision == "grant" ? .authorized : .denied
+                return .preview(history, motion: motion)
+            }
+            if UserDefaults.standard.bool(forKey: "sampleCheckIns") { return .previewWithCheckIns() }
             return .preview(history)
         }
         // `-fakeMotion YES` runs a fresh, in-memory install on an invented week of phone motion, since the
@@ -20,7 +34,8 @@ final class AppEnvironment {
         }
         #endif
         return AppEnvironment(container: Persistence.shared, healthKit: HealthKitSleepStore(),
-                              motion: CoreMotionHistoryProvider())
+                              motion: CoreMotionHistoryProvider(),
+                              reminders: NotificationScheduler(center: DeviceReminderCenter(), defaults: .standard))
     }()
 
     let container: ModelContainer
@@ -28,9 +43,12 @@ final class AppEnvironment {
     let healthKit: HealthKitSleepStore?
     let motion: any MotionHistoryProvider
     let combined: CombinedSleepStore
+    let reminders: NotificationScheduler
+    private var detectionInProgress: Task<Void, Error>?
 
     init(container: ModelContainer, healthKit: HealthKitSleepStore?, motion: any MotionHistoryProvider,
-         extraStores: [any SleepStore] = []) {
+         extraStores: [any SleepStore] = [], reminders: NotificationScheduler = NotificationScheduler()) {
+        self.reminders = reminders
         self.container = container
         manual = ManualSleepStore(container: container)
         self.healthKit = healthKit
@@ -50,10 +68,29 @@ final class AppEnvironment {
     /// Discards stale bedtimes and resolves every recent night from motion history. Safe to call often.
     func runDetection(now: Date = .now, calendar: Calendar = .current) async throws {
         try manual.discardStaleOpenEntries(now: now)
-        try await NightDetectionService(provider: motion, manualStore: manual, combined: combined)
-            .run(now: now, calendar: calendar)
-        if motion.mayRead { settings().lastDetectionRun = now }
-        try container.mainContext.save()
+        guard motion.mayRead else { return }
+        // Dismissing a permission sheet can resume the app while setup is
+        // already backfilling. Both callers should await the same sensor pass.
+        if let detectionInProgress { return try await detectionInProgress.value }
+        let task = Task { @MainActor in
+            try await NightDetectionService(provider: motion, manualStore: manual, combined: combined)
+                .run(now: now, calendar: calendar)
+            if motion.mayRead { settings().lastDetectionRun = now }
+            try container.mainContext.save()
+        }
+        detectionInProgress = task
+        defer { detectionInProgress = nil }
+        try await task.value
+    }
+
+    /// Also works without an active scene, such as a Shortcuts action or a Health update.
+    func refreshReminders() async {
+        guard reminders.enabled else { return }
+        if (try? manual.openEntry()) != nil {
+            await reminders.refresh(nil, paused: true, calendar: .current)
+            return
+        }
+        await Dashboard(environment: self).refresh()
     }
 
     /// Environment for previews and tests: in-memory storage, no HealthKit, scripted motion.

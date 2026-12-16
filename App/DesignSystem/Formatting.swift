@@ -19,6 +19,12 @@ enum Formatting {
         date.formatted(date: .omitted, time: .shortened)
     }
 
+    /// Include the weekday for planned moments across midnight.
+    static func moment(_ date: Date, relativeTo reference: Date = .now) -> String {
+        if Calendar.current.isDate(date, inSameDayAs: reference) { return time(date) }
+        return date.formatted(.dateTime.weekday(.abbreviated)) + " · " + time(date)
+    }
+
     static func day(_ date: Date) -> String {
         date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
     }

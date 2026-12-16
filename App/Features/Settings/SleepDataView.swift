@@ -1,4 +1,5 @@
 import SwiftUI
+import SleepScience
 
 /// The M2 data screen: every source merged by day, and the controls for recording sleep by hand.
 /// A plain list on purpose; the designed screens arrive in M3 and M4 and will reuse its view model.
@@ -11,6 +12,14 @@ struct SleepDataView: View {
             sourcesSection
             trackingSection
             entriesSection
+            Section {
+                Stepper(value: $model.sleepNeed, in: DisplayConventions.sleepNeedRangeHours, step: 0.25) {
+                    LabeledContent("Sleep need", value: Formatting.duration(model.sleepNeed * 3600))
+                }
+            } footer: {
+                Text("Choose your nightly target. This changes the debt calculation and energy forecast. The app can’t measure your individual need.")
+            }
+            Section { ReminderLink(environment: model.env) }
             daysSection
         }
         .navigationTitle("Sleep data")
@@ -34,23 +43,15 @@ struct SleepDataView: View {
         }
         .task { await model.load() }
         .refreshable { await model.load() }
-        .onReceive(NotificationCenter.default.publisher(for: .sleepDataChanged)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: .sleepDataChanged)) { change in
+            guard change.object as? SleepDataViewModel !== model else { return }
             Task { await model.load() }
         }
     }
 
     private var sourcesSection: some View {
         Section {
-            switch model.healthAccess {
-            case .unavailable:
-                Text("Health is not available on this device.").foregroundStyle(.secondary)
-            case .notRequested:
-                Button("Read sleep from Health") { Task { await model.requestHealthAccess() } }
-            case .requested:
-                Text("Health access was asked for. If no Health sleep appears, check Settings › Health › Data Access & Devices › Sleep.")
-                    .font(.footnote).foregroundStyle(.secondary)
-            }
-            motionStatus
+            SleepSourceControls(model: model)
             Stepper(value: $model.fallAsleepMinutes, in: 0...60, step: 5) {
                 LabeledContent("Fall-asleep allowance",
                                value: model.fallAsleepMinutes == 0 ? "None" : "\(model.fallAsleepMinutes) min")
@@ -59,24 +60,6 @@ struct SleepDataView: View {
             Text("Sources")
         } footer: {
             Text("Nights are detected from when your phone was still, and are estimated time in bed. The allowance is your own setting, taken off the start of each detected or logged night.")
-        }
-    }
-
-    @ViewBuilder private var motionStatus: some View {
-        if !model.motionAvailable {
-            Text("Phone motion history is not available on this device.").foregroundStyle(.secondary)
-        } else {
-            switch model.motionAuthorization {
-            case .denied, .restricted:
-                Text("Motion & Fitness is off for Sleep, so nights are not detected. Turn it on in Settings › Privacy & Security › Motion & Fitness.")
-                    .foregroundStyle(.secondary)
-            case .authorized, .notDetermined:
-                if let run = model.lastDetectionRun {
-                    LabeledContent("Detection last ran", value: Formatting.time(run))
-                } else {
-                    Text("Detection has not run yet.").foregroundStyle(.secondary)
-                }
-            }
         }
     }
 
@@ -210,5 +193,56 @@ private struct DayRowView: View {
             denied.authorization = .denied
             return denied
         }()), healthAccessOverride: .requested))
+    }
+}
+
+/// Same access controls during setup and later in Sleep data.
+struct SleepSourceControls: View {
+    let model: SleepDataViewModel
+
+    var body: some View {
+        Group {
+            motionStatus
+            if model.motionAvailable {
+                Text("Keep your phone near your bed. Motion and steps help estimate time in bed. Quiet time awake can look like sleep.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            switch model.healthAccess {
+            case .unavailable:
+                Text("Health is not available on this device.").foregroundStyle(.secondary)
+            case .notRequested:
+                Button("Read sleep from Health") { Task { await model.requestHealthAccess() } }
+                Text("Include sleep recorded by a watch or another app. Sleep only asks to read sleep records.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            case .requested:
+                Text("Health access was asked for. If no Health sleep appears, check Settings › Health › Data Access & Devices › Sleep.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            if model.requestingAccess { ProgressView("Updating sleep data") }
+        }
+        .disabled(model.requestingAccess)
+    }
+
+    @ViewBuilder private var motionStatus: some View {
+        if !model.motionAvailable {
+            Text("Phone motion history is not available on this device.").foregroundStyle(.secondary)
+        } else {
+            switch model.motionAuthorization {
+            case .denied, .restricted:
+                Text("Motion & Fitness is off for Sleep, so nights are not detected. Turn it on in Settings › Privacy & Security › Motion & Fitness.")
+                    .foregroundStyle(.secondary)
+            case .notDetermined:
+                Button("Set up Motion & Fitness", systemImage: "iphone.gen3") {
+                    Task { await model.requestMotionAccess() }
+                }
+            case .authorized:
+                Label("Automatic tracking is on", systemImage: "checkmark.circle")
+                if let run = model.lastDetectionRun {
+                    LabeledContent("Detection last ran", value: Formatting.time(run))
+                } else {
+                    Text("Detection has not run yet.").foregroundStyle(.secondary)
+                }
+            }
+        }
     }
 }

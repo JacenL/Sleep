@@ -1,0 +1,233 @@
+import SleepScience
+import SwiftUI
+
+/// Shortened anchors adapted from Miley, Kecklund & Åkerstedt (2016), Methods.
+/// Keep the response ordered and the forecast hidden while choosing.
+private func sleepinessLabel(_ rating: Int) -> String {
+    switch rating {
+    case 1: "Completely alert"
+    case 2: "Very alert"
+    case 3: "Alert"
+    case 4: "Somewhat alert"
+    case 5: "Neutral"
+    case 6: "Starting to feel sleepy"
+    case 7: "Sleepy, easy to stay awake"
+    case 8: "Staying awake takes effort"
+    case 9: "Struggling to stay awake"
+    default: "Unknown rating"
+    }
+}
+
+struct AlertnessCheckView: View {
+    @Environment(Dashboard.self) private var dashboard
+    @Environment(\.scenePhase) private var phase
+    @AppStorage("openOnInsights") private var openOnInsights = false
+    @State var model: AlertnessChecks
+    @State private var selection: Int?
+    @State private var saved = false
+    @State private var problem: String?
+
+    var body: some View {
+        List {
+            if saved {
+                Section {
+                    Label("Check-in saved", systemImage: "checkmark.circle.fill").font(.headline)
+                    Text("Your rating stays separate from your sleep log and energy forecast.")
+                        .foregroundStyle(.secondary)
+                    Button("New check-in") { saved = false }
+                }
+            } else {
+                Section {
+                    ForEach(SleepinessScale.range, id: \.self) { level in
+                        Button {
+                            selection = level
+                        } label: {
+                            HStack(spacing: 14) {
+                                Text("\(level)").font(.headline.monospacedDigit())
+                                    .foregroundStyle(Palette.sleep).frame(width: 18)
+                                Text(sleepinessLabel(level)).foregroundStyle(.primary)
+                                Spacer()
+                                if selection == level {
+                                    Image(systemName: "checkmark").foregroundStyle(Palette.sleep)
+                                }
+                            }
+                            .frame(minHeight: 32)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(level), \(sleepinessLabel(level))")
+                        .accessibilityIdentifier("sleepiness-\(level)")
+                        .accessibilityAddTraits(selection == level ? .isSelected : [])
+                    }
+                } header: {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("How sleepy did you feel?").font(.title2.bold()).foregroundStyle(.primary)
+                        Text("Think about the last five minutes.").font(.subheadline)
+                    }.textCase(nil).padding(.bottom, 6)
+                } footer: {
+                    Text("Optional. Save how you feel before looking at Energy. Your rating and any available forecast stay on this iPhone.")
+                }
+            }
+            Section {
+                NavigationLink {
+                    AlertnessHistoryView(model: model)
+                } label: {
+                    Label("Check-in history", systemImage: "clock.arrow.circlepath")
+                }
+                Toggle("Open on Insights", isOn: $openOnInsights)
+            } footer: {
+                Text("Start here on the next launch so you can check in before seeing your forecast.")
+            }
+            Section("About this scale") {
+                Text("Shortened labels adapted from the Karolinska Sleepiness Scale. Your rating describes how you feel. It can’t determine whether it’s safe to drive.")
+                Link("Miley, Kecklund & Åkerstedt (2016)", destination: URL(string: "https://doi.org/10.1007/s41105-016-0048-8")!)
+                Link("Creative Commons Attribution 4.0", destination: URL(string: "https://creativecommons.org/licenses/by/4.0/")!)
+            }.font(.footnote)
+        }
+        .scrollContentBackground(.hidden)
+        .background(Palette.background)
+        .navigationTitle("Alertness check-in")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if !saved {
+                Button("Save") {
+                    guard let selection else { return }
+                    do {
+                        try model.save(rating: selection, snapshot: dashboard.error == nil ? dashboard.snapshot : nil)
+                        self.selection = nil
+                        saved = true
+                    } catch { problem = error.localizedDescription }
+                }.disabled(selection == nil)
+            }
+        }
+        .onChange(of: phase) { if phase == .background { selection = nil } }
+        .onDisappear { selection = nil }
+        .alert("Couldn’t save check-in", isPresented: .constant(problem != nil)) {
+            Button("OK") { problem = nil }
+        } message: { Text(problem ?? "") }
+    }
+}
+
+private struct AlertnessHistoryView: View {
+    let model: AlertnessChecks
+    @State private var removing: AlertnessCheck?
+    @State private var problem: String?
+
+    var body: some View {
+        List {
+            if model.entries.isEmpty {
+                ContentUnavailableView("No check-ins yet", systemImage: "sun.haze",
+                    description: Text("Rate your sleepiness at different times in the same waking day to compare changes."))
+            } else {
+                ComparisonSection(summary: model.summary)
+                Section {
+                    ForEach(model.entries, id: \.persistentModelID) { entry in
+                        CheckInRow(entry: entry)
+                            .accessibilityIdentifier("saved-alertness")
+                            .swipeActions {
+                                Button("Delete", systemImage: "trash", role: .destructive) { removing = entry }
+                            }
+                    }
+                } header: { Text("Saved check-ins · \(model.entries.count)") }
+                footer: {
+                    Text("Each estimate stays as it was when you saved the rating. Swipe to delete an entry.")
+                }
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(Palette.background)
+        .navigationTitle("Check-in history")
+        .navigationBarTitleDisplayMode(.inline)
+        .task {
+            do { try model.load() } catch { problem = error.localizedDescription }
+        }
+        .alert("Delete check-in?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+               presenting: removing) { entry in
+            Button("Delete check-in", role: .destructive) {
+                do { try model.remove(entry) } catch { problem = error.localizedDescription }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in Text("This removes the rating and saved forecast. Your sleep log stays the same.") }
+        .alert("Couldn’t update history", isPresented: .constant(problem != nil)) {
+            Button("OK") { problem = nil }
+        } message: { Text(problem ?? "") }
+    }
+}
+
+private struct CheckInRow: View {
+    let entry: AlertnessCheck
+
+    var body: some View {
+        let zone = TimeZone(identifier: entry.zone) ?? .current
+        let format = Date.FormatStyle(date: .abbreviated, time: .shortened, timeZone: zone)
+        VStack(alignment: .leading, spacing: 5) {
+            Text(entry.recordedAt.formatted(format) + (zone == .current ? "" : " · " + entry.zone))
+                .font(.caption).foregroundStyle(.secondary)
+            Text("\(entry.rating) · \(sleepinessLabel(entry.rating))").font(.headline)
+            if let fraction = entry.restedFraction {
+                Text("Predicted energy · \(fraction.formatted(.percent.precision(.fractionLength(0)))) of rested peak")
+                if entry.limitedHistory { Text("Limited sleep history").font(.caption) }
+            } else {
+                Text("No waking forecast available")
+            }
+        }.font(.subheadline).accessibilityElement(children: .combine)
+    }
+}
+
+private struct ComparisonSection: View {
+    let summary: AlertnessComparison
+
+    var body: some View {
+        Section {
+            if summary.pairs == 0 {
+                Text("Save two different ratings at least five minutes apart during the same waking forecast to compare changes.")
+            } else {
+                Text("Which estimate followed how you felt?").font(.headline)
+                LabeledContent("Pairs compared", value: "\(summary.pairs)")
+                LabeledContent("Waking days", value: "\(summary.daysCompared)")
+                outcome("Energy forecast", summary.forecast)
+                outcome("Time of day alone", summary.clock)
+                if summary.limitedPairs > 0 {
+                    Text("Pairs with limited sleep history · \(summary.limitedPairs)")
+                }
+            }
+            if summary.missing > 0 { Text("Check-ins without a forecast · \(summary.missing)") }
+            if summary.overlapping > 0 { Text("Overlapping check-ins skipped · \(summary.overlapping)") }
+            if summary.sameRating > 0 { Text("Unchanged ratings skipped · \(summary.sameRating)") }
+            if summary.settingsChanges > 0 { Text("Skipped after a settings change · \(summary.settingsChanges)") }
+            DisclosureGroup("How we compare") {
+                Text("We compare changes between consecutive ratings. If you felt sleepier, a lower alertness prediction counts as a match. Both estimates use the same pairs and unrounded values.")
+                Text("The clock estimate uses a fixed daily rhythm without your sleep history. We compare only within the same waking day, time zone, model version, nightly target and fall-asleep allowance. A missing forecast breaks the sequence.")
+                Text("A tie means the prediction was identical at both times. A small change can count even when rounded percentages look the same.")
+                Text("The same check-in can appear in two pairs. Which times you choose and seeing a forecast first can influence the results. These counts can’t prove personal accuracy.")
+            }
+        } header: { Text("Changes in alertness") }
+    }
+
+    private func outcome(_ title: String, _ counts: AlertnessComparison.Counts) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.headline)
+            Text("\(counts.matched) matched · \(counts.reversed) opposite · \(counts.tied) tied")
+                .font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
+        }.accessibilityElement(children: .combine)
+    }
+}
+
+#Preview("Alertness check-in") {
+    let env = AppEnvironment.preview()
+    NavigationStack { AlertnessCheckView(model: AlertnessChecks(environment: env)) }
+        .environment(Dashboard(environment: env))
+}
+
+#if DEBUG
+#Preview("History") {
+    NavigationStack { AlertnessHistoryView(model: AlertnessChecks(environment: .previewWithCheckIns())) }
+}
+
+#Preview("No history or motion access") {
+    let motion = FakeMotionHistoryProvider()
+    let env = AppEnvironment.preview(.empty, motion: motion)
+    NavigationStack { AlertnessHistoryView(model: AlertnessChecks(environment: env)) }
+        .onAppear { motion.authorization = .denied }
+}
+#endif

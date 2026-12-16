@@ -18,8 +18,18 @@ protocol MotionHistoryProvider: AnyObject {
 enum MotionAuthorization: Equatable { case notDetermined, authorized, denied, restricted }
 
 extension MotionHistoryProvider {
-    /// Detection may run: available and not refused. Not-determined runs too, since the query shows the prompt.
-    var mayRead: Bool { isAvailable && authorization != .denied && authorization != .restricted }
+    /// Automatic detection and diary replay must never initiate a permission prompt.
+    var mayRead: Bool { isAvailable && authorization == .authorized }
+
+    /// Core Motion asks on the first query. Only an explicit setup action calls this.
+    func requestAccess(now: Date) async throws {
+        guard isAvailable, authorization == .notDetermined else { return }
+        do {
+            _ = try await activity(from: now.addingTimeInterval(-60), to: now)
+        } catch {
+            if authorization != .denied && authorization != .restricted { throw error }
+        }
+    }
 }
 
 @MainActor
@@ -45,9 +55,11 @@ final class CoreMotionHistoryProvider: MotionHistoryProvider {
                 if let error {
                     continuation.resume(throwing: error)
                 } else {
-                    // The agreed convention: stationary, or no estimate (phone off), counts as still (SCIENCE.md 3.1).
+                    // Apple can report more than one flag, e.g. stationary in a stopped car.
                     continuation.resume(returning: (activities ?? []).map {
-                        MotionRecord(start: $0.startDate, isStill: $0.stationary || $0.unknown)
+                        let moving = $0.walking || $0.running || $0.cycling || $0.automotive
+                        return MotionRecord(start: $0.startDate,
+                                            state: Self.state(moving: moving, stationary: $0.stationary, unknown: $0.unknown))
                     })
                 }
             }
@@ -55,22 +67,47 @@ final class CoreMotionHistoryProvider: MotionHistoryProvider {
         return records.sorted { $0.start < $1.start }
     }
 
-    /// CMPedometer returns one total per query, so each slice is its own query.
+    nonisolated static func state(moving: Bool, stationary: Bool, unknown: Bool) -> MotionRecord.State {
+        if moving { return .moving }
+        if stationary { return .still }
+        return unknown ? .unknown : .moving
+    }
+
+    /// Query groups first to avoid repeated requests for long stretches without steps.
     func steps(in interval: DateInterval) async throws -> [StepSlice] {
         guard CMPedometer.isStepCountingAvailable(), CMPedometer.authorizationStatus() != .denied else { return [] }
+        return await Self.stepHistory(in: interval) { [pedometer] range in
+            await withCheckedContinuation { continuation in
+                // This callback runs on CoreMotion's background queue.
+                pedometer.queryPedometerData(from: range.start, to: range.end) { @Sendable data, error in
+                    guard error == nil, let data, data.numberOfSteps.intValue > 0 || (data.startDate <= range.start && data.endDate >= range.end) else {
+                        continuation.resume(returning: nil)
+                        return
+                    }
+                    continuation.resume(returning: data.numberOfSteps.intValue)
+                }
+            }
+        }
+    }
+
+    /// A complete zero-step hour implies zero in every slice. Query active or incomplete
+    /// hours at the original resolution so a brief walk still breaks the right block.
+    static func stepHistory(in interval: DateInterval,
+                            count: (DateInterval) async -> Int?) async -> [StepSlice] {
+        let step = DisplayConventions.stepSliceLength
         var slices: [StepSlice] = []
         var start = interval.start
         while start < interval.end {
-            let end = min(start.addingTimeInterval(DisplayConventions.stepSliceLength), interval.end)
-            let steps: Int = await withCheckedContinuation { continuation in
-                // CoreMotion calls back on its own queue. Without @Sendable the closure would inherit the main actor
-                // and trap at run time, on a real device only.
-                pedometer.queryPedometerData(from: start, to: end) { @Sendable data, _ in
-                    continuation.resume(returning: data?.numberOfSteps.intValue ?? 0)
-                }
+            let limit = min(interval.end, start.addingTimeInterval(12 * step))
+            let group = DateInterval(start: start, end: limit)
+            let quiet = group.duration > step ? await count(group) == 0 : false
+            while start < limit {
+                let end = min(limit, start.addingTimeInterval(step))
+                let slice = DateInterval(start: start, end: end)
+                let steps = quiet ? 0 : await count(slice) ?? 0
+                slices.append(StepSlice(interval: slice, steps: steps))
+                start = end
             }
-            slices.append(StepSlice(interval: DateInterval(start: start, end: end), steps: steps))
-            start = end
         }
         return slices
     }
@@ -81,6 +118,7 @@ final class CoreMotionHistoryProvider: MotionHistoryProvider {
 final class FakeMotionHistoryProvider: MotionHistoryProvider {
     var isAvailable = true
     var authorization = MotionAuthorization.authorized
+    var firstDecision: MotionAuthorization = .authorized
     var history: [MotionRecord]
     var stepHistory: [StepSlice]
 
@@ -90,6 +128,8 @@ final class FakeMotionHistoryProvider: MotionHistoryProvider {
     }
 
     func activity(from: Date, to: Date) async throws -> [MotionRecord] {
+        if authorization == .notDetermined { authorization = firstDecision }
+        guard mayRead else { return [] }
         let before = history.last { $0.start <= from }
         return (before.map { [$0] } ?? []) + history.filter { $0.start > from && $0.start < to }
     }

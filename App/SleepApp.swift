@@ -1,3 +1,4 @@
+import BackgroundTasks
 import SwiftData
 import SwiftUI
 
@@ -8,7 +9,8 @@ struct SleepApp: App {
     init() {
         // HealthKit background delivery only reaches the app if the observer is registered at every launch.
         let env = AppEnvironment.shared
-        env.healthKit?.onChange = {
+        env.healthKit?.onChange = { [weak env] in
+            await env?.refreshReminders()
             NotificationCenter.default.post(name: .sleepDataChanged, object: nil)
         }
         env.healthKit?.startObserving()
@@ -19,7 +21,12 @@ struct SleepApp: App {
             RootView()
         }
         .modelContainer(AppEnvironment.shared.container)
+        .backgroundTask(.appRefresh(AppEnvironment.refreshID)) {
+            let environment = await AppEnvironment.shared
+            await environment.backgroundReminderRefresh()
+        }
         .onChange(of: scenePhase, initial: true) { _, phase in
+            if phase == .background { AppEnvironment.shared.requestReminderRefresh() }
             guard phase == .active else { return }
             // Back-fill on launch and on every return to the app (SCIENCE.md 3.1).
             Task {
@@ -27,5 +34,38 @@ struct SleepApp: App {
                 NotificationCenter.default.post(name: .sleepDataChanged, object: nil)
             }
         }
+    }
+}
+
+extension AppEnvironment {
+    nonisolated static let refreshID = "com.jasonliang.sleep.reminders"
+
+    func requestReminderRefresh() {
+        let scheduler = BGTaskScheduler.shared
+        guard reminders.usesSystemCenter else { return }
+        guard reminders.enabled, reminders.access == .allowed else {
+            scheduler.cancel(taskRequestWithIdentifier: Self.refreshID)
+            return
+        }
+        // A single daily opportunity to renew the 48-hour window. iOS chooses the actual time.
+        let request = BGAppRefreshTaskRequest(identifier: Self.refreshID)
+        request.earliestBeginDate = Date.now.addingTimeInterval(24 * 3600)
+        do { try scheduler.submit(request) }
+        catch { reminders.backgroundUnavailable = true; return }
+        reminders.backgroundUnavailable = false
+    }
+
+    func backgroundReminderRefresh() async {
+        guard reminders.enabled else { return }
+        await reminders.checkAccess()
+        requestReminderRefresh()
+        guard reminders.access == .allowed else {
+            await reminders.refresh(nil, paused: false, calendar: .current)
+            return
+        }
+        guard !Task.isCancelled else { return }
+        try? await runDetection()
+        guard !Task.isCancelled else { return }
+        await refreshReminders()
     }
 }

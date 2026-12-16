@@ -27,7 +27,7 @@ final class SleepDataViewModel {
     /// Days shown, newest first.
     static let dayCount = 14
 
-    private let env: AppEnvironment
+    let env: AppEnvironment
     private let calendar: Calendar
     private let healthAccessOverride: HealthKitSleepStore.AccessState?
 
@@ -44,10 +44,24 @@ final class SleepDataViewModel {
         didSet {
             guard hasLoaded, oldValue != fallAsleepMinutes else { return }
             env.settings().fallAsleepMinutes = fallAsleepMinutes
-            Task { await load() }
+            Task {
+                await load()
+                await env.refreshReminders()
+            }
+        }
+    }
+    var sleepNeed = DisplayConventions.defaultSleepNeedHours {
+        didSet {
+            guard hasLoaded, oldValue != sleepNeed else { return }
+            env.settings().sleepNeedHours = sleepNeed
+            do {
+                try env.container.mainContext.save()
+                Task { await env.refreshReminders() }
+            } catch { errorMessage = error.localizedDescription }
         }
     }
     var errorMessage: String?
+    private(set) var requestingAccess = false
 
     init(env: AppEnvironment, calendar: Calendar = .current,
          healthAccessOverride: HealthKitSleepStore.AccessState? = nil) {
@@ -71,6 +85,7 @@ final class SleepDataViewModel {
                 healthAccess = await env.healthKit?.accessState() ?? .unavailable
             }
             let settings = env.settings()
+            sleepNeed = settings.sleepNeedHours
             motionAvailable = env.motion.isAvailable
             motionAuthorization = env.motion.authorization
             lastDetectionRun = settings.lastDetectionRun
@@ -117,9 +132,31 @@ final class SleepDataViewModel {
             errorMessage = error.localizedDescription
         }
         await load()
+        await env.refreshReminders()
+    }
+
+    func requestMotionAccess() async {
+        guard !requestingAccess else { return }
+        requestingAccess = true
+        defer {
+            requestingAccess = false
+            NotificationCenter.default.post(name: .sleepDataChanged, object: self)
+        }
+        do {
+            try await env.motion.requestAccess(now: .now)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        await load()
     }
 
     func requestHealthAccess() async {
+        guard !requestingAccess else { return }
+        requestingAccess = true
+        defer {
+            requestingAccess = false
+            NotificationCenter.default.post(name: .sleepDataChanged, object: self)
+        }
         do {
             try await env.healthKit?.requestAccess()
         } catch {

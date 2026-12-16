@@ -13,7 +13,6 @@ settings:
     SWIFT_STRICT_CONCURRENCY: complete
     DEVELOPMENT_TEAM: GA7F22RFUJ
     CODE_SIGN_STYLE: Automatic
-    TARGETED_DEVICE_FAMILY: "1"
     ENABLE_USER_SCRIPT_SANDBOXING: YES
 
 packages:
@@ -31,6 +30,7 @@ targets:
       - sdk: HealthKit.framework
     settings:
       base:
+        TARGETED_DEVICE_FAMILY: "1"
         PRODUCT_BUNDLE_IDENTIFIER: com.jasonliang.sleep
         PRODUCT_NAME: Sleep
         MARKETING_VERSION: "0.1.0"
@@ -55,6 +55,8 @@ targets:
         NSHealthShareUsageDescription: Sleep reads your sleep from Health to show your sleep history and estimate your energy through the day.
         NSHealthUpdateUsageDescription: Sleep saves the sleep you log by hand to Health so your other apps can see it.
         NSMotionUsageDescription: Sleep looks at when your phone was still and when you were walking to estimate when you were in bed. You can edit or delete any night.
+        BGTaskSchedulerPermittedIdentifiers:
+          - com.jasonliang.sleep.reminders
         UIBackgroundModes:
           - fetch
     entitlements:
@@ -73,6 +75,7 @@ targets:
       - target: Sleep
     settings:
       base:
+        TARGETED_DEVICE_FAMILY: "1"
         PRODUCT_BUNDLE_IDENTIFIER: com.jasonliang.sleep.tests
         GENERATE_INFOPLIST_FILE: YES
         TEST_HOST: $(BUILT_PRODUCTS_DIR)/Sleep.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Sleep
@@ -87,6 +90,7 @@ targets:
       - target: Sleep
     settings:
       base:
+        TARGETED_DEVICE_FAMILY: "1"
         PRODUCT_BUNDLE_IDENTIFIER: com.jasonliang.sleep.uitests
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: Sleep
