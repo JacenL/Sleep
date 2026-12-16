@@ -106,7 +106,7 @@ and wake time (Borger 2019; Cuttone 2017; both `UNVERIFIED`: found by
 search, full text not yet read by the implementer). iOS gives apps no
 readable usage history, so this app cannot use that signal. What it can
 read is stored motion and step history. No published validation of
-motion-stillness as a sleep detector was found. The rule below is therefore
+phone motion-stillness against actigraphy or polysomnography was found. The rule below is therefore
 a **display convention**, recorded in `DisplayConventions.swift`: it must
 not be described as sleep detection or as scientifically validated, and
 every night it produces is labelled "estimated time in bed".
@@ -128,7 +128,10 @@ no night data from a higher-ranked source and no hand entry.
 - Records reported as stationary, or with no estimate (phone off), count as
   still; every other state counts as movement. Any interval with recorded
   steps counts as movement.
-- Movement shorter than 15 min between still stretches is bridged.
+- Only still blocks **longer than 30 min** are kept (a block still under way
+  when the search ends is kept whatever its length). Movement shorter than
+  15 min between kept blocks is then bridged. Revised 2026-12-15; see
+  "Choice of block and gap" below.
 - Candidates are still stretches of at least **1 h** whose midpoint falls
   between 22:00 and 10:00 local time. The longest is taken as the night.
 - Three outcomes:
@@ -165,6 +168,34 @@ no night data from a higher-ranked source and no hand entry.
   when non-zero the explainer says so.
 - Naps are not detected (rule 8 stands): a phone lying still in the
   daytime is usually on a desk.
+
+**Choice of block and gap (2026-12-15).** The first rule bridged every short
+movement with no minimum block, so a phone on a table, picked up now and
+then through the evening, made one stretch from 18:00 to morning (13 h for a
+7.5 h night). The owner asked for the most accurate option. The order of
+steps (drop short blocks, join across gaps, take the longest) and the 30 min
+block follow van Hees 2018 (HDCZA), a **wrist** accelerometer method
+compared with polysomnography. That validation does not carry over to a
+phone. Their 60 min gap was not adopted: phones lie still in the evening far
+more than wrists do. Options were compared on invented phone nights
+(4,000 per scenario; the scenarios are assumptions, not data). Share of
+nights more than 1 h off:
+
+| Block, gap (min) | Typical | Phone very quiet in evening | Phone in bed, 4–9 disturbances | Up at night |
+|---|---|---|---|---|
+| none, 15 (old) | 55 % | 68 % | 55 % | 76 % |
+| **30, 15 (used)** | 12 % | 42 % | 77 % | 64 % |
+| 30, 60 (van Hees) | 47 % | 96 % | 49 % | 46 % |
+| 60, 15 | 14 % | 33 % | 96 % | 69 % |
+
+The rule used had the lowest mean error averaged over the scenarios tried,
+not the lowest in each. Weak spots: a phone disturbed often in bed, and more
+than 15 min up in the night (only the longer part is kept). Real nights
+compared with the owner's own record should replace this table.
+
+Staples 2017 estimated sleep from phone accelerometers: duration correlated
+with self-report (r = 0.69) but was overestimated, with no polysomnography
+or actigraphy to check against. It does not validate this rule.
 
 Known failure cases to list in the explainer: lying still but awake counts
 as sleep; a phone left in another room or switched off counts as sleep for
@@ -567,9 +598,11 @@ their abstracts.
 - Rajdev P, et al. A unified mathematical model to quantify performance impairment for both chronic sleep restriction and total sleep deprivation. J Theor Biol. 2013;331:66–77.
 - Roenneberg T, Wirz-Justice A, Merrow M. Life between clocks: daily temporal patterns of human chronotypes. J Biol Rhythms. 2003;18(1):80–90.
 - Shekleton JA, Rajaratnam SMW, Gooley JJ, Van Reen E, Czeisler CA, Lockley SW. Improved neurobehavioral performance during the wake maintenance zone. J Clin Sleep Med. 2013;9(4):353–362.
+- Staples P, et al. A comparison of passive and active estimates of sleep in a cohort with schizophrenia. NPJ Schizophr. 2017;3:37. (Read 2026-12-15 from PMC5643440: methods and results passages on accelerometer sleep estimates, not the supplement.)
 - Tassi P, Muzet A. Sleep inertia. Sleep Med Rev. 2000;4(4):341–353.
 - Van Dongen HPA, Maislin G, Mullington JM, Dinges DF. The cumulative cost of additional wakefulness. Sleep. 2003;26(2):117–126.
 - Van Dongen HPA, et al. Systematic interindividual differences in neurobehavioral impairment from sleep loss. Sleep. 2004;27(3):423–433.
+- van Hees VT, et al. Estimating sleep parameters using an accelerometer without sleep diary. Sci Rep. 2018;8:12975. (Read 2026-12-15 from PMC6113241: algorithm description only.)
 - Watson NF, et al. Recommended amount of sleep for a healthy adult. Sleep. 2015;38(6):843–844.
 - Windred DP, et al. Sleep regularity is a stronger predictor of mortality risk than sleep duration. Sleep. 2024;47(1):zsad253.
 - Wittmann M, Dinich J, Merrow M, Roenneberg T. Social jetlag: misalignment of biological and social time. Chronobiol Int. 2006;23(1-2):497–509.

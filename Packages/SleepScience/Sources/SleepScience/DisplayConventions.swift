@@ -36,6 +36,10 @@ public enum DisplayConventions {
     /// Movement shorter than this between two still stretches is bridged (the phone picked up briefly). A stretch
     /// also counts as ended only once it has been followed by this much movement.
     public static let detectionBridgeGap: TimeInterval = 15 * 60
+    /// Only still blocks longer than this are joined into a stretch, so a phone lying on a table between evening
+    /// pickups does not run on into the night. The 30 min block is from van Hees 2018 (HDCZA, step 7), a wrist
+    /// method; its use on phone motion is this app's convention. Their 60 min gap is not used: see SCIENCE.md 3.1.
+    public static let detectionMinimumBlock: TimeInterval = 30 * 60
     /// A still stretch must last at least this long to be taken as a night.
     public static let detectionMinimumDuration: TimeInterval = 1 * 3600
     /// The stretch's midpoint must fall from `detectionMidpointFrom` through midnight to before

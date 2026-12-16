@@ -75,6 +75,9 @@ public enum NightDetector {
 
         var stretches: [DateInterval] = []
         for interval in IntervalMath.union(still) {
+            // Short still spells are dropped before joining. One still under way may yet grow, so it is kept.
+            let isOngoing = !closed && interval.end >= searchEnd
+            guard isOngoing || interval.duration > DisplayConventions.detectionMinimumBlock else { continue }
             if let last = stretches.last, interval.start.timeIntervalSince(last.end) < gap {
                 stretches[stretches.count - 1] = DateInterval(start: last.start, end: interval.end)
             } else {

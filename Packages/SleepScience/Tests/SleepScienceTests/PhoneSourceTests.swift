@@ -235,6 +235,32 @@ struct PhoneSourceTests {
         #expect(detect(long) == .night(DateInterval(start: clock.date(2026, 5, 1, 23), end: clock.date(2026, 5, 2, 3))))
     }
 
+    @Test func eveningPickupsDoNotRunOnIntoTheNight() {
+        // On a table from 18:00, picked up for 5 min every half hour until bed at 23:30; the same again after 07:00.
+        var pairs: [(Date, Bool)] = [(clock.date(2026, 5, 1, 17), false)]
+        func pickups(from start: Date, to end: Date) {
+            var t = start
+            while t < end {
+                pairs.append((t, false))
+                pairs.append((t.addingTimeInterval(.minutes(5)), true))
+                t = t.addingTimeInterval(.minutes(30))
+            }
+        }
+        pickups(from: clock.date(2026, 5, 1, 18), to: clock.date(2026, 5, 1, 23, 30))
+        pairs.append((clock.date(2026, 5, 1, 23, 25), false))
+        pairs.append((clock.date(2026, 5, 1, 23, 30), true))
+        pickups(from: clock.date(2026, 5, 2, 7), to: clock.date(2026, 5, 2, 14))
+        #expect(detect(records(pairs)) == .night(DateInterval(start: clock.date(2026, 5, 1, 23, 30),
+                                                              end: clock.date(2026, 5, 2, 7))))
+    }
+
+    @Test func aStillSpellUnderWayKeepsTheNightOpen() {
+        // Picked up 06:50–07:00, then put down again: at 07:20 the user may have gone back to sleep.
+        let history = records([(clock.date(2026, 5, 1, 17), false), (clock.date(2026, 5, 1, 23), true),
+                               (clock.date(2026, 5, 2, 6, 50), false), (clock.date(2026, 5, 2, 7), true)])
+        #expect(detect(history, now: clock.date(2026, 5, 2, 7, 20)) == .undecided)
+    }
+
     @Test func stepsBreakAStillStretch() {
         let still = records([(clock.date(2026, 5, 1, 23), true), (clock.date(2026, 5, 2, 7), false)])
         // 30 min of walking at 02:00, while the activity record still says stationary.
