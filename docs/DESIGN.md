@@ -36,10 +36,12 @@
 
 ## Measured vs predicted
 
-- Measured (sleep you actually had, the curve up to now): solid line, full
-  opacity fill.
-- Predicted (curve after now, events not yet reached): same hue, dashed
-  line, lighter fill.
+- Recorded sleep from manual entries or Health asleep samples uses a solid
+  bar with the source available in the day detail.
+- All points on the energy curve are model predictions, including past
+  points. Use a dashed line and mark the current time separately.
+- Forecast inputs show the exact simulated dates, estimated intervals,
+  automatic zeros and assumed nights. The default schedule is labeled.
 - Estimated sleep (in-bed only, see SCIENCE.md section 3): hatched bar.
 - Low-confidence output (under 14 days of data): a small "Limited data"
   caption on the card. Do not hide the chart.
@@ -58,6 +60,16 @@ figure here traces to SCIENCE.md.
 
 Tab bar: **Energy**, **Sleep**, **Insights**. Settings is reached from a
 toolbar button on Energy.
+
+### Sleep plan
+
+Energy and Insights both link to a seven-day plan, including with no
+history. Label both the bed and wake dates so late nights are clear.
+Ask whether to follow recent wake times or choose a recurring wake time.
+Offer optional exceptions by wake weekday. Let the owner preview the week
+before saving. The nightly target and fall-asleep allowance are shared
+with Sleep data. Keep planned times distinct from the predicted curve
+and from actual sleep. The planner never writes a sleep entry.
 
 ### Energy (home)
 
@@ -128,12 +140,36 @@ detection is always "detected from phone motion", never "you slept" or
 
 ### Insights
 
-- 14-day averages: time asleep, onset, wake.
+- Show average daily duration over 14 days with the number of known nights.
+  Show the median bedtime and wake time separately, matching the habitual
+  schedule calculation. Those nights may span more than 14 calendar days.
 - Sleep debt over time (line), with nightly surplus/deficit bars beneath.
 - Regularity index with a one-sentence explanation.
 - **How this is calculated**: plain-language description of the model,
   the debt ledger, the percentage convention, the limitations, and the
   reference list from SCIENCE.md. Linked from every info button in the app.
+
+### Alertness check-in
+
+Insights opens an optional rating form. It has no preselected answer.
+Keep prior ratings and predictions off the form. Save shows a receipt,
+and only opening history reveals the stored predictions. Offer a launch
+preference for Insights so the user can enter a rating before visiting
+Energy. Energy remains the default. Allow deletion with confirmation.
+A missing forecast leaves a usable journal entry.
+
+History compares directions of change against the same clock-only
+baseline for the same pairs. Show ties and missing inputs. Keep the
+limitations and sources accessible from the form and report.
+
+### Check phone estimates
+
+Insights links to an optional diary comparison. Enter independent notes
+before showing the reconstructed estimate. The report separates missing
+history and disagreements about zero sleep from timing errors. Keep
+comparisons local and separate from the sleep log. Editing the diary
+leaves the original comparison result intact. Deleting a comparison
+requires confirmation and leaves sleep entries unchanged.
 
 ### Settings
 
@@ -141,6 +177,15 @@ Sleep need (stepper, 15-minute steps, with the guidance ranges shown),
 notification toggles per event type plus quiet hours, data sources
 (HealthKit status, link to the Health app's permissions), **Automatic
 tracking** (see below), export data as CSV, delete all data.
+
+**Reminders** opens from Insights or Sleep data. Every event starts off.
+Only saving an enabled event can open the notification prompt. The three
+less common events sit under Other predicted events. Optional extra quiet
+hours use the same local time controls as the weekly plan. Show the saved
+schedule for the next 48 hours, including the weekday. Explain when
+reminders are paused, blocked by iOS, missing data or awaiting a refresh.
+Offer a link to iOS notification settings when blocked. Turning off all
+reminders clears the queue and keeps the quiet hours preference.
 
 **Automatic tracking** shows how nights are being recorded: Motion &
 Fitness permission state with a link to fix it, when detection last ran,
@@ -152,21 +197,26 @@ bedtime and wake-up logged at the exact moment.
 
 ### Onboarding
 
-Three screens at most: what the app does and that its energy figures are
-predictions; sleep need; permissions, each
-requested at the moment its value is explained. The app must be fully
-usable with both denied. Permissions are Motion & Fitness first (it is what
-makes tracking automatic), then notifications, then Health. Onboarding says
-plainly that the phone should stay within reach of the bed overnight.
+Personalize sleep opens from the empty state or Insights. It is optional
+and repeatable. Choose a usual wake time while the planner learns, or a
+fixed wake time. Add exceptions by weekday. The second page previews the
+next night and explains that changing the target affects both the debt
+ledger and energy predictions. Only Save commits these choices.
+
+The third page offers Motion & Fitness and Health independently. Opening
+the app, skipping setup or visiting Sleep data never triggers the Motion
+prompt. Access requests are user initiated. Logging by hand stays available
+with both sources off. The same controls remain available in Sleep data.
+Notification permission is separate, in Reminders.
 
 ## Copy rules
 
 - Sentence case. Plain words. Times in the user's locale format.
 - Durations as "7 h 25 min". Debt as "3 h 10 min", never negative.
 - Predictions always carry "predicted", "likely", or "about".
-- Notifications: title states the event, body gives one useful fact.
-  "Likely at your morning peak" / "Good window for demanding work until
-  about 12:30." No exclamation marks, no emoji.
+- Notifications name the prediction in the title and explain it in one
+  sentence. Avoid unsupported time windows, scores, sleep history and
+  sensitive details on the lock screen. Wind-down is a planning prompt.
 - See SCIENCE.md section 10 for claims that are off limits.
 
 ## Accessibility

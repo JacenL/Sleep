@@ -1,41 +1,106 @@
 # Roadmap
 
-Build in this order. Each milestone ends with something that runs and is
-verified. Do not start a milestone until the previous one meets its
-definition of done.
-
 ## Status and handoff (2026-12-15)
 
-**Where things are.** M0 and M1 are on `main`. M2, including its automatic
-tracking rework, is on branch `m2-data-layer`, pushed to `origin` but not
-merged. M2 is **not accepted**: it has never run on a real iPhone. M2b has
-not been started.
+The owner authorized simulator work while device testing is deferred. M0
+and M1 are on `main`. The earlier M2 implementation was pushed on
+`m2-data-layer`. The dashboards and accuracy work are committed on the
+same branch. M2 still awaits the owner's device check. Later screens
+are previews and the production alertness model is unchanged.
 
-**Done on 2026-12-15:**
+### Working now
 
-- Detection rule: only still blocks over 30 min are joined (SCIENCE.md 3.1).
-- Step-history callback marked `@Sendable`. It would have trapped on
-  CoreMotion's background queue. Confirmed in the compiled code only: the
-  simulator's pedometer never calls back.
-- Refusing the motion prompt no longer hides existing entries.
-- Edits made while detection re-runs are kept and not duplicated.
-- A stretch ending before midnight is stored once, against the right night.
-- The motion permission text no longer mentions confirming.
+| Area | Implemented and checked locally | Still open |
+| --- | --- | --- |
+| M0 · App | Native iOS 26 tabs, SwiftData, Swift Charts, iPhone-only target, dark and light layouts | Signed installation and physical-device performance |
+| M1 · Calculations | Three-process forecast, debt ledger, event times, regularity, sensitivity report and local diary comparison tool | Personal prediction accuracy, especially after repeated short nights |
+| M2 · Tracking | Motion and step logic with invented histories, automatic zeros, corrections, entry persistence, merging, permission fallback, Shortcuts actions and HealthKit read integration | Live sensor history, authorization, Shortcuts execution, HealthKit sync and background delivery |
+| M2b · Model choice | Compared 40 combinations of schedule and model assumptions. No distinct dip and evening peak pair emerged | Verify the alternative model and compare it before choosing |
+| M3 · Energy | Interactive predicted curve, actual model events, rested comparison, Forecast inputs and a seven-day sleep plan with weekday wake preferences | Better event explanations, time ranges only if justified, broader accessibility review |
+| M4 · Sleep | Debt contributions, timeline, current and previous month, day details, add/edit and clearing false automatic zeros | Longer history, richer day editing and historical forecasts |
+| M5 · Notifications | Optional local reminders, extra quiet hours, 48-hour schedule, rescheduling and a simulator delivery check | Physical-device delivery, multi-day renewal, Focus and travel |
+| M6 · Insights and settings | Daily average, median timing, regularity, optional phone comparison, alertness check-ins and clock-only comparison, three-step setup, target and allowance controls | Live permission checks, export and deletion controls, icon and final accessibility pass |
 
-**Verified:** science, app and UI tests pass; unsigned device build
-succeeds; data screen checked in the simulator with invented motion.
+### What was verified
 
-**Next: the owner's iPhone check.** Install from Xcode, open the app, allow
-Motion & Fitness, open Sleep > Sleep data. Check that it does not crash and
-compare the past week with real bedtimes and wake-ups. Then repeat for two
-or three nights. Do not start M2b until the owner accepts M2.
+- The full iPhone 17 Pro simulator suite passed on 2026-12-15: 54 app tests,
+  11 UI tests and 97 science tests. An earlier run had 12 launch failures
+  when SpringBoard returned Busy. They did not recur. Reminder tests cover
+  travel, stale reads and both appearances, and a silent test notification
+  reached the foreground delivery callback.
+- Energy and Insights were viewed in the simulator with invented and empty
+  histories. The midnight label on the Energy chart's time axis is clipped
+  when the curve ends soon after midnight. This is still to fix.
+- An on-disk SwiftData test upgraded a database with the prior schema
+  and preserved its existing sleep entry and sleep need. Reopening it
+  retained both the diary comparison and the new wake preference. UI
+  tests cover comparison editing, the first-run planner, following a
+  routine, setting a wake time and adding a Saturday exception.
+- The optional setup can be canceled without saving. With simulated
+  Motion access denied, a manual entry could still be saved. With it
+  granted, synthetic history populated Energy. Real prompts, sensors
+  and background delivery still require an iPhone.
+- The previous database upgraded without losing the sleep entry or
+  wake preference. A new check-in kept its original prediction after
+  changing the target and reopening the database.
+  Simulator checks covered submission, history with and without a
+  forecast, and deletion. The five comparisons in the synthetic example
+  were independently reproduced. No personal observations were used.
+- Unsigned Debug and Release iPhone builds passed. The Release bundle
+  lists only iPhone in `UIDeviceFamily` and declares the refresh identifier.
+  The project file is generated from `project.yml`.
+- The independent numerical checks covered 1,152 samples and reproduced
+  40 peak times across four synthetic schedules. Synthetic
+  timing errors and automatic zero scenarios are quantified in
+  [RESEARCH.md](RESEARCH.md). Numerical agreement does not bound error
+  for an individual person.
 
-**Watch for on the device:** first-load time, since step history is one
-query per 5 min (about 240 per night, seven nights on first run), and the
-rule's weak spots listed in SCIENCE.md 3.1. Never commit real sleep data.
+### Remaining work in priority order
 
-**Working with the owner:** give only the current step and wait for the
-result; do not lay out later steps.
+1. **Collect independent observations when ready.** Use
+   [Alertness check-in](RESEARCH.md#optional-alertness-check-ins) in
+   Insights to rate sleepiness before viewing the forecast. Turn on
+   Open on Insights for future launches. Changes are compared on the
+   same pairs against the fixed clock rhythm. The optional
+   [on-device comparison](RESEARCH.md#optional-comparison-on-iphone) in
+   Insights measures agreement between diary entries and a fresh replay
+   of motion history for recent completed nights. It works independently
+   of automatic tracking and requires no confirmations. The
+   [local comparison command](RESEARCH.md#local-diary-comparison) can
+   separately evaluate saved first-run estimates. Never commit personal
+   observations to the public repository.
+2. **Check on a real iPhone when the owner is ready.** Install from Xcode,
+   choose Set up Motion & Fitness in Personalize sleep or Sleep data,
+   grant access and check the past week in Sleep → Sleep data.
+   Measure first-load time and check whether the pedometer callbacks
+   complete. Compare several new nights against independent notes. Two or
+   three nights are a smoke test. Longer held-out observations are needed
+   to estimate personal error. M2 acceptance is still the owner's decision.
+3. **Validate schedule personalization.** The planner follows the recent
+   median wake or chosen weekday times. Check whether planned windows
+   fit actual obligations and whether motion errors shift the median.
+   Estimate the error on held-out wake times separately from whether a
+   user-chosen goal is helpful. No optimal bedtime has been established.
+4. **Compare forecasts.** Check-ins are descriptive. Prespecify a
+   sampling plan before making a personal validation claim. Keep the
+   current model until the alternative’s
+   units, parameters and worked examples are verified. Compare held-out
+   predictions with time-stamped alertness observations and a simple
+   time-of-day baseline. The owner chooses after seeing the results.
+5. **Check reminders on device.** In Insights → Reminders choose Wind down,
+   then Save. Compare the listed time with the plan. Change a weekday wake
+   time and check that the old prompt disappears. Check an open bedtime,
+   a quiet interval, Focus, a time-zone change and a Health update. Leave
+   the app closed beyond 48 hours to check whether iOS renews the schedule.
+6. **Finish the app.** Complete day editing, dated histories, accessibility,
+   data export and deletion controls, and the app icon.
+
+For every future change to a displayed number, record the evidence,
+assumptions, test cases, tradeoffs and remaining uncertainty. Commercial
+products can inform workflow. A product description cannot validate an
+algorithm. During hands-on setup, give the owner one step at a time.
+
+The sections below retain the original milestone scope and acceptance criteria.
 
 ## M0 — Skeleton
 
@@ -157,9 +222,15 @@ nap day, a no-data gap, and a DST change week.
 
 ## M5 — Notifications
 
-- `NotificationScheduler`: schedules the next 48 h of events, replaces all
-  pending requests on any data or settings change, respects quiet hours and
-  per-event toggles.
+The simulator milestone uses a silent foreground test notification with
+the same iOS adapter and one-shot trigger as regular reminders. It verifies
+the delegate callback. Only a Debug simulator fixture exposes this action.
+Settings tests use an in-memory notification service and invented nights.
+See [local reminders](SCIENCE.md#local-reminders) for timing and limits.
+
+- `NotificationScheduler` schedules the next 48 h of events, removes stale
+  requests and keeps matching requests and unrelated notifications intact.
+  It respects quiet hours and per-event toggles.
 - Background refresh so tomorrow's schedule is set after the night's sleep
   lands in HealthKit.
 - Unit tests against a fake notification centre.
@@ -180,7 +251,7 @@ Energy screen with permissions denied and with permissions granted.
 
 - v2 alertness model for chronic restriction (SCIENCE.md section 4).
 - Home Screen and Lock Screen widgets; Live Activity for the next event.
-- Suggested sleep need from unconstrained days.
+- Evaluate target suggestions only after [independent observations](RESEARCH.md#why-the-nightly-target-stays-user-controlled).
 - Caffeine logging, only with a published pharmacokinetic model.
 - Apple Watch complication.
 

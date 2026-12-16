@@ -12,3 +12,6 @@ build/
 
 # macOS
 .DS_Store
+
+# Optional on-device validation notes and local exports
+/private-sleep/
