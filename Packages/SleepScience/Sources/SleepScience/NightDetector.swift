@@ -1,14 +1,18 @@
 import Foundation
 
 /// One record of the phone's motion history: a state that holds from `start` until the next record.
-/// "Still" means the phone reported itself stationary, or reported no estimate (for example, it was off).
 public struct MotionRecord: Sendable, Hashable {
+    public enum State: Sendable, Hashable { case still, moving, unknown }
     public var start: Date
-    public var isStill: Bool
+    public var state: State
+
+    public init(start: Date, state: State) {
+        self.start = start
+        self.state = state
+    }
 
     public init(start: Date, isStill: Bool) {
-        self.start = start
-        self.isStill = isStill
+        self.init(start: start, state: isStill ? .still : .moving)
     }
 }
 
@@ -63,18 +67,36 @@ public enum NightDetector {
         let closed = now >= window.end
         let gap = DisplayConventions.detectionBridgeGap
 
-        var still: [DateInterval] = []
-        for (index, record) in activity.enumerated() where record.isStill {
+        let walking = steps.filter { $0.steps > 0 }.map(\.interval)
+        var stationary: [DateInterval] = []
+        var unknown: [DateInterval] = []
+        var covered: TimeInterval = 0
+        for (index, record) in activity.enumerated() {
             let recordEnd = index + 1 < activity.count ? activity[index + 1].start : searchEnd
             let start = max(record.start, window.start)
             let end = min(recordEnd, searchEnd)
-            if end > start { still.append(DateInterval(start: start, end: end)) }
+            guard end > start else { continue }
+            let period = DateInterval(start: start, end: end)
+            if record.state == .unknown {
+                unknown.append(period)
+            } else {
+                covered += period.duration
+                if record.state == .still { stationary.append(period) }
+            }
         }
-        let walking = steps.filter { $0.steps > 0 }.map(\.interval)
-        still = IntervalMath.subtract(still, walking)
+        // Unknown can maintain continuity between stationary observations, but cannot
+        // establish an endpoint or increase coverage for a zero-sleep decision.
+        let confirmed = IntervalMath.subtract(stationary, walking)
+        let starts = Set(confirmed.map(\.start))
+        let ends = Set(confirmed.map(\.end))
+        let gaps = IntervalMath.union(unknown)
+        let interior = gaps.filter {
+            ends.contains($0.start) && starts.contains($0.end) && !IntervalMath.overlapsAny($0, walking)
+        }
+        let still = IntervalMath.union(confirmed + interior)
 
         var stretches: [DateInterval] = []
-        for interval in IntervalMath.union(still) {
+        for interval in still {
             // Short still spells are dropped before joining. One still under way may yet grow, so it is kept.
             let isOngoing = !closed && interval.end >= searchEnd
             guard isOngoing || interval.duration > DisplayConventions.detectionMinimumBlock else { continue }
@@ -86,16 +108,21 @@ public enum NightDetector {
         }
 
         let candidates = stretches.filter {
-            $0.duration >= DisplayConventions.detectionMinimumDuration && isOvernight(midpoint(of: $0), calendar)
+            // Inferred continuity must not supply the one-hour minimum by itself.
+            let observed = $0.duration - IntervalMath.overlapDuration($0, gaps)
+            return observed >= DisplayConventions.detectionMinimumDuration && isOvernight(midpoint(of: $0), calendar)
         }
         // A stretch counts once it has ended and been followed by enough movement, or once the window has closed.
-        let finished = candidates.filter { closed || $0.end.addingTimeInterval(gap) <= searchEnd }
+        let finished = candidates.filter { candidate in
+            if closed { return true }
+            // An unknown tail is not evidence that the user has picked up the phone.
+            let after = DateInterval(start: candidate.end, end: searchEnd)
+            return IntervalMath.subtract([after], gaps).contains { $0.duration >= gap }
+        }
         if let night = finished.max(by: { $0.duration < $1.duration }) { return .night(night) }
         // Still lying still in a qualifying stretch: the night is not over yet.
         if candidates.count > finished.count { return .undecided }
 
-        guard let first = activity.first, first.start < searchEnd else { return .undecided }
-        let covered = searchEnd.timeIntervalSince(max(first.start, window.start))
         let coverage = covered / searchEnd.timeIntervalSince(window.start)
         guard coverage >= DisplayConventions.detectionCoverageThreshold else { return .undecided }
 

@@ -317,3 +317,75 @@ struct PhoneSourceTests {
         #expect(result == .noSleep(provisional: false))
     }
 }
+
+extension PhoneSourceTests {
+    @Test func unknownCannotSupplyANightOrAnAllNighter() {
+        let unknown = MotionRecord(start: clock.date(2026, 5, 1, 18), state: .unknown)
+        #expect(detect([unknown]) == .undecided)
+        let moving = MotionRecord(start: clock.date(2026, 5, 1, 18), state: .moving)
+        let gap = MotionRecord(start: clock.date(2026, 5, 1, 23), state: .unknown)
+        let morning = MotionRecord(start: clock.date(2026, 5, 2, 7), state: .moving)
+        #expect(detect([moving, gap, morning]) == .undecided)
+    }
+
+    @Test func unknownAtEitherEdgeCannotExtendTheNight() {
+        let start = clock.date(2026, 5, 1, 23)
+        let end = clock.date(2026, 5, 2, 7)
+        let history = [
+            MotionRecord(start: clock.date(2026, 5, 1, 18), state: .unknown),
+            MotionRecord(start: start, state: .still),
+            MotionRecord(start: end, state: .unknown)
+        ]
+        #expect(detect(history) == .night(DateInterval(start: start, end: end)))
+    }
+
+    @Test func enclosedUnknownKeepsContinuityUnlessStepsConflict() {
+        let start = clock.date(2026, 5, 1, 23)
+        let end = clock.date(2026, 5, 2, 7)
+        let gap = clock.date(2026, 5, 2, 2)
+        let resumed = clock.date(2026, 5, 2, 2, 30)
+        let history = [
+            MotionRecord(start: start, state: .still),
+            MotionRecord(start: gap, state: .unknown),
+            MotionRecord(start: gap.addingTimeInterval(60), state: .unknown),
+            MotionRecord(start: resumed, state: .still),
+            MotionRecord(start: end, state: .moving)
+        ]
+        #expect(detect(history) == .night(DateInterval(start: start, end: end)))
+        let walk = StepSlice(interval: DateInterval(start: gap, duration: 300), steps: 10)
+        #expect(detect(history, steps: [walk]) == .night(DateInterval(start: resumed, end: end)))
+    }
+
+    @Test func unknownCannotContributeToNinetyPercentCoverage() {
+        let move = MotionRecord(start: clock.date(2026, 5, 1, 18), state: .moving)
+        let gap = MotionRecord(start: clock.date(2026, 5, 2, 2), state: .unknown)
+        let resume = MotionRecord(start: clock.date(2026, 5, 2, 4), state: .moving)
+        #expect(detect([move, gap, resume]) == .noSleep(provisional: false))
+        let late = MotionRecord(start: resume.start.addingTimeInterval(60), state: .moving)
+        #expect(detect([move, gap, late]) == .undecided)
+    }
+}
+
+extension PhoneSourceTests {
+    @Test func tinyStationaryEdgesCannotTurnAnUnknownNightIntoSleep() {
+        let history = [
+            MotionRecord(start: clock.date(2026, 5, 1, 23), state: .still),
+            MotionRecord(start: clock.date(2026, 5, 1, 23, 5), state: .unknown),
+            MotionRecord(start: clock.date(2026, 5, 2, 6, 55), state: .still),
+            MotionRecord(start: clock.date(2026, 5, 2, 7), state: .moving)
+        ]
+        #expect(detect(history) == .undecided)
+    }
+
+    @Test func unknownAfterStillnessCannotEndAnOngoingNightEarly() {
+        let start = clock.date(2026, 5, 1, 23)
+        let end = clock.date(2026, 5, 2, 7)
+        let history = [
+            MotionRecord(start: start, state: .still),
+            MotionRecord(start: end, state: .unknown),
+            MotionRecord(start: clock.date(2026, 5, 2, 8), state: .moving)
+        ]
+        #expect(detect(history, now: clock.date(2026, 5, 2, 7, 30)) == .undecided)
+        #expect(detect(history, now: clock.date(2026, 5, 2, 8, 15)) == .night(DateInterval(start: start, end: end)))
+    }
+}
