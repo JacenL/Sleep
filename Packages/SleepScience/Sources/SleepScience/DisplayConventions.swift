@@ -85,6 +85,9 @@ public enum DisplayConventions {
 
     // MARK: Events (section 7)
 
+    /// Rolling window for one-shot local notifications, an app convention.
+    public static let reminderHorizon: TimeInterval = 48 * 3600
+
     /// Curve sampling interval for events and display.
     public static let sampleInterval: TimeInterval = 5 * 60
     /// Minimum prominence, in scale units, for a local extremum to count as an event.
@@ -101,7 +104,7 @@ public enum DisplayConventions {
 }
 
 /// A local wall-clock time of day. Converted to `Date` only through `Calendar`.
-public struct ClockTime: Sendable, Hashable, Comparable, CustomStringConvertible {
+public struct ClockTime: Sendable, Hashable, Codable, Comparable, CustomStringConvertible {
     public var hour: Int
     public var minute: Int
 

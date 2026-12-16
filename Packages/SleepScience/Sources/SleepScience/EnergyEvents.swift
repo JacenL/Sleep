@@ -2,7 +2,7 @@ import Foundation
 
 /// A predicted moment worth telling the user about (SCIENCE.md section 7).
 public struct EnergyEvent: Sendable, Hashable {
-    public enum Kind: Sendable, Hashable, CaseIterable {
+    public enum Kind: String, Sendable, Hashable, CaseIterable, Codable {
         /// Highest point of the waking day.
         case dailyPeak
         /// First time predicted alertness reaches the published sleepiness threshold (7).
@@ -18,6 +18,19 @@ public struct EnergyEvent: Sendable, Hashable {
     /// Predicted alertness at `time`; nil for wind-down.
     public var alertness: Double?
     public var confidence: Confidence
+}
+
+extension DayForecast {
+    /// Adjust the behavioral prompt only. Keep the modeled waking interval,
+    /// peak and threshold crossings independent of plans.
+    public func displayedEvents(for night: SleepPlan.Night?) -> [EnergyEvent] {
+        guard let night else { return events }
+        var result = events.filter { $0.kind != .windDown }
+        if night.windDown > wake {
+            result.append(EnergyEvent(kind: .windDown, time: night.windDown, alertness: nil, confidence: confidence))
+        }
+        return result.sorted { $0.time < $1.time }
+    }
 }
 
 /// Finds events on one waking day's curve (wake to habitual bedtime).
@@ -52,7 +65,7 @@ public enum EventDetector {
 
     /// Morning peak, afternoon dip and evening peak, each only if its prominence reaches
     /// `DisplayConventions.eventProminence`. Without a qualifying morning peak, dip and evening peak, none is emitted.
-    static func conditionalPeaks(_ curve: [AlertnessSample], calendar: Calendar) -> [EnergyEvent] {
+    package static func conditionalPeaks(_ curve: [AlertnessSample], calendar: Calendar) -> [EnergyEvent] {
         let values = curve.map(\.alertness)
         let threshold = DisplayConventions.eventProminence
         let maxima = localExtrema(values, maxima: true).filter { prominence(values, $0, maxima: true) >= threshold }
