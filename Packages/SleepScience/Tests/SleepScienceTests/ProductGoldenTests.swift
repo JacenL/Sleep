@@ -272,3 +272,39 @@ struct ProductGoldenTests {
                                       calendar: clock.calendar) == nil)
     }
 }
+
+extension ProductGoldenTests {
+    @Test func isolatedNightsAreNotReportedAsComparedDays() throws {
+        let episodes = clock.nightlyEpisodes(firstWakeDay: first, nights: 14, hours: 8,
+                                             skipping: [2, 4, 6, 8, 10, 12])
+        let result = try #require(SleepRegularity.index(days: days(episodes, through: day(13)),
+                                                         through: day(13), calendar: clock.calendar))
+        #expect(result.daysUsed == 2)
+        #expect(result.minutePairs == 1440)
+    }
+
+    @Test func springForwardDoesNotCompareWithTomorrow() throws {
+        // At 23:00 on March 7, the minute 24 h later belongs to March 9.
+        // That date is outside the requested window and contains different sleep.
+        let start = clock.day(2026, 3, 2)
+        let end = clock.day(2026, 3, 8)
+        let records = (0..<7).map { SleepDay(day: clock.adding(days: $0, to: start), noSleepMarked: true) }
+        let future = clock.nightlyEpisodes(firstWakeDay: clock.day(2026, 3, 9), nights: 1,
+                                           onset: ClockTime(hour: 0, minute: 0), hours: 8)
+        let tomorrow = SleepDay(day: clock.day(2026, 3, 9), mainSleep: future)
+        let result = try #require(SleepRegularity.index(days: records + [tomorrow], through: end,
+                                                         calendar: clock.calendar))
+        #expect(result.index == 100)
+        #expect(result.minutePairs == 6 * 1440 - 60)
+    }
+
+    @Test func fallBackNeverComparesTwoMinutesOnTheSameCalendarDate() throws {
+        let start = clock.day(2026, 10, 27)
+        let records = (0..<7).map { SleepDay(day: clock.adding(days: $0, to: start), noSleepMarked: true) }
+        let result = try #require(SleepRegularity.index(days: records, through: clock.day(2026, 11, 2),
+                                                         calendar: clock.calendar))
+        #expect(result.daysUsed == 7)
+        #expect(result.minutePairs == 6 * 1440)
+        #expect(result.index == 100)
+    }
+}
