@@ -130,7 +130,7 @@ public struct ThreeProcessModel: AlertnessModel {
     }
 
     /// Local wall-clock time as decimal hours, for the circadian phase maths.
-    private func localHours(_ date: Date, calendar: Calendar) -> Double {
+    func localHours(_ date: Date, calendar: Calendar) -> Double {
         let c = calendar.dateComponents([.hour, .minute, .second, .nanosecond], from: date)
         return Double(c.hour ?? 0) + Double(c.minute ?? 0) / 60 + Double(c.second ?? 0) / 3600
             + Double(c.nanosecond ?? 0) / 3.6e12

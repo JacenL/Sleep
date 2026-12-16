@@ -76,3 +76,29 @@ public struct ThreeProcessParameters: Sendable, Equatable {
         log((upperAsymptote - recoveryDefinitionEnd) / (upperAsymptote - recoveryDefinitionStart)) / sleepNeedHours
     }
 }
+
+/// Ingre et al. (2014), doi:10.1371/journal.pone.0108679, Results, text preceding
+/// Figure 6. These are four group estimates from a questionnaire, never a classification
+/// inferred from bedtime or phone motion.
+package enum IngreCircadianType: String, CaseIterable, Sendable {
+    case morning, intermediate, evening, extremeEvening
+
+    /// Predicted phase of C in decimal local hours for models 6c and 6d (Table 2).
+    package var phaseHours: Double {
+        switch self {
+        case .morning: 14.61
+        case .intermediate: 15.28
+        case .evening: 15.95
+        case .extremeEvening: 16.62
+        }
+    }
+}
+
+/// Miley, Kecklund & Åkerstedt (2016), Methods, doi:10.1007/s41105-016-0048-8.
+/// The app uses adapted English labels, not an independently validated questionnaire.
+public enum SleepinessScale {
+    /// Ordered responses in version B, from most alert to sleepiest.
+    public static let range = 1...9
+    /// Participants rate the preceding five minutes.
+    public static let recallInterval: TimeInterval = 5 * 60
+}

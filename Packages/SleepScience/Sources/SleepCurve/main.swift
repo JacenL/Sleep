@@ -8,6 +8,9 @@ let usage = """
 usage: sleep-curve [--preset regular|short|deprived|shifted] [--history FILE.csv] [--day YYYY-MM-DD]
                    [--need HOURS] [--tz IDENTIFIER] [--step MINUTES] [--inertia] [--no-brake]
 
+  --compare      read paired diary and phone nights from standard input (see docs/RESEARCH.md)
+  --sensitivity  run the fixed dashboard sensitivity report by itself
+  --variants     compare forecast timing across all four synthetic histories by itself
   --preset    built-in 21-night history ending on --day (default: regular)
                 regular   23:00–07:00 every night
                 short     14 nights of 01:00–07:00 after 7 regular nights
@@ -28,9 +31,24 @@ usage: sleep-curve [--preset regular|short|deprived|shifted] [--history FILE.csv
     exit(2)
 }
 
+if CommandLine.arguments.dropFirst().elementsEqual(["--compare"]) {
+    compareDiary()
+    exit(0)
+}
+
+if CommandLine.arguments.dropFirst().elementsEqual(["--sensitivity"]) {
+    printSensitivityReport()
+    exit(0)
+}
+
 var options: [String: String] = [:]
 var flags: Set<String> = []
 var arguments = CommandLine.arguments.dropFirst()
+let comparingVariants = arguments.elementsEqual(["--variants"])
+if comparingVariants {
+    arguments = arguments.dropFirst()
+    options["--tz"] = "America/New_York"
+}
 while let argument = arguments.popFirst() {
     switch argument {
     case "--inertia", "--no-brake": flags.insert(argument)
@@ -56,13 +74,12 @@ guard let need = Double(options["--need"] ?? "8"), DisplayConventions.sleepNeedR
 else { fail("--need must be between 6 and 10") }
 guard let stepMinutes = Double(options["--step"] ?? "5"), stepMinutes > 0 else { fail("--step must be positive") }
 
-@MainActor func night(endingOn day: Date, onset: ClockTime, hours: Double) -> SleepSample {
-    let previous = calendar.date(byAdding: .day, value: -1, to: day)!
-    let start = onset.on(day: onset.hour >= 12 ? previous : day, in: calendar)!
-    return SleepSample(start: start, end: start.addingTimeInterval(hours * 3600), kind: .asleep, source: "preset")
-}
-
-@MainActor func presetSamples(_ name: String) -> [SleepSample] {
+@MainActor func presetSamples(_ name: String, target: Date, calendar: Calendar) -> [SleepSample] {
+    func night(endingOn day: Date, onset: ClockTime, hours: Double) -> SleepSample {
+        let previous = calendar.date(byAdding: .day, value: -1, to: day)!
+        let start = onset.on(day: onset.hour >= 12 ? previous : day, in: calendar)!
+        return SleepSample(start: start, end: start.addingTimeInterval(hours * 3600), kind: .asleep, source: "preset")
+    }
     let regular = ClockTime(hour: 23, minute: 0)
     let late = ClockTime(hour: 1, minute: 0)
     return (0..<21).compactMap { index -> SleepSample? in
@@ -98,7 +115,12 @@ guard let stepMinutes = Double(options["--step"] ?? "5"), stepMinutes > 0 else {
     }
 }
 
-let samples = options["--history"].map(historySamples) ?? presetSamples(options["--preset"] ?? "regular")
+if comparingVariants {
+    printVariantReport(day: target, calendar: calendar)
+    exit(0)
+}
+
+let samples = options["--history"].map(historySamples) ?? presetSamples(options["--preset"] ?? "regular", target: target, calendar: calendar)
 let episodes = EpisodeMerger.episodes(from: samples)
 let firstDay = episodes.map { calendar.startOfDay(for: $0.end) }.min() ?? target
 let days = DayAssigner.days(from: episodes, firstDay: min(firstDay, target), lastDay: target, calendar: calendar)
