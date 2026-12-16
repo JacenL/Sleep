@@ -54,7 +54,7 @@ targets:
         # Declared in M0, used from M2 (HealthKit) and M5 (background refresh).
         NSHealthShareUsageDescription: Sleep reads your sleep from Health to show your sleep history and estimate your energy through the day.
         NSHealthUpdateUsageDescription: Sleep saves the sleep you log by hand to Health so your other apps can see it.
-        NSMotionUsageDescription: Sleep can look at when your phone was still overnight to suggest when you slept. Nothing is saved until you confirm it.
+        NSMotionUsageDescription: Sleep looks at when your phone was still and when you were walking to estimate when you were in bed. You can edit or delete any night.
         UIBackgroundModes:
           - fetch
     entitlements:

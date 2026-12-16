@@ -73,8 +73,17 @@ final class ManualSleepStore: SleepStore {
         return try marks().filter(\.isDetected).compactMap { $0.day(in: cal) }.sorted(by: >)
     }
 
-    private func night(of entry: SleepEntry) -> Date? {
-        entry.end.map { calendar().startOfDay(for: $0) }
+    /// The night a detected entry was found for. Its stretch can end before midnight, in the evening part of the next
+    /// day's search window, so the end's calendar day alone is not enough.
+    private func night(ofDetected entry: SleepEntry) -> Date? {
+        guard let end = entry.end else { return nil }
+        let cal = calendar()
+        let endDay = cal.startOfDay(for: end)
+        if let next = cal.date(byAdding: .day, value: 1, to: endDay),
+           let window = NightDetector.window(forNightEndingOn: next, calendar: cal), end > window.start {
+            return next
+        }
+        return endDay
     }
 
     // MARK: Typed entries
@@ -90,6 +99,11 @@ final class ManualSleepStore: SleepStore {
 
     /// Any edit makes the entry the user's stated truth, which detection never overwrites (SCIENCE.md 3.1).
     func update(_ entry: SleepEntry, start: Date, end: Date, now: Date = .now) throws {
+        // Re-detection may have removed the entry while the editor was open; the user's times still count.
+        guard entry.modelContext != nil, !entry.isDeleted else {
+            try add(start: start, end: end, now: now)
+            return
+        }
         entry.start = start
         entry.end = max(start, end)
         entry.origin = .typed
@@ -101,7 +115,7 @@ final class ManualSleepStore: SleepStore {
 
     /// Deleting a detected night is a correction: detection never fills that night again.
     func delete(_ entry: SleepEntry) throws {
-        if entry.origin == .motionDetected, let night = night(of: entry) {
+        if entry.origin == .motionDetected, let night = night(ofDetected: entry) {
             try suppressDetection(nightEndingOn: night)
         }
         context.delete(entry)
@@ -209,7 +223,24 @@ final class ManualSleepStore: SleepStore {
         let cal = calendar()
         let start = cal.startOfDay(for: day)
         if try marks().contains(where: { $0.isDetected && $0.detectionFinal && $0.day(in: cal) == start }) { return true }
-        return try entries().contains { $0.origin == .motionDetected && $0.detectionFinal && night(of: $0) == start }
+        return try entries().contains { $0.origin == .motionDetected && $0.detectionFinal && night(ofDetected: $0) == start }
+    }
+
+    /// Whether the user or an automation has settled the night: main sleep, a "no sleep" mark, or a removed detection.
+    func hasHandRecord(nightEndingOn day: Date) throws -> Bool {
+        if try isDetectionSuppressed(nightEndingOn: day) { return true }
+        let cal = calendar()
+        let start = cal.startOfDay(for: day)
+        if try marks().contains(where: { !$0.isDetected && $0.day(in: cal) == start }) { return true }
+        return try entries().contains { entry in
+            guard entry.status == .complete, entry.origin != .motionDetected, let span = entry.interval else { return false }
+            let episode = SleepEpisode(fragments: [span], quality: .manual, origins: [entry.origin])
+            return !DayAssigner.isNap(episode, in: cal) && DayAssigner.day(of: episode, in: cal) == start
+        }
+    }
+
+    private func detectedEntries(nightEndingOn start: Date) throws -> [SleepEntry] {
+        try entries().filter { $0.origin == .motionDetected && night(ofDetected: $0) == start }
     }
 
     /// Removes any detection stored for the night (a detected entry or detected mark). Hand entries are untouched.
@@ -219,14 +250,24 @@ final class ManualSleepStore: SleepStore {
         for mark in try marks() where mark.isDetected && mark.day(in: cal) == start {
             context.delete(mark)
         }
-        for entry in try entries() where entry.origin == .motionDetected && night(of: entry) == start {
+        for entry in try detectedEntries(nightEndingOn: start) {
             context.delete(entry)
         }
     }
 
-    /// Replaces whatever detection had stored for the night with `detection`.
+    /// Replaces whatever detection had stored for the night with `detection`. A night already stored is updated in
+    /// place, so an editor open on it keeps a live entry.
     func store(_ detection: NightDetection, nightEndingOn day: Date, final: Bool, now: Date) throws {
         let cal = calendar()
+        if case .night(let interval) = detection,
+           let existing = try detectedEntries(nightEndingOn: cal.startOfDay(for: day)).first {
+            existing.start = interval.start
+            existing.end = interval.end
+            existing.detectionFinal = final
+            existing.updatedAt = now
+            try context.save()
+            return
+        }
         try clearDetection(nightEndingOn: day)
         switch detection {
         case .night(let interval):

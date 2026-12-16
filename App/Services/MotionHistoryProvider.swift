@@ -63,7 +63,9 @@ final class CoreMotionHistoryProvider: MotionHistoryProvider {
         while start < interval.end {
             let end = min(start.addingTimeInterval(DisplayConventions.stepSliceLength), interval.end)
             let steps: Int = await withCheckedContinuation { continuation in
-                pedometer.queryPedometerData(from: start, to: end) { data, _ in
+                // CoreMotion calls back on its own queue. Without @Sendable the closure would inherit the main actor
+                // and trap at run time, on a real device only.
+                pedometer.queryPedometerData(from: start, to: end) { @Sendable data, _ in
                     continuation.resume(returning: data?.numberOfSteps.intValue ?? 0)
                 }
             }
@@ -169,13 +171,19 @@ struct NightDetectionService {
             return
         }
 
-        let activity = try await provider.activity(from: firstWindow.start, to: now)
+        // Unreadable history (for example, the user just refused the prompt) leaves nights missing (SCIENCE.md 3.1).
+        guard let activity = try? await provider.activity(from: firstWindow.start, to: now) else {
+            try manualStore.context.save()
+            return
+        }
         for night in nights {
             guard let window = NightDetector.window(forNightEndingOn: night, calendar: calendar),
                   now > window.start else { continue }
             let steps = try await provider.steps(in: DateInterval(start: window.start, end: min(window.end, now)))
             let detection = NightDetector.detect(nightEndingOn: night, activity: activity, steps: steps,
                                                  habitualWake: schedule.wake, now: now, calendar: calendar)
+            // Reading history takes a while; the user may have corrected this night in the meantime.
+            guard try !manualStore.hasHandRecord(nightEndingOn: night) else { continue }
             try manualStore.store(detection, nightEndingOn: night,
                                   final: NightDetector.isFinal(nightEndingOn: night, now: now, calendar: calendar),
                                   now: now)
