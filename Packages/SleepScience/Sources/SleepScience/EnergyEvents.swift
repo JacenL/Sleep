@@ -47,7 +47,10 @@ public enum EventDetector {
             events.append(event(.lowEnergy, low))
         }
 
-        events.append(contentsOf: conditionalPeaks(awake, calendar: calendar))
+        var conditional = conditionalPeaks(awake, calendar: calendar)
+        // A single high point is the daily peak, whatever the hour. "Morning" only means something before a dip.
+        if conditional.count == 1, conditional[0].time == events.first?.time { conditional = [] }
+        events.append(contentsOf: conditional)
         // The daily peak is not repeated when a qualifying peak marks the same moment.
         let conditionalTimes = Set(events.filter { $0.kind == .morningPeak || $0.kind == .eveningPeak }.map(\.time))
         events.removeAll { $0.kind == .dailyPeak && conditionalTimes.contains($0.time) }

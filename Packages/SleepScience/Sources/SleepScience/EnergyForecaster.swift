@@ -24,6 +24,8 @@ public struct DayForecast: Sendable {
     public var filledNightCount: Int { inputDays.count { !$0.hasNightData } }
     public var sleepNeedHours: Double
     public var schedule: HabitualSchedule
+    /// The rated type behind this curve, or nil when the phase follows the sleep midpoint.
+    public var circadianType: IngreCircadianType?
     /// Low if any part of the waking day rests on assumed sleep or the default schedule.
     public var confidence: Confidence
 }
@@ -34,13 +36,27 @@ public struct EnergyForecaster: Sendable {
     public var parameters: ThreeProcessParameters
     public var sleepNeedHours: Double
     public var calendar: Calendar
+    /// The user's own answer. It replaces the sleep-midpoint heuristic (SCIENCE.md section 4, "Personalising
+    /// phase"). The two are never added together: no source supports that.
+    public let circadianType: IngreCircadianType?
 
     public init(model: any AlertnessModel = ThreeProcessModel(), parameters: ThreeProcessParameters = .published,
                 sleepNeedHours: Double = DisplayConventions.defaultSleepNeedHours, calendar: Calendar) {
         self.model = model
         self.parameters = parameters
         self.sleepNeedHours = sleepNeedHours
+        circadianType = nil
         self.calendar = calendar
+    }
+
+    /// The app's model for a user who may have answered the morning or evening question.
+    public init(circadianType: IngreCircadianType?, sleepNeedHours: Double = DisplayConventions.defaultSleepNeedHours,
+                calendar: Calendar) {
+        parameters = circadianType == nil ? .published : .typeAdjusted
+        model = ThreeProcessModel(parameters: parameters)
+        self.sleepNeedHours = sleepNeedHours
+        self.calendar = calendar
+        self.circadianType = circadianType
     }
 
     /// `noSleepDays` are days whose night the user marked "I didn't sleep"; `detectedNoSleepDays` were detected.
@@ -53,7 +69,7 @@ public struct EnergyForecaster: Sendable {
         let days = DayAssigner.days(from: episodes, noSleepDays: noSleepDays,
                                    detectedNoSleepDays: detectedNoSleepDays, firstDay: earliest, lastDay: today, calendar: calendar)
         let schedule = HabitualSchedule.from(days: days, through: today, calendar: calendar)
-        let acrophase = schedule.acrophaseHours(parameters: parameters)
+        let acrophase = circadianType?.phaseHours ?? schedule.acrophaseHours(parameters: parameters)
         let simulated = days.filter { $0.day >= simulationStart }
         let input = SleepHistory.modelInput(days: simulated, schedule: schedule, sleepNeedHours: sleepNeedHours,
                                             acrophaseHours: acrophase, calendar: calendar)
@@ -81,7 +97,7 @@ public struct EnergyForecaster: Sendable {
                            referencePeak: referencePeak,
                            todayPercent: RestedPeak.percent(todayPeak, referencePeak: referencePeak, parameters: parameters),
                            nowPercent: nowPercent, inputDays: simulated, sleepNeedHours: sleepNeedHours,
-                           schedule: schedule, confidence: confidence)
+                           schedule: schedule, circadianType: circadianType, confidence: confidence)
     }
 }
 

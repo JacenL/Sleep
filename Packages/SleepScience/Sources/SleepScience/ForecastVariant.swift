@@ -25,11 +25,7 @@ package enum ForecastVariant: AlertnessModel {
         var adjusted = input
         adjusted.acrophaseHours = phaseHours(for: input)
         var parameters = ThreeProcessParameters.published
-        if case .withoutUltradian6d = self {
-            // Removing U removes its offset as well as the oscillation.
-            parameters.ultradianMesor = 0
-            parameters.ultradianAmplitude = 0
-        }
+        if case .withoutUltradian6d = self { parameters = .typeAdjusted }
         return ThreeProcessModel(parameters: parameters).predict(adjusted, from: start, to: end, step: step)
     }
 }

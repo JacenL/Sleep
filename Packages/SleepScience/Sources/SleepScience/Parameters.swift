@@ -69,6 +69,16 @@ public struct ThreeProcessParameters: Sendable, Equatable {
     /// The values verified for v1.
     public static let published = ThreeProcessParameters()
 
+    /// Ingre Table 2, model 6d: S with the brake plus C, at the phase for the rated circadian type. U is left
+    /// out, offset and all, because the paper fitted better without it once the phase was adjusted
+    /// (6d log L −10074.5, 6c with U −10083.5).
+    public static let typeAdjusted: ThreeProcessParameters = {
+        var parameters = published
+        parameters.ultradianMesor = 0
+        parameters.ultradianAmplitude = 0
+        return parameters
+    }()
+
     /// Recovery rate g for a habitual sleep need of `sleepNeedHours`, per hour. The model handles sleep need
     /// "by adjusting the time constant of the S function to reach full recovery in the time indicated as
     /// habitual sleep duration. The default value is 8 h" (2004 p.A78; decision D3). g(8) ≈ −0.3813.
@@ -78,13 +88,14 @@ public struct ThreeProcessParameters: Sendable, Equatable {
 }
 
 /// Ingre et al. (2014), doi:10.1371/journal.pone.0108679, Results, text preceding
-/// Figure 6. These are four group estimates from a questionnaire, never a classification
-/// inferred from bedtime or phone motion.
-package enum IngreCircadianType: String, CaseIterable, Sendable {
+/// Figure 6. These are four group estimates from one self-rated question, never a classification
+/// inferred from bedtime or phone motion. The question also offered "extreme morning type", but the
+/// paper reports no phase for it, so neither do we.
+public enum IngreCircadianType: String, CaseIterable, Sendable {
     case morning, intermediate, evening, extremeEvening
 
     /// Predicted phase of C in decimal local hours for models 6c and 6d (Table 2).
-    package var phaseHours: Double {
+    public var phaseHours: Double {
         switch self {
         case .morning: 14.61
         case .intermediate: 15.28

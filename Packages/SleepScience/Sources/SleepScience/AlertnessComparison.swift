@@ -25,8 +25,9 @@ extension DayForecast {
     public func checkInReading(at instant: Date, calendar: Calendar) -> AlertnessReading? {
         guard instant >= wake, instant <= bedtime else { return nil }
         let input = SleepHistory.modelInput(days: inputDays, schedule: schedule, sleepNeedHours: sleepNeedHours,
-                                            acrophaseHours: schedule.acrophaseHours(), calendar: calendar)
-        let model = ThreeProcessModel()
+                                            acrophaseHours: circadianType?.phaseHours ?? schedule.acrophaseHours(),
+                                            calendar: calendar)
+        let model = ThreeProcessModel(parameters: circadianType == nil ? .published : .typeAdjusted)
         guard let sample = model.predict(input, from: instant, to: instant,
                                          step: DisplayConventions.sampleInterval).first,
               !sample.isAsleep else { return nil }
