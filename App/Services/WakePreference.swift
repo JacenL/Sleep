@@ -16,7 +16,16 @@ final class WakePreference {
     }
 }
 
+/// The setup answers that change the forecast.
+struct SetupAnswers: Equatable {
+    var targetHours = DisplayConventions.defaultSleepNeedHours
+    var fallAsleepMinutes = 0
+    var circadianType: IngreCircadianType?
+}
+
 extension AppEnvironment {
+    static let setupOfferedKey = "setupOffered"
+
     func wakePreferences() throws -> SleepPlan.Preferences {
         let context = ModelContext(container)
         let rows = try context.fetch(FetchDescriptor<WakePreference>())
@@ -32,16 +41,18 @@ extension AppEnvironment {
 
     /// Commit both setup choices together. Save any pending, unrelated edits
     /// before the rollback boundary. Nothing suspends until the save is done.
-    func saveWakePreferences(_ preferences: SleepPlan.Preferences, targetHours: Double? = nil) throws {
+    func saveWakePreferences(_ preferences: SleepPlan.Preferences, answers: SetupAnswers? = nil) throws {
         let context = container.mainContext
         if context.hasChanges { try context.save() }
         do {
             try updateWakePreferences(preferences, in: context)
-            if let targetHours {
+            if let answers {
                 let existing = try context.fetch(FetchDescriptor<AppSettings>()).first
                 let settings = existing ?? AppSettings()
                 if existing == nil { context.insert(settings) }
-                settings.sleepNeedHours = targetHours
+                settings.sleepNeedHours = answers.targetHours
+                settings.fallAsleepMinutes = answers.fallAsleepMinutes
+                settings.circadianType = answers.circadianType
             }
             try context.save()
         } catch {

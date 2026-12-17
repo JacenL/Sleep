@@ -13,12 +13,14 @@ struct SetupButton: View {
 /// Optional, repeatable setup. Until Save the answers are a local draft.
 /// Source permissions are independent choices after saving the plan.
 struct SleepSetupView: View {
-    private enum Step { case morning, target, tracking }
+    private enum Step: Int, CaseIterable { case morning, rhythm, target, tracking }
     @Environment(Dashboard.self) private var dashboard
     @Environment(\.dismiss) private var dismiss
     @State private var step = Step.morning
     @State private var preferences: SleepPlan.Preferences
-    @State private var target: Double
+    @State private var answers: SetupAnswers
+    /// "Not sure" is an answer too, so it needs its own selected state.
+    @State private var rhythmAnswered: Bool
     @State private var model: SleepDataViewModel
     @State private var error: String?
 
@@ -28,36 +30,38 @@ struct SleepSetupView: View {
             draft.usualWake = data.plan.routine.wake
         }
         _preferences = State(initialValue: draft)
-        _target = State(initialValue: data.plan.targetHours)
+        _answers = State(initialValue: SetupAnswers(targetHours: data.plan.targetHours, fallAsleepMinutes: data.plan.allowanceMinutes,
+                                                    circadianType: data.circadianType))
+        _rhythmAnswered = State(initialValue: data.circadianType != nil)
         _model = State(initialValue: SleepDataViewModel(env: environment))
     }
 
     var body: some View {
         NavigationStack {
             if let data = dashboard.snapshot {
-                List {
+                CozyList {
                     switch step {
                     case .morning: morning(data.plan)
+                    case .rhythm: rhythm
                     case .target: nightlyTarget(data.plan)
                     case .tracking: tracking
                     }
                 }
                 .id(step)
-                .scrollContentBackground(.hidden)
-                .background(Palette.background)
                 .navigationTitle("Personalize sleep")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        if step == .target {
-                            Button("Back") { step = .morning }
+                        if step == .target || step == .rhythm {
+                            Button("Back") { step = step == .target ? .rhythm : .morning }
                         } else if step == .morning {
                             Button("Cancel") { dismiss() }
                         }
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         switch step {
-                        case .morning: Button("Next") { step = .target }
+                        case .morning: Button("Next") { step = .rhythm }
+                        case .rhythm: Button("Next") { step = .target }
                         case .target: Button("Save") { save() }.disabled(dashboard.planError != nil)
                         case .tracking: Button("Done") { dismiss() }
                         }
@@ -109,20 +113,20 @@ struct SleepSetupView: View {
     @ViewBuilder private func nightlyTarget(_ plan: SleepPlan) -> some View {
         Section {
             intro("moon.stars.fill", "How much sleep do you want?",
-                  "Choose a nightly target. Changing it also recalculates your sleep debt and predicted energy.")
-            Stepper(value: $target, in: DisplayConventions.sleepNeedRangeHours, step: 0.25) {
-                LabeledContent("Nightly target", value: Formatting.duration(target * 3600))
+                  "Think of a stretch of free nights with no alarm. How long do you sleep once you’ve caught up? Your debt and predicted energy both use this.")
+            Stepper(value: $answers.targetHours, in: DisplayConventions.sleepNeedRangeHours, step: 0.25) {
+                LabeledContent("Nightly target", value: Formatting.duration(answers.targetHours * 3600))
+            }
+            Stepper(value: $answers.fallAsleepMinutes, in: 0...60, step: 5) {
+                LabeledContent("Time to fall asleep", value: answers.fallAsleepMinutes == 0 ? "None" : "\(answers.fallAsleepMinutes) min")
             }
         } footer: {
-            Text("For adults aged 18–60, the general recommendation is at least seven hours regularly. Your individual need can vary.")
+            Text("Not sure? Keep 8 hours. At least seven is the general advice for ages 18 to 60, and needs vary. Time to fall asleep comes off the start of nights your phone detects or you log at bedtime.")
         }
-        if let night = plan.week(preferences, previewTargetHours: target).first {
+        if let night = plan.week(preferences, previewTargetHours: answers.targetHours).first {
             Section {
                 PlanTimes(night: night)
                 LabeledContent("Wind down", value: Formatting.moment(night.windDown))
-                if plan.allowanceMinutes > 0 {
-                    LabeledContent("Time to fall asleep", value: "\(plan.allowanceMinutes) min")
-                }
             } header: { Text("Next planned night") }
             footer: {
                 if night.bed < Date.now {
@@ -150,18 +154,50 @@ struct SleepSetupView: View {
         .task { await model.load() }
     }
 
+    private var rhythm: some View {
+        Section {
+            intro("sun.horizon.fill", "Are you a morning or evening person?",
+                  "Picture a week with nothing planned. When would you naturally go to bed and get up?")
+            ForEach(IngreCircadianType.allCases, id: \.self) { type in
+                choice(type.title, type.symbol, selected: rhythmAnswered && answers.circadianType == type) { answers.circadianType = type }
+            }
+            choice("Not sure", "questionmark", selected: rhythmAnswered && answers.circadianType == nil) { answers.circadianType = nil }
+        } footer: {
+            Text("This moves your predicted peak earlier or later. In the study behind the energy model, asking this made predictions a little more accurate. If you’re not sure, we’ll use your sleep times instead.")
+        }
+    }
+
+    private func choice(_ title: String, _ symbol: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button { action(); rhythmAnswered = true } label: {
+            HStack(spacing: Spacing.m) {
+                IconBadge(symbol: symbol, tint: selected ? Palette.accent : Palette.secondaryText)
+                Text(title).foregroundStyle(Color.primary).fontWeight(selected ? .semibold : .regular)
+                Spacer()
+                if selected { Image(systemName: "checkmark.circle.fill").foregroundStyle(Palette.accent).accessibilityHidden(true) }
+            }.frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
     private func intro(_ symbol: String, _ title: String, _ text: String) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Image(systemName: symbol).font(.largeTitle).foregroundStyle(Palette.sleep).accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: Spacing.m) {
+            HStack(spacing: 6) {
+                ForEach(Step.allCases, id: \.self) { item in
+                    Capsule().fill(item.rawValue <= step.rawValue ? Palette.accent : Palette.accent.opacity(0.18)).frame(height: 5)
+                }
+            }
+            .accessibilityElement().accessibilityLabel("Step \(step.rawValue + 1) of \(Step.allCases.count)")
+            IconBadge(symbol: symbol, size: 60).padding(.top, Spacing.s)
             Text(title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
             Text(text).foregroundStyle(Palette.secondaryText)
         }
-        .padding(.vertical, 8)
+        .padding(.vertical, 10)
+        .listRowSeparator(.hidden, edges: .bottom)
     }
 
     private func save() {
         do {
-            try dashboard.environment.saveWakePreferences(preferences, targetHours: target)
+            try dashboard.environment.saveWakePreferences(preferences, answers: answers)
             step = .tracking
             Task { await dashboard.refresh() }
         } catch { self.error = error.localizedDescription }

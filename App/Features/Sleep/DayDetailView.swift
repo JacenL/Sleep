@@ -35,13 +35,14 @@ final class DayDetailModel {
             let end = min(now, calendar.startOfDay(offsetBy: 1, from: day).addingTimeInterval(-1))
             let settings = environment.settings()
             let need = settings.sleepNeedHours
+            let type = settings.circadianType
             let history = try await environment.combined.history(days: Dashboard.historyDays, endingAt: end, calendar: calendar,
                 fallAsleepAllowance: Double(settings.fallAsleepMinutes) * 60)
             let stored = try environment.manual.stored(onDay: day)
             let (day, calendar) = (day, calendar)
             let result = await Task.detached(priority: .userInitiated) { () -> DayForecast? in
                 guard history.days.suffix(DisplayConventions.debtWindowDays).contains(where: \.hasNightData) else { return nil }
-                return EnergyForecaster(sleepNeedHours: need, calendar: calendar)
+                return EnergyForecaster(circadianType: type, sleepNeedHours: need, calendar: calendar)
                     .forecast(episodes: history.episodes, noSleepDays: history.noSleepDays,
                               detectedNoSleepDays: history.detectedNoSleepDays, for: day)
             }.value
@@ -86,13 +87,11 @@ struct DayDetailView: View {
     @State private var confirmRemoval = false
 
     var body: some View {
-        List {
+        CozyList {
             recorded
             stored
             energy
         }
-        .scrollContentBackground(.hidden)
-        .background(Palette.background)
         .navigationTitle(Formatting.day(model.day))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { Button("Add", systemImage: "plus") { editing = .night(model.day) } }
@@ -163,7 +162,11 @@ struct DayDetailView: View {
     private var energy: some View {
         Section {
             if let forecast = model.forecast {
-                AlertnessChart(forecast: forecast).frame(height: 150).padding(.vertical, 8)
+                VStack(spacing: 0) {
+                    AlertnessChart(forecast: forecast, moment: .dusk, events: forecast.events).frame(height: 175).padding(.top, Spacing.s)
+                    CurveTimes(forecast: forecast).padding(Spacing.l).background(SkyMoment.dusk.hill)
+                }
+                .background(SkyBackground(moment: .dusk)).listRowInsets(EdgeInsets())
                 LabeledContent("Predicted peak", value: forecast.todayPercent.formatted(.percent.precision(.fractionLength(0))))
                 // Wind-down is a planning prompt, and the plan in force on a past day isn't stored.
                 ForEach(forecast.events.filter { $0.kind != .windDown }, id: \.self) { event in

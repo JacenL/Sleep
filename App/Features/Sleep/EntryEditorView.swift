@@ -31,7 +31,7 @@ struct EntryEditorView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            CozyList {
                 DatePicker("Fell asleep", selection: $start, in: ...Date.now)
                 DatePicker("Woke up", selection: $end, in: ...Date.now)
                 if end > start {

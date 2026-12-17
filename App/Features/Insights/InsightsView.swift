@@ -3,74 +3,125 @@ import SleepScience
 
 struct InsightsView: View {
     @Environment(Dashboard.self) private var dashboard
+
     var body: some View {
         ScreenScaffold(title: "Insights") {
-            NavigationLink {
-                AlertnessCheckView(model: AlertnessChecks(environment: dashboard.environment))
-            } label: {
-                Card {
-                    HStack {
-                        Label("Alertness check-in", systemImage: "sun.haze")
-                            .font(.headline)
-                        Spacer()
-                        Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Palette.secondaryText)
-                    }
+            if let data = dashboard.snapshot, !data.recorded.isEmpty {
+                CheckInCard()
+                averages(data)
+                DebtCard(ledger: data.ledger, showsChanges: true)
+                regularity(data.regularity)
+            } else {
+                EmptyHistory()
+                CheckInCard()
+            }
+            if let data = dashboard.snapshot { SleepPlanLink(data: data) }
+            RowLinks {
+                if let data = dashboard.snapshot, !data.recorded.isEmpty { SetupButton() }
+                ReminderLink(environment: dashboard.environment)
+                NavigationLink {
+                    TrackingChecksView(model: TrackingChecks(environment: dashboard.environment))
+                } label: {
+                    Label("Check phone estimates", systemImage: "iphone.gen3")
+                }
+                MethodLink()
+            }
+        }
+    }
+
+    private func averages(_ data: Dashboard.Snapshot) -> some View {
+        Card {
+            VStack(alignment: .leading, spacing: 6) {
+                CardTitle("Average sleep")
+                let mean = data.recorded.reduce(0) { $0 + $1.totalSleep } / Double(data.recorded.count)
+                Text(Formatting.duration(mean)).font(Typography.largeNumeral)
+                Text("a day, naps included · \(data.recorded.count) of the last 14 days")
+                    .foregroundStyle(Palette.secondaryText).font(.subheadline)
+                if let schedule = data.forecast?.schedule, !schedule.isDefault {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: Spacing.m) { typical(schedule) }
+                        VStack(spacing: Spacing.m) { typical(schedule) }
+                    }.padding(.top, Spacing.m)
+                    Text("Medians of your latest \(schedule.daysUsed) recorded nights.")
+                        .font(.footnote).foregroundStyle(Palette.secondaryText).padding(.top, Spacing.xs)
+                }
+                if data.recorded.contains(where: \.noSleepDetected) {
+                    Text("Includes nights the phone estimated as zero sleep.").font(.footnote).foregroundStyle(Palette.secondaryText)
+                } else if data.recorded.contains(where: \.containsEstimatedSleep) {
+                    Text("Includes estimated time in bed.").font(.footnote).foregroundStyle(Palette.secondaryText)
                 }
             }
-            .buttonStyle(.plain)
-            if let data = dashboard.snapshot, !data.recorded.isEmpty {
-                Card {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("Last 14 days").font(.headline)
-                        let mean = data.recorded.reduce(0) { $0 + $1.totalSleep } / Double(data.recorded.count)
-                        Text(Formatting.duration(mean)).font(Typography.largeNumeral)
-                        Text("Daily average including naps · \(data.recorded.count) days with night data")
-                            .foregroundStyle(Palette.secondaryText).font(.subheadline)
-                        if data.recorded.contains(where: \.containsEstimatedSleep) {
-                            Text("Includes estimated time in bed.").font(.footnote)
-                        }
-                        if data.recorded.contains(where: \.noSleepDetected) {
-                            Text("Includes nights the phone estimated as zero sleep.").font(.footnote)
-                        }
-                        if let schedule = data.forecast?.schedule, !schedule.isDefault {
-                            Divider()
-                            LabeledContent("Typical bedtime", value: schedule.onset.description)
-                            LabeledContent("Typical wake", value: schedule.wake.description)
-                            Text("Median times from the latest \(schedule.daysUsed) nights with a main sleep interval. These can span more than 14 days.").font(.footnote).foregroundStyle(Palette.secondaryText)
-                        }
-                    }
-                }
-                Card {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Sleep regularity").font(.headline)
-                        if let result = data.regularity {
-                            Text(result.index.formatted(.number.precision(.fractionLength(0)))).font(Typography.largeNumeral)
-                            Text("Compared \(result.minutePairs) minute pairs across \(result.daysUsed) days. A value of 100 means every compared pair matched.")
-                        } else {
-                            Text("Available once at least seven complete days have data, including consecutive days.")
-                        }
-                        Text("We compare the recorded sleep or wake state 24 hours apart. Time in bed counts as sleep. Gaps limit how much we can compare.").font(.footnote).foregroundStyle(Palette.secondaryText)
-                    }
-                }
-                DebtCard(ledger: data.ledger, showsChanges: true)
-            } else { EmptyHistory() }
-            NavigationLink {
-                TrackingChecksView(model: TrackingChecks(environment: dashboard.environment))
-            } label: {
-                Label("Check phone estimates", systemImage: "iphone.gen3")
-            }.padding(.vertical, 8)
-            if let data = dashboard.snapshot { SleepPlanLink(data: data) }
-            if let data = dashboard.snapshot, !data.recorded.isEmpty { SetupButton() }
-            ReminderLink(environment: dashboard.environment).padding(.vertical, 8)
-            MethodLink()
         }
+    }
+
+    @ViewBuilder private func typical(_ schedule: HabitualSchedule) -> some View {
+        tile("moon.fill", Palette.sleep, "Typical bedtime", schedule.onset.description)
+        tile("sun.max.fill", Palette.energyHigh, "Typical wake", schedule.wake.description)
+    }
+
+    private func tile(_ symbol: String, _ tint: Color, _ title: String, _ value: String) -> some View {
+        HStack(spacing: 10) {
+            IconBadge(symbol: symbol, tint: tint, size: 32)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(value).font(.headline.monospacedDigit())
+                Text(title).font(.caption).foregroundStyle(Palette.secondaryText)
+            }.fixedSize(horizontal: true, vertical: false)
+            Spacer(minLength: 0)
+        }
+        .padding(10).background(tint.opacity(0.08), in: .rect(cornerRadius: 18, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+
+    private func regularity(_ result: SleepRegularity.Result?) -> some View {
+        Card {
+            VStack(alignment: .leading, spacing: 6) {
+                CardTitle("Sleep regularity")
+                if let result {
+                    Text(result.index.formatted(.number.precision(.fractionLength(0)))).font(Typography.largeNumeral)
+                    Text("100 would mean you slept and woke at the same times every day.")
+                        .font(.subheadline).foregroundStyle(Palette.secondaryText)
+                    Text("Compared minute by minute, 24 hours apart, across \(result.daysUsed) days. Time in bed counts as sleep.")
+                        .font(.footnote).foregroundStyle(Palette.secondaryText).padding(.top, Spacing.xs)
+                } else {
+                    Text("Shows up once seven complete days have data, some of them back to back.")
+                        .foregroundStyle(Palette.secondaryText)
+                }
+            }
+        }
+    }
+}
+
+/// An invitation, not a prompt: rating is always optional.
+private struct CheckInCard: View {
+    @Environment(Dashboard.self) private var dashboard
+    var body: some View {
+        NavigationLink {
+            AlertnessCheckView(model: AlertnessChecks(environment: dashboard.environment))
+        } label: {
+            HStack(spacing: 14) {
+                Image(systemName: "sun.haze.fill").font(.title2).foregroundStyle(SkyMoment.dusk.glow)
+                    .frame(width: 46, height: 46).background(.white.opacity(0.12), in: .circle).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("How alert do you feel?").font(.headline)
+                    Text("Alertness check-in · takes a few seconds").font(.subheadline)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).accessibilityHidden(true)
+            }
+            .multilineTextAlignment(.leading).foregroundStyle(.white)
+            .padding(Spacing.card)
+            .background(SkyBackground(moment: .dusk))
+            .clipShape(.rect(cornerRadius: Spacing.cardCornerRadius, style: .continuous))
+        }
+        .buttonStyle(PressableStyle())
+        .accessibilityIdentifier("Alertness check-in")
     }
 }
 
 struct MethodLink: View {
     var body: some View {
         NavigationLink {
-            List {
+            CozyList {
                 Section("Phone estimates") {
                     Text("Stillness and steps suggest when your phone was put down. This method estimates time in bed and hasn’t been validated against a sleep study. Quiet time awake can look like sleep. If there’s enough history but no long still stretch, the app may count zero sleep. Open the night in Sleep to clear an incorrect estimate or add an entry.")
                     Text("An unknown motion interval can connect two still periods if no steps intervene. Leaving your phone behind can make a night look longer. Using it in bed or sleeping in a moving vehicle can shorten the estimate.")
@@ -82,7 +133,9 @@ struct MethodLink: View {
                 }
                 Section("Predicted energy") {
                     Text("The three-process model estimates alertness from sleep history and daily rhythms. It leaves out grogginess just after waking and may miss an afternoon dip or evening peak. Avoid using this forecast for safety decisions.")
-                    Text("The model shifts your daily rhythm using your typical sleep midpoint. This is an approximation. It can understate the effects of repeated short nights and doesn’t account for caffeine, illness or light exposure.")
+                    Text("If you say whether you’re a morning or evening person, the model uses the daily rhythm published for that group. In the study behind the model, this fitted people’s own ratings a little better. It’s still a group average.")
+                    Text("Without an answer, the model shifts your daily rhythm using your typical sleep midpoint. This is an approximation.")
+                    Text("The model can understate the effects of repeated short nights and doesn’t account for caffeine, illness or light exposure.")
                     Text("The percentage compares predicted alertness above the model’s minimum with a simulated rested peak on the same scale. We cap it at 105%. This is a display choice. It can’t measure performance.")
                     Text("Times are estimates sampled every five minutes. Wind down is a reminder 90 minutes before planned bedtime, or usual bedtime when there’s no plan for that night. It doesn’t predict hormone levels.")
                 }
@@ -98,9 +151,9 @@ struct MethodLink: View {
                     Link("Rupp et al. · Sleep history and recovery", destination: URL(string: "https://pubmed.ncbi.nlm.nih.gov/19294951/")!)
                     Link("Phone tracking and its limitations", destination: URL(string: "https://pubmed.ncbi.nlm.nih.gov/40811800/")!)
                 }
-            }.navigationTitle("How it works")
+            }
+            .navigationTitle("How it works").navigationBarTitleDisplayMode(.inline)
         } label: { Label("How this is calculated", systemImage: "info.circle") }
-        .padding(.vertical, 8)
     }
 }
 

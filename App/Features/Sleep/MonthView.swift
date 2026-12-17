@@ -88,7 +88,7 @@ struct MonthView: View {
             } else if model.hasLoaded, !model.days.contains(where: \.hasData) {
                 Text("No sleep recorded this month.").font(.footnote)
             }
-            Text("Hours and minutes · a full ring meets your target.").font(.caption).foregroundStyle(Palette.secondaryText)
+            Text("A full ring meets your target.").font(.caption).foregroundStyle(Palette.secondaryText)
         }
         .task(id: Key(month: model.first, revision: revision)) { await model.load() }
     }
@@ -103,16 +103,17 @@ struct MonthView: View {
             DayLink(day: day) {
                 VStack(spacing: 3) {
                     ZStack {
-                        Circle().stroke(.secondary.opacity(0.3), lineWidth: 3)
+                        Circle().fill(Palette.sleep.opacity(day.hasData ? 0.12 : 0))
+                        Circle().stroke(Palette.secondaryText.opacity(0.16), lineWidth: 3.5)
                         Circle().trim(from: 0, to: min(1, day.totalSleep / (need * 3600)))
-                            .stroke(Palette.sleep, lineWidth: 3).rotationEffect(.degrees(-90))
-                        Text(date, format: .dateTime.day())
-                    }.frame(height: 32)
+                            .stroke(Palette.sleep, style: .init(lineWidth: 3.5, lineCap: .round)).rotationEffect(.degrees(-90))
+                        Text(date, format: .dateTime.day()).font(.footnote.weight(.semibold))
+                    }.frame(width: 36, height: 36)
                     Text(day.hasData ? Formatting.compactDuration(day.totalSleep) : "–")
-                        .font(.caption2).minimumScaleFactor(0.65)
+                        .font(.caption2.monospacedDigit()).foregroundStyle(Palette.secondaryText).minimumScaleFactor(0.65)
                 }.contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressableStyle())
             .accessibilityLabel(Formatting.day(date))
             .accessibilityValue(day.hasData ? Formatting.duration(day.totalSleep) : "No night recorded")
         } else {

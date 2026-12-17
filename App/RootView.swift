@@ -21,14 +21,17 @@ final class Dashboard {
         let forecast: DayForecast?
         let ledger: DebtLedger
         let regularity: SleepRegularity.Result?
+        let circadianType: IngreCircadianType?
         var recent: [SleepDay] { Array(days.suffix(DisplayConventions.debtWindowDays)) }
         var recorded: [SleepDay] { recent.filter(\.hasNightData) }
 
         init(_ history: SleepHistoryView, need: Double, now: Date, calendar: Calendar,
-             allowanceMinutes: Int = 0, preferences: SleepPlan.Preferences = .init()) {
+             allowanceMinutes: Int = 0, preferences: SleepPlan.Preferences = .init(),
+             circadianType: IngreCircadianType? = nil) {
             createdAt = now
             zone = calendar.timeZone
             self.preferences = preferences
+            self.circadianType = circadianType
             plan = SleepPlan(days: history.days, now: now, calendar: calendar, targetHours: need,
                              allowanceMinutes: allowanceMinutes)
             days = history.days
@@ -39,7 +42,7 @@ final class Dashboard {
                 forecast = nil
                 return
             }
-            let model = EnergyForecaster(sleepNeedHours: need, calendar: calendar)
+            let model = EnergyForecaster(circadianType: circadianType, sleepNeedHours: need, calendar: calendar)
             func predict(_ day: Date) -> DayForecast {
                 model.forecast(episodes: history.episodes, noSleepDays: history.noSleepDays,
                                detectedNoSleepDays: history.detectedNoSleepDays, for: day, now: now)
@@ -57,6 +60,15 @@ final class Dashboard {
 
     init(environment: AppEnvironment = .shared) { self.environment = environment }
 
+    /// Ask the setup questions once, the first time the app has something to show. Never on invented data.
+    func offerSetup() {
+        let key = AppEnvironment.setupOfferedKey
+        guard environment.reminders.usesSystemCenter, snapshot != nil, planError == nil,
+              !UserDefaults.standard.bool(forKey: key) else { return }
+        UserDefaults.standard.set(true, forKey: key)
+        showSetup = true
+    }
+
     func refresh(now: Date = .now) async {
         revision += 1
         let request = revision
@@ -69,11 +81,12 @@ final class Dashboard {
             let preferenceResult = Result { try environment.wakePreferences() }
             let preferences = (try? preferenceResult.get()) ?? SleepPlan.Preferences()
             let allowance = settings.fallAsleepMinutes
+            let type = settings.circadianType
             let history = try await environment.combined.history(days: Self.historyDays, endingAt: now, calendar: calendar,
                 fallAsleepAllowance: Double(allowance) * 60)
             let result = await Task.detached(priority: .userInitiated) {
                 Snapshot(history, need: need, now: now, calendar: calendar,
-                         allowanceMinutes: allowance, preferences: preferences)
+                         allowanceMinutes: allowance, preferences: preferences, circadianType: type)
             }.value
             guard request == revision else { return }
             if case .failure(let failure) = preferenceResult { planError = failure.localizedDescription }
@@ -118,6 +131,7 @@ struct RootView: View {
         }
         .environment(dashboard)
         .tint(Palette.accent)
+        .fontDesign(.rounded)
         .labeledContentStyle(ReadableValueStyle())
         #if DEBUG
         .preferredColorScheme(UserDefaults.standard.bool(forKey: "previewDark") ? .dark : nil)
@@ -128,6 +142,10 @@ struct RootView: View {
                 await dashboard.refresh()
                 do { try await Task.sleep(for: .seconds(60)) } catch { return }
             }
+        }
+        // Launch starts several refreshes and only the last one lands, so wait for the data itself.
+        .onChange(of: dashboard.snapshot == nil, initial: true) { _, missing in
+            if !missing { dashboard.offerSetup() }
         }
         .onReceive(NotificationCenter.default.publisher(for: .sleepDataChanged)) { _ in
             Task { await dashboard.refresh() }
@@ -160,11 +178,12 @@ struct EmptyHistory: View {
         } else {
             Card {
                 VStack(alignment: .leading, spacing: 16) {
-                    Image(systemName: "moon.stars.fill").font(.largeTitle).foregroundStyle(Palette.sleep)
+                    SkyBackground(moment: .night, keepsTextClear: false).overlay { SkyMarker(moment: .night).scaleEffect(1.8) }
+                        .frame(height: 130).clipShape(.rect(cornerRadius: 20, style: .continuous))
                     Text("Start with last night").font(.title2.bold())
                     Text("Allow Motion & Fitness for automatic estimates, connect Health, or enter your sleep by hand. Your history stays on this iPhone.")
                         .foregroundStyle(Palette.secondaryText)
-                    SetupButton().buttonStyle(.borderedProminent)
+                    SetupButton().buttonStyle(.borderedProminent).controlSize(.large)
                     DataLink(title: "Set up sleep data", symbol: "plus.circle")
                 }
             }

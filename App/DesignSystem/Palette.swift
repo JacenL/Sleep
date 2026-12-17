@@ -13,6 +13,9 @@ enum Palette {
     /// Sleep data hue (indigo/violet family).
     static let sleep = Color("SleepHue")
 
+    /// Decorative wash behind the Energy title: peach by day, plum at night. Never used for data.
+    static let dawn = Color("Dawn")
+
     static let energyHigh = Color("EnergyHigh")
     static let energyLow = Color("EnergyLow")
 

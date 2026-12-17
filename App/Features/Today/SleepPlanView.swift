@@ -22,27 +22,67 @@ struct SleepPlanLink: View {
             SleepPlanView(preferences: data.preferences)
         } label: {
             Card {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 14) {
                     HStack {
-                        Label("Sleep plan", systemImage: "moon.stars").font(.headline)
+                        CardTitle("Sleep plan")
                         Spacer()
-                        Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Palette.secondaryText)
+                        Chevron()
                     }
                     if let next = data.plan.week(data.preferences).first {
-                        PlanTimes(night: next)
-                        Text(next.source == .recent ? "Based on your recent wake times" :
+                        NightPath(night: next)
+                        Text((next.source == .recent ? "Based on your recent wake times" :
                                 next.source == .usual ? "Based on your usual wake time from setup" : "Based on your chosen wake time")
+                             + " · wind down at " + Formatting.moment(next.windDown))
                             .font(.footnote).foregroundStyle(Palette.secondaryText)
-                        LabeledContent("Wind down", value: Formatting.moment(next.windDown))
-                            .font(.subheadline)
                     } else {
-                        Text("Choose a wake time to plan your next night.").foregroundStyle(Palette.secondaryText)
+                        HStack(spacing: Spacing.m) {
+                            IconBadge(symbol: "moon.stars.fill")
+                            Text("Choose a wake time to plan your next night.").foregroundStyle(Palette.secondaryText)
+                        }
                     }
                 }
+                .multilineTextAlignment(.leading)
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableStyle())
         .accessibilityIdentifier("sleep-plan")
+    }
+}
+
+/// Bed to wake, as a small path from moon to sun.
+private struct NightPath: View {
+    @Environment(\.dynamicTypeSize) private var size
+    let night: SleepPlan.Night
+
+    var body: some View {
+        if size.isAccessibilitySize { PlanTimes(night: night) } else {
+            HStack(spacing: Spacing.m) {
+                stop("moon.fill", Palette.sleep, "Bed", night.bed)
+                VStack(spacing: 6) {
+                    Text(Formatting.duration(night.wake.timeIntervalSince(night.bed))).font(.caption.weight(.semibold))
+                        .foregroundStyle(Palette.secondaryText).fixedSize()
+                    Line().stroke(Palette.secondaryText.opacity(0.5), style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [0.1, 6]))
+                        .frame(height: 2)
+                }
+                stop("sun.max.fill", Palette.energyHigh, "Wake", night.wake)
+            }
+        }
+    }
+
+    private func stop(_ symbol: String, _ tint: Color, _ label: String, _ date: Date) -> some View {
+        HStack(spacing: 10) {
+            IconBadge(symbol: symbol, tint: tint)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(Formatting.time(date)).font(.title3.bold().monospacedDigit())
+                Text("\(label) · \(date.formatted(.dateTime.weekday(.abbreviated)))").font(.caption).foregroundStyle(Palette.secondaryText)
+            }.fixedSize()
+        }.accessibilityElement(children: .combine)
+    }
+
+    private struct Line: Shape {
+        func path(in rect: CGRect) -> Path {
+            Path { $0.move(to: CGPoint(x: 2, y: rect.midY)); $0.addLine(to: CGPoint(x: rect.maxX - 2, y: rect.midY)) }
+        }
     }
 }
 
@@ -83,7 +123,7 @@ private struct SleepPlanView: View {
     @State private var saving = false
 
     var body: some View {
-        List {
+        CozyList {
             if let data = dashboard.snapshot {
                 let plan = data.plan
                 let week = plan.week(preferences)
@@ -145,8 +185,6 @@ private struct SleepPlanView: View {
                 }
             }
         }
-        .scrollContentBackground(.hidden)
-        .background(Palette.background)
         .navigationTitle("Sleep plan")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

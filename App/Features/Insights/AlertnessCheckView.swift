@@ -28,7 +28,7 @@ struct AlertnessCheckView: View {
     @State private var problem: String?
 
     var body: some View {
-        List {
+        CozyList {
             if saved {
                 Section {
                     Label("Check-in saved", systemImage: "checkmark.circle.fill").font(.headline)
@@ -84,8 +84,6 @@ struct AlertnessCheckView: View {
                 Link("Creative Commons Attribution 4.0", destination: URL(string: "https://creativecommons.org/licenses/by/4.0/")!)
             }.font(.footnote)
         }
-        .scrollContentBackground(.hidden)
-        .background(Palette.background)
         .navigationTitle("Alertness check-in")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -114,7 +112,7 @@ private struct AlertnessHistoryView: View {
     @State private var problem: String?
 
     var body: some View {
-        List {
+        CozyList {
             if model.entries.isEmpty {
                 ContentUnavailableView("No check-ins yet", systemImage: "sun.haze",
                     description: Text("Rate your sleepiness at different times in the same waking day to compare changes."))
@@ -134,8 +132,6 @@ private struct AlertnessHistoryView: View {
                 }
             }
         }
-        .scrollContentBackground(.hidden)
-        .background(Palette.background)
         .navigationTitle("Check-in history")
         .navigationBarTitleDisplayMode(.inline)
         .task {

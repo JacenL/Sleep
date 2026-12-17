@@ -10,7 +10,7 @@ struct YourDataView: View {
     @State private var problem: String?
 
     var body: some View {
-        List {
+        CozyList {
             Section {
                 ForEach(files) { file in
                     ShareLink(item: file, preview: SharePreview(file.name)) {
@@ -35,8 +35,6 @@ struct YourDataView: View {
                 Text("Past nights won’t be filled in again from phone motion. Tracking continues with your next night if Motion & Fitness is on. Records in Health stay there.")
             }
         }
-        .scrollContentBackground(.hidden)
-        .background(Palette.background)
         .navigationTitle("Your data")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear(perform: load)

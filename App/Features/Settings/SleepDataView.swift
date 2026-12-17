@@ -8,7 +8,7 @@ struct SleepDataView: View {
     @State private var editing: EditorTarget?
 
     var body: some View {
-        List {
+        CozyList {
             sourcesSection
             trackingSection
             entriesSection

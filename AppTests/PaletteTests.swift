@@ -44,4 +44,13 @@ struct PaletteTests {
             #expect(contrast(mark, on: Palette.surface, style) >= 3)
         }
     }
+
+    /// White text sits on the sky at these strengths: captions halfway down, card text at the bottom, footers on the hill.
+    @Test(arguments: SkyMoment.allCases)
+    func skyTextIsReadable(_ moment: SkyMoment) {
+        let middle = moment.top.mix(with: moment.horizon, by: 0.5)
+        #expect(contrast(.white.opacity(0.8), on: middle, .dark) >= 4.5)
+        #expect(contrast(.white.opacity(0.9), on: moment.horizon, .dark) >= 4.5)
+        #expect(contrast(.white.opacity(0.75), on: moment.hill, .dark) >= 4.5)
+    }
 }

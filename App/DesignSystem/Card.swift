@@ -1,16 +1,27 @@
 import SwiftUI
 
-/// Surface card: one step lighter than the background, 20 pt corners,
-/// no border, no shadow.
+/// Surface card: rounded and quiet, with a soft shadow in light mode and a faint top edge in dark mode.
 struct Card<Content: View>: View {
+    @Environment(\.colorScheme) private var scheme
+    var padding: CGFloat = Spacing.card
     @ViewBuilder var content: Content
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Spacing.cardCornerRadius, style: .continuous)
         content
             .labeledContentStyle(CardValueStyle())
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(Spacing.l)
-            .background(Palette.surface, in: .rect(cornerRadius: Spacing.cardCornerRadius))
+            .padding(padding)
+            .background {
+                // On the shape alone. A shadow on the whole card also blurs the text inside it.
+                shape.fill(Palette.surface)
+                    .shadow(color: scheme == .dark ? .clear : Color(hex: 0x5A3E2B).opacity(0.07), radius: 14, y: 6)
+            }
+            .overlay {
+                if scheme == .dark {
+                    shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.09), .white.opacity(0.02)], startPoint: .top, endPoint: .bottom))
+                }
+            }
     }
 }
 
@@ -36,9 +47,24 @@ struct ReadableValueStyle: LabeledContentStyle {
     }
 }
 
-/// Shared screen chrome: background colour and margins.
+/// Every list screen: the app's surface and background in place of the system greys.
+struct CozyList<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        List {
+            content.listRowBackground(Palette.surface)
+        }
+        .scrollContentBackground(.hidden)
+        .background(Palette.background)
+    }
+}
+
+/// Shared screen chrome: margins, and a soft wash of colour behind the title that fades into the background.
 struct ScreenScaffold<Content: View>: View {
+    @Environment(\.colorScheme) private var scheme
     let title: String
+    var wash = Palette.sleep
     @ViewBuilder var content: Content
 
     var body: some View {
@@ -47,9 +73,16 @@ struct ScreenScaffold<Content: View>: View {
                 content
             }
             .padding(.horizontal, Spacing.screenMargin)
-            .padding(.vertical, Spacing.m)
+            .padding(.top, Spacing.s)
+            .padding(.bottom, Spacing.xl)
         }
-        .background(Palette.background)
+        .background {
+            Palette.background.overlay(alignment: .top) {
+                LinearGradient(colors: [wash.opacity(scheme == .dark ? 0.22 : 0.16), wash.opacity(0)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 360)
+            }
+            .ignoresSafeArea()
+        }
         .navigationTitle(title)
     }
 }

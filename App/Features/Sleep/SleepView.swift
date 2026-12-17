@@ -14,7 +14,7 @@ struct SleepView: View {
                 if !data.recorded.isEmpty {
                     DebtCard(ledger: data.ledger)
                 } else { EmptyHistory() }
-                if let day = data.days.last, day.hasData { NightCard(day: day) }
+                if let day = data.days.last, day.hasData { NightCard(day: day, need: data.ledger.sleepNeedHours) }
                 if data.days.contains(where: \.hasData) {
                     Picker("History", selection: $month) {
                         Text("Timeline").tag(false)
@@ -25,14 +25,16 @@ struct SleepView: View {
                             MonthView(model: MonthModel(environment: dashboard.environment), need: data.ledger.sleepNeedHours,
                                       revision: data.createdAt)
                         } else {
-                            VStack(spacing: 12) {
-                                Text("Noon  ·  Midnight  ·  Noon").font(.caption).foregroundStyle(Palette.secondaryText)
+                            VStack(spacing: 6) {
+                                TimelineHeader()
                                 let usual = data.forecast?.schedule.isDefault == false ? data.forecast?.schedule : nil
                                 ForEach(data.recent.reversed(), id: \.day) { day in
                                     DayLink(day: day) { TimelineRow(day: day, usual: usual) }
-                                        .buttonStyle(.plain)
+                                        .buttonStyle(PressableStyle())
                                 }
-                                Text("Striped bars show estimates. Times wrap at noon." + (usual == nil ? "" : " Dashed lines mark your usual bedtime and wake time.")).font(.caption).foregroundStyle(Palette.secondaryText)
+                                Text((usual == nil ? "" : "The shaded band is your usual night. ") + "Striped bars are estimates, and days run noon to noon.")
+                                    .font(.caption).foregroundStyle(Palette.secondaryText)
+                                    .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
                             }
                         }
                     }
@@ -64,28 +66,73 @@ struct SleepView: View {
 struct NightCard: View {
     @Environment(\.dynamicTypeSize) private var size
     let day: SleepDay
+    let need: Double
+
     var body: some View {
+        let asleep = day.mainSleep.reduce(0) { $0 + $1.asleepDuration }
         Card {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 14) {
                 let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
                 layout {
-                    Text("Last night").font(.headline)
+                    CardTitle("Last night")
                     Spacer()
-                    DataLink(title: day.hasNightData ? "Manage" : "Add sleep", symbol: "pencil", minHeight: 44).font(.subheadline)
+                    DataLink(title: day.hasNightData ? "Manage" : "Add sleep", symbol: "pencil", minHeight: 44)
+                        .font(.subheadline.weight(.semibold))
                 }
+                .frame(minHeight: 28).padding(.vertical, -8)
                 if day.mainSleep.isEmpty {
-                    Text(day.nightStatus).foregroundStyle(Palette.secondaryText)
+                    HStack(spacing: Spacing.m) {
+                        IconBadge(symbol: "moon.zzz.fill")
+                        Text(day.nightStatus).foregroundStyle(Palette.secondaryText)
+                    }
                 } else {
-                    if day.mainSleep.contains(where: { $0.quality == .estimated }) {
-                        Text("Includes estimated time in bed").font(.caption).foregroundStyle(Palette.secondaryText)
+                    Text(Formatting.duration(asleep)).font(Typography.largeNumeral)
+                    VStack(spacing: Spacing.s) {
+                        ProgressBar(fraction: asleep / (need * 3600), estimated: day.mainSleep.contains { $0.quality == .estimated })
+                        HStack {
+                            Text("\(Formatting.time(day.mainSleep.map(\.start).min()!)) – \(Formatting.time(day.mainSleep.map(\.end).max()!))")
+                            Spacer()
+                            Text("\(Formatting.duration(need * 3600)) target").foregroundStyle(Palette.secondaryText)
+                        }.font(.subheadline.monospacedDigit())
                     }
-                    Text(Formatting.duration(day.mainSleep.reduce(0) { $0 + $1.asleepDuration }))
-                        .font(.system(.title, design: .rounded, weight: .semibold))
-                    ForEach(day.mainSleep, id: \.start) { episode in
-                        Text("\(Formatting.time(episode.start)) – \(Formatting.time(episode.end))")
-                        Text(SleepDataViewModel.originText(episode.origins)).font(.footnote).foregroundStyle(Palette.secondaryText)
-                    }
+                    Text(SleepDataViewModel.originText(day.mainSleep.reduce(into: Set()) { $0.formUnion($1.origins) }))
+                        .font(.footnote).foregroundStyle(Palette.secondaryText)
                 }
+            }
+        }
+    }
+}
+
+/// Sleep against the target. Stripes mark estimated time in bed, as on the timeline.
+private struct ProgressBar: View {
+    let fraction: Double
+    let estimated: Bool
+
+    var body: some View {
+        GeometryReader { geo in
+            Capsule().fill(Palette.sleep.opacity(0.14))
+                .overlay(alignment: .leading) {
+                    SleepBar(estimated: estimated).frame(width: max(12, geo.size.width * min(1, fraction)))
+                }
+        }
+        .frame(height: 12).accessibilityHidden(true)
+    }
+}
+
+/// Recorded sleep is solid, estimated sleep is striped (DESIGN.md, "Measured vs predicted").
+private struct SleepBar: View {
+    let estimated: Bool
+    var body: some View {
+        Capsule().fill(Palette.sleep).overlay {
+            if estimated {
+                Canvas { context, size in
+                    for x in stride(from: 0.0, to: size.width + 16, by: 6) {
+                        var line = Path()
+                        line.move(to: CGPoint(x: x, y: 0))
+                        line.addLine(to: CGPoint(x: x - size.height * 0.7, y: size.height))
+                        context.stroke(line, with: .color(.white.opacity(0.5)), lineWidth: 1.5)
+                    }
+                }.clipShape(Capsule())
             }
         }
     }
@@ -96,31 +143,22 @@ struct DebtCard: View {
     let ledger: DebtLedger
     /// Insights adds the nightly changes under the running balance.
     var showsChanges = false
+
     var body: some View {
         Card {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Text("Estimated sleep debt").font(.headline)
+                    CardTitle("Estimated sleep debt")
                     Spacer()
                     NavigationLink { Contributions(ledger: ledger) } label: {
                         Label("Nightly changes", systemImage: "info.circle").labelStyle(.iconOnly)
                             .frame(minWidth: 44, minHeight: 44, alignment: .trailing).contentShape(Rectangle())
                     }
-                }
-                Text(Formatting.duration(ledger.balanceHours * 3600))
-                    .font(.system(.largeTitle, design: .rounded, weight: .bold))
-                Text("\(ledger.entries.count - ledger.daysWithoutData) of 14 nights · \(Formatting.duration(ledger.sleepNeedHours * 3600)) target")
+                }.padding(.vertical, -8)
+                Text(Formatting.duration(ledger.balanceHours * 3600)).font(Typography.largeNumeral)
+                Text("over \(ledger.entries.count - ledger.daysWithoutData) of the last 14 nights · \(Formatting.duration(ledger.sleepNeedHours * 3600)) target")
                     .font(.subheadline).foregroundStyle(Palette.secondaryText)
-                Chart(ledger.entries, id: \.day) { entry in
-                    LineMark(x: .value("Day", entry.day), y: .value("Debt in hours", entry.balanceHours))
-                        .foregroundStyle(Palette.sleep).lineStyle(.init(lineWidth: 2.5))
-                    if entry.sleepHours != nil {
-                        PointMark(x: .value("Day", entry.day), y: .value("Debt in hours", entry.balanceHours))
-                            .foregroundStyle(Palette.sleep).symbolSize(24)
-                    }
-                }.chartYAxis(.hidden).chartXAxis { if !size.isAccessibilitySize { AxisMarks(values: .automatic(desiredCount: 3)) } }
-                    .frame(height: 86)
-                    .accessibilityChartDescriptor(DebtAudioGraph(ledger: ledger))
+                trend.padding(.top, Spacing.s)
                 if showsChanges { NightlyChanges(ledger: ledger) }
                 if ledger.entries.contains(where: \.noSleepDetected) {
                     Label("Includes automatic zero-sleep estimates", systemImage: "iphone").font(.footnote)
@@ -131,27 +169,53 @@ struct DebtCard: View {
             }
         }
     }
+
+    private var trend: some View {
+        Chart {
+            ForEach(ledger.entries, id: \.day) { entry in
+                AreaMark(x: .value("Day", entry.day), y: .value("Debt in hours", entry.balanceHours))
+                    .interpolationMethod(.monotone)
+                    .foregroundStyle(LinearGradient(colors: [Palette.sleep.opacity(0.35), Palette.sleep.opacity(0.02)], startPoint: .top, endPoint: .bottom))
+                LineMark(x: .value("Day", entry.day), y: .value("Debt in hours", entry.balanceHours))
+                    .interpolationMethod(.monotone)
+                    .foregroundStyle(Palette.sleep).lineStyle(.init(lineWidth: 3, lineCap: .round))
+            }
+            if let last = ledger.entries.last {
+                PointMark(x: .value("Day", last.day), y: .value("Debt in hours", last.balanceHours))
+                    .symbol { Circle().fill(Palette.surface).strokeBorder(Palette.sleep, lineWidth: 3).frame(width: 13, height: 13) }
+            }
+        }
+        .chartYAxis(.hidden)
+        .chartXAxis {
+            if !size.isAccessibilitySize {
+                AxisMarks(values: .automatic(desiredCount: 3)) { _ in
+                    AxisValueLabel(format: .dateTime.day().month(.abbreviated)).foregroundStyle(Palette.secondaryText)
+                }
+            }
+        }
+        .frame(height: 104)
+        .accessibilityChartDescriptor(DebtAudioGraph(ledger: ledger))
+    }
 }
 
 /// The change each night made to the balance, as listed in Nightly changes. Direction carries the meaning.
 private struct NightlyChanges: View {
-    @Environment(\.dynamicTypeSize) private var size
     let ledger: DebtLedger
 
     var body: some View {
-        Text("Change each night").font(.subheadline.bold()).padding(.top, 4)
+        Text("Change each night").font(.subheadline.weight(.semibold)).padding(.top, Spacing.m)
         Chart {
             ForEach(ledger.entries.filter { $0.sleepHours != nil }, id: \.day) { entry in
-                BarMark(x: .value("Day", entry.day, unit: .day), y: .value("Change in hours", entry.change))
+                BarMark(x: .value("Day", entry.day, unit: .day), y: .value("Change in hours", entry.change), width: .ratio(0.6))
+                    .cornerRadius(4)
                     .foregroundStyle(Palette.sleep.opacity(entry.change > 0 ? 1 : 0.55))
             }
-            RuleMark(y: .value("No change", 0)).foregroundStyle(Color.secondary.opacity(0.5)).lineStyle(.init(lineWidth: 1))
+            RuleMark(y: .value("No change", 0)).foregroundStyle(Palette.secondaryText.opacity(0.4)).lineStyle(.init(lineWidth: 1))
         }
-        .chartYAxis(.hidden)
-        .chartXAxis { if !size.isAccessibilitySize { AxisMarks(values: .automatic(desiredCount: 3)) } }
-        .frame(height: 70)
+        .chartYAxis(.hidden).chartXAxis(.hidden)
+        .frame(height: 76)
         .accessibilityChartDescriptor(ChangeAudioGraph(ledger: ledger))
-        Text("Bars above the line added to your estimated debt. Bars below reduced it.")
+        Text("Above the line added to your debt. Below it paid some back.")
             .font(.footnote).foregroundStyle(Palette.secondaryText)
     }
 }
@@ -159,7 +223,7 @@ private struct NightlyChanges: View {
 private struct Contributions: View {
     let ledger: DebtLedger
     var body: some View {
-        List {
+        CozyList {
             Section("Change in estimated debt") {
                 ForEach(ledger.entries.reversed(), id: \.day) { entry in
                     LabeledContent {
@@ -180,7 +244,8 @@ private struct Contributions: View {
                 }
             }
             MethodLink()
-        }.navigationTitle("Nightly changes")
+        }
+        .navigationTitle("Nightly changes").navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -230,9 +295,28 @@ struct SleepTimelineScale {
     }
 }
 
-private struct Line: Shape {
-    func path(in rect: CGRect) -> Path {
-        Path { $0.move(to: CGPoint(x: rect.midX, y: rect.minY)); $0.addLine(to: CGPoint(x: rect.midX, y: rect.maxY)) }
+private enum TimelineMetrics {
+    static let label: CGFloat = 40
+    static let value: CGFloat = 76
+}
+
+private struct TimelineHeader: View {
+    @Environment(\.dynamicTypeSize) private var size
+    var body: some View {
+        if !size.isAccessibilitySize {
+            HStack(spacing: Spacing.m) {
+                Color.clear.frame(width: TimelineMetrics.label, height: 1)
+                HStack {
+                    Image(systemName: "sun.max")
+                    Spacer()
+                    Image(systemName: "moon.stars")
+                    Spacer()
+                    Image(systemName: "sun.max")
+                }
+                Color.clear.frame(width: TimelineMetrics.value, height: 1)
+            }
+            .font(.caption).foregroundStyle(Palette.secondaryText).accessibilityHidden(true)
+        }
     }
 }
 
@@ -240,61 +324,52 @@ private struct TimelineRow: View {
     let day: SleepDay
     let usual: HabitualSchedule?
     @Environment(\.dynamicTypeSize) private var size
+
     var body: some View {
-        let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+        let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: Spacing.m))
         layout {
-            Text(day.day, format: .dateTime.weekday(.abbreviated).day()).frame(width: size.isAccessibilitySize ? nil : 64, alignment: .leading)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(day.day, format: .dateTime.weekday(.abbreviated)).font(.caption).foregroundStyle(Palette.secondaryText)
+                Text(day.day, format: .dateTime.day()).font(.subheadline.weight(.semibold))
+            }.frame(width: size.isAccessibilitySize ? nil : TimelineMetrics.label, alignment: .leading)
             if day.episodes.isEmpty {
-                Spacer()
-                Text(day.nightStatus).foregroundStyle(Palette.secondaryText)
+                Text(day.nightStatus).font(.footnote).foregroundStyle(Palette.secondaryText)
+                Spacer(minLength: 0)
             } else {
-                let scale = SleepTimelineScale(day: day.day, calendar: .current)
-                GeometryReader { geo in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(.secondary.opacity(0.12))
-                        Rectangle().fill(.secondary.opacity(0.4)).frame(width: 1)
-                            .offset(x: geo.size.width * scale.midnightPosition)
-                        ForEach(day.episodes, id: \.start) { episode in
-                            ForEach(episode.fragments, id: \.start) { fragment in
-                                ForEach(scale.spans(for: fragment), id: \.self) { span in
-                                    Capsule().fill(Palette.sleep)
-                                        .overlay {
-                                            if episode.quality == .estimated {
-                                                Canvas { context, size in
-                                                    for x in stride(from: 0.0, to: size.width + 16, by: 5) {
-                                                        var line = Path()
-                                                        line.move(to: CGPoint(x: x, y: 0))
-                                                        line.addLine(to: CGPoint(x: x - 10, y: size.height))
-                                                        context.stroke(line, with: .color(.white.opacity(0.6)), lineWidth: 1)
-                                                    }
-                                                }.clipShape(Capsule())
-                                            }
-                                        }
-                                        .frame(width: geo.size.width * (span.upperBound - span.lowerBound))
-                                        .offset(x: geo.size.width * span.lowerBound)
-                                }
-                            }
-                        }
-                        if let usual {
-                            ForEach([usual.onset, usual.wake], id: \.self) { time in
-                                if let position = scale.position(of: time) {
-                                    Line().stroke(Color.primary.opacity(0.55), style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
-                                        .frame(width: 1).offset(x: geo.size.width * position)
-                                }
-                            }
-                        }
-                    }.clipped()
-                }.frame(height: 14)
+                track.frame(height: 20)
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text(Formatting.duration(day.totalSleep))
+                    Text(Formatting.duration(day.totalSleep)).font(.footnote.weight(.semibold))
                     // A nap alone must not read as a short night.
                     if day.mainSleep.isEmpty {
                         Text(day.noSleepMarked ? "No night sleep" : "Nap only").font(.caption2).foregroundStyle(Palette.secondaryText)
                     }
-                }.frame(minWidth: 74, alignment: .trailing)
+                }.frame(width: size.isAccessibilitySize ? nil : TimelineMetrics.value, alignment: .trailing)
             }
-            Image(systemName: "chevron.right").foregroundStyle(Palette.secondaryText)
-        }.font(.caption.monospacedDigit()).frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .monospacedDigit().frame(minHeight: 44).contentShape(Rectangle())
+    }
+
+    private var track: some View {
+        let scale = SleepTimelineScale(day: day.day, calendar: .current)
+        return GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Palette.secondaryText.opacity(0.09))
+                if let usual, let onset = scale.position(of: usual.onset), let wake = scale.position(of: usual.wake), onset < wake {
+                    Rectangle().fill(Palette.sleep.opacity(0.17))
+                        .frame(width: geo.size.width * (wake - onset)).offset(x: geo.size.width * onset)
+                }
+                Rectangle().fill(Palette.secondaryText.opacity(0.35)).frame(width: 1).offset(x: geo.size.width * scale.midnightPosition)
+                ForEach(day.episodes, id: \.start) { episode in
+                    ForEach(episode.fragments, id: \.start) { fragment in
+                        ForEach(scale.spans(for: fragment), id: \.self) { span in
+                            SleepBar(estimated: episode.quality == .estimated)
+                                .frame(width: max(4, geo.size.width * (span.upperBound - span.lowerBound)), height: 14)
+                                .offset(x: geo.size.width * span.lowerBound)
+                        }
+                    }
+                }
+            }.clipShape(.capsule)
+        }
     }
 }
 

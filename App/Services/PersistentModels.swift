@@ -122,9 +122,16 @@ final class AppSettings {
     /// The user's own fall-asleep allowance, trimmed from the start of phone-only nights (SCIENCE.md 3.1). Default 0.
     var fallAsleepMinutes: Int = 0
     var lastDetectionRun: Date?
+    /// The answer to "morning or evening person?". Nil until answered, or for "Not sure".
+    var circadianTypeRaw: String?
 
     init(sleepNeedHours: Double = DisplayConventions.defaultSleepNeedHours) {
         self.sleepNeedHours = sleepNeedHours
+    }
+
+    var circadianType: IngreCircadianType? {
+        get { circadianTypeRaw.flatMap(IngreCircadianType.init) }
+        set { circadianTypeRaw = newValue?.rawValue }
     }
 }
 

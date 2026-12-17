@@ -417,7 +417,7 @@ extension TrackingCheckTests {
     let dashboard = Dashboard(environment: env)
     await dashboard.refresh()
     let prefs = SleepPlan.Preferences(usualWake: ClockTime(hour: 9, minute: 20))
-    try env.saveWakePreferences(prefs, targetHours: 8.5)
+    try env.saveWakePreferences(prefs, answers: SetupAnswers(targetHours: 8.5))
     await dashboard.refresh()
     let data = try #require(dashboard.snapshot)
     #expect(data.preferences == prefs)
@@ -515,7 +515,7 @@ extension TrackingCheckTests {
         do {
             let old = try open(Schema([SleepEntry.self, NoSleepMark.self, DetectionSuppression.self,
                                        AppSettings.self, TrackingCheck.self, WakePreference.self]))
-            try old.saveWakePreferences(.init(usualWake: ClockTime(hour: 8, minute: 45)), targetHours: 8)
+            try old.saveWakePreferences(.init(usualWake: ClockTime(hour: 8, minute: 45)), answers: SetupAnswers(targetHours: 8))
             try old.manual.add(start: date(8, 23), end: date(9, 7))
         }
         do {
@@ -524,7 +524,7 @@ extension TrackingCheckTests {
             try model.load()
             #expect(model.entries.isEmpty)
             try model.save(rating: 6, snapshot: snapshot(), now: now, calendar: cal)
-            try env.saveWakePreferences(env.wakePreferences(), targetHours: 9.5)
+            try env.saveWakePreferences(env.wakePreferences(), answers: SetupAnswers(targetHours: 9.5))
             #expect(snapshot(hours: 9.5).forecast?.nowPercent != original)
         }
         let env = try open(Persistence.schema)

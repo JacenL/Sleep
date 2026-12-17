@@ -28,7 +28,7 @@ struct ReminderSettingsView: View {
     }
 
     var body: some View {
-        List {
+        CozyList {
             status
             Section {
                 eventToggle(.windDown)
@@ -70,8 +70,6 @@ struct ReminderSettingsView: View {
             #endif
         }
         .disabled(saving)
-        .scrollContentBackground(.hidden)
-        .background(Palette.background)
         .navigationTitle("Reminders")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

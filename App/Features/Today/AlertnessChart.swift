@@ -3,50 +3,82 @@ import Charts
 import SleepScience
 import SwiftUI
 
-/// The predicted curve for one waking day. Energy adds scrubbing and a "now" rule. Day detail shows it plain.
+/// The predicted curve for one waking day, drawn as a hill under the sky. Energy adds scrubbing and the sun.
+/// Day detail shows it plain. The dotted line marks a prediction (DESIGN.md, "Measured vs predicted").
 struct AlertnessChart: View {
-    @Environment(\.dynamicTypeSize) private var size
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var risen = false
     let forecast: DayForecast
-    var cursor: Date?
-    var sample: AlertnessSample?
+    let moment: SkyMoment
+    var events: [EnergyEvent] = []
+    var cursor: AlertnessSample?
+
+    /// From the published sleepiness level (or the day's lowest point) up to the rested peak, so the shape is
+    /// readable. Both ends are labelled because the axis doesn't start at zero.
+    private var range: ClosedRange<Double> {
+        let values = forecast.curve.map(\.alertness)
+        let low = min(ThreeProcessParameters.published.sleepinessThreshold, values.min() ?? .infinity)
+        return low...max(forecast.referencePeak, values.max() ?? forecast.referencePeak)
+    }
 
     var body: some View {
         Chart {
             ForEach(forecast.curve, id: \.time) { point in
-                AreaMark(x: .value("Time", point.time), y: .value("Predicted alertness", point.alertness))
-                    .foregroundStyle(LinearGradient(colors: [Palette.energyHigh.opacity(0.32), Palette.energyLow.opacity(0.03)], startPoint: .top, endPoint: .bottom))
-                LineMark(x: .value("Time", point.time), y: .value("Predicted alertness", point.alertness))
-                    .lineStyle(StrokeStyle(lineWidth: 3, dash: [6, 3]))
-                    .foregroundStyle(LinearGradient(gradient: Palette.energyGradient, startPoint: .bottom, endPoint: .top))
+                AreaMark(x: .value("Time", point.time), yStart: .value("Base", range.lowerBound), yEnd: .value("Predicted alertness", point.alertness))
+                    .foregroundStyle(LinearGradient(colors: [moment.hill.opacity(0.55), moment.hill], startPoint: .top, endPoint: .bottom))
             }
             RuleMark(y: .value("Rested peak", forecast.referencePeak))
-                .foregroundStyle(Color.secondary.opacity(0.35))
+                .lineStyle(StrokeStyle(lineWidth: 1)).foregroundStyle(.white.opacity(0.22))
+                .annotation(position: .top, alignment: .leading, spacing: 5) { guide("Rested peak") }
+            RuleMark(y: .value("Lower energy", ThreeProcessParameters.published.sleepinessThreshold))
+                .lineStyle(StrokeStyle(lineWidth: 1)).foregroundStyle(.white.opacity(0.14))
+                .annotation(position: .top, alignment: .leading, spacing: 3) { guide("Lower energy") }
+            ForEach(forecast.curve, id: \.time) { point in
+                LineMark(x: .value("Time", point.time), y: .value("Predicted alertness", point.alertness))
+                    .lineStyle(StrokeStyle(lineWidth: 3.5, lineCap: .round, dash: [0.1, 7]))
+                    .foregroundStyle(LinearGradient(colors: [Color(hex: 0xA9B8E8), Color(hex: 0xFFD9A0)], startPoint: .bottom, endPoint: .top))
+            }
+            ForEach(marked, id: \.time) { event in
+                PointMark(x: .value("Time", event.time), y: .value("Predicted alertness", event.alertness ?? 0))
+                    .symbol { Circle().strokeBorder(.white, lineWidth: 2).background(Circle().fill(moment.hill)).frame(width: 11, height: 11) }
+            }
             if let cursor {
-                RuleMark(x: .value("Time", cursor)).foregroundStyle(Color.secondary)
-            }
-            if let sample {
-                PointMark(x: .value("Time", sample.time), y: .value("Prediction", sample.alertness))
-                    .foregroundStyle(Palette.energyHigh)
+                RuleMark(x: .value("Time", cursor.time), yStart: .value("Base", range.lowerBound), yEnd: .value("Prediction", cursor.alertness))
+                    .lineStyle(StrokeStyle(lineWidth: 1.5)).foregroundStyle(.white.opacity(0.35))
+                PointMark(x: .value("Time", cursor.time), y: .value("Prediction", cursor.alertness))
+                    .symbol { SkyMarker(moment: moment) }
             }
         }
-        .chartYScale(domain: ThreeProcessParameters.published.scaleMinimum...max(forecast.referencePeak, forecast.curve.map(\.alertness).max() ?? forecast.referencePeak))
-        .chartYAxis(.hidden)
+        .chartYScale(domain: range, range: .plotDimension(startPadding: 0, endPadding: 34))
         .chartXScale(domain: forecast.wake...forecast.bedtime)
-        .chartXAxis {
-            if !size.isAccessibilitySize {
-                AxisMarks(values: .automatic(desiredCount: 4)) { value in
-                    AxisGridLine()
-                    AxisTick()
-                    // Keep a label near either edge (often midnight) inside the plot.
-                    let position = (value.as(Date.self) ?? forecast.wake).timeIntervalSince(forecast.wake)
-                        / forecast.bedtime.timeIntervalSince(forecast.wake)
-                    let anchor: UnitPoint = position < 0.08 ? .topLeading : position > 0.92 ? .topTrailing : .top
-                    AxisValueLabel(format: .dateTime.hour().minute(), centered: false, anchor: anchor)
-                }
-            }
-        }
+        .chartYAxis(.hidden)
+        .chartXAxis(.hidden)
+        .padding(.horizontal, -1)
+        .scaleEffect(y: risen || reduceMotion ? 1 : 0.75, anchor: .bottom)
+        .opacity(risen || reduceMotion ? 1 : 0)
+        .onAppear { withAnimation(.smooth(duration: 0.5)) { risen = true } }
         .accessibilityLabel("Predicted alertness from wake to bedtime")
         .accessibilityChartDescriptor(AlertnessAudioGraph(forecast: forecast))
+    }
+
+    private func guide(_ text: String) -> some View {
+        Text(text).font(.caption2.weight(.medium)).foregroundStyle(.white.opacity(0.8)).padding(.leading, Spacing.card)
+            .accessibilityHidden(true)
+    }
+
+    private var marked: [EnergyEvent] { events.filter { $0.alertness != nil } }
+}
+
+/// Clock times under the hill. The plot spans exactly the predicted waking day.
+struct CurveTimes: View {
+    let forecast: DayForecast
+    var body: some View {
+        HStack {
+            Label(Formatting.time(forecast.wake), systemImage: "sunrise.fill").accessibilityLabel("Wake \(Formatting.time(forecast.wake))")
+            Spacer()
+            Label(Formatting.time(forecast.bedtime), systemImage: "bed.double.fill").accessibilityLabel("Usual bedtime \(Formatting.time(forecast.bedtime))")
+        }
+        .font(.caption.weight(.medium).monospacedDigit()).labelStyle(.titleAndIcon).foregroundStyle(.white.opacity(0.8))
     }
 }
 

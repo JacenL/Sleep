@@ -8,7 +8,7 @@ struct TrackingChecksView: View {
     @State private var problem: String?
 
     var body: some View {
-        List {
+        CozyList {
             Section {
                 Button("Compare a night", systemImage: "plus.circle.fill") {
                     let dates = model.availableNights(now: .now)
@@ -47,8 +47,6 @@ struct TrackingChecksView: View {
                 footer: { Text("Tap to change your diary times. Swipe to delete. The phone estimate stays fixed when you edit.") }
             }
         }
-        .scrollContentBackground(.hidden)
-        .background(Palette.background)
         .navigationTitle("Phone estimates")
         .navigationBarTitleDisplayMode(.inline)
         .task {
@@ -74,7 +72,7 @@ private struct InterruptionReport: View {
     let report: InterruptionComparison
 
     var body: some View {
-        List {
+        CozyList {
             Section {
                 Text("Sleep joins long still periods when the gap is under 15 minutes. The second estimate allows gaps under 60 minutes on the same nights.")
                 Text("A longer gap can keep a night together or include time away from your phone. This check never changes tracking.")
@@ -120,8 +118,6 @@ private struct InterruptionReport: View {
                 Link("van Hees et al. · Wrist movement study", destination: URL(string: "https://doi.org/10.1038/s41598-018-31266-z")!)
             } footer: { Text("The 60-minute rule comes from a wrist study. Its accuracy on a phone is unknown.") }
         }
-        .scrollContentBackground(.hidden)
-        .background(Palette.background)
         .navigationTitle("Interruptions")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -307,7 +303,7 @@ private struct DiaryEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            CozyList {
                 Section {
                     Picker("Morning of", selection: $day) {
                         ForEach(target.dates, id: \.self) { date in
@@ -330,8 +326,6 @@ private struct DiaryEditor: View {
                 if let problem { Text(problem).foregroundStyle(.red) }
                 if saving { ProgressView("Comparing motion history…") }
             }
-            .scrollContentBackground(.hidden)
-            .background(Palette.background)
             .disabled(saving)
             .navigationTitle(target.check == nil ? "Compare a night" : "Edit comparison")
             .navigationBarTitleDisplayMode(.inline)

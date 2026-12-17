@@ -117,7 +117,9 @@ extension AppEnvironment {
             context.rollback()
             throw error
         }
-        if reminders.usesSystemCenter { UserDefaults.standard.removeObject(forKey: "openOnInsights") }
+        if reminders.usesSystemCenter {
+            for key in ["openOnInsights", Self.setupOfferedKey] { UserDefaults.standard.removeObject(forKey: key) }
+        }
         try await reminders.save(.init())
         NotificationCenter.default.post(name: .sleepDataChanged, object: nil)
     }

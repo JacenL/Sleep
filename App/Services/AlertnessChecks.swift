@@ -19,12 +19,14 @@ final class AlertnessCheck {
     var restedFraction: Double?
     var limitedHistory: Bool
 
-    init(date: Date, calendar: Calendar, rating: Int, reading: AlertnessReading?, plan: SleepPlan?) {
+    init(date: Date, calendar: Calendar, rating: Int, reading: AlertnessReading?, plan: SleepPlan?,
+         circadianType: IngreCircadianType? = nil) {
         recordedAt = date
         zone = calendar.timeZone.identifier
         // Keep comparisons within the same history initialization rules.
         // Existing frozen predictions keep their original version.
-        modelVersion = "tpm-v1.1"
+        // A different answer is a different curve, so its ratings are compared only with each other.
+        modelVersion = "tpm-v1.1" + (circadianType.map { "-" + $0.rawValue } ?? "")
         self.rating = rating
         targetHours = reading == nil ? nil : plan?.targetHours
         allowanceMinutes = reading == nil ? nil : plan?.allowanceMinutes
@@ -81,7 +83,8 @@ final class AlertnessChecks {
            (try? manual.openEntry() == nil) == true {
             reading = snapshot.forecast?.checkInReading(at: now, calendar: calendar)
         }
-        let check = AlertnessCheck(date: now, calendar: calendar, rating: rating, reading: reading, plan: snapshot?.plan)
+        let check = AlertnessCheck(date: now, calendar: calendar, rating: rating, reading: reading, plan: snapshot?.plan,
+                                   circadianType: reading == nil ? nil : snapshot?.forecast?.circadianType)
         context.insert(check)
         try commit()
         update([check] + entries)

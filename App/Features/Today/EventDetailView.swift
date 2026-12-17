@@ -7,10 +7,17 @@ struct EventDetailView: View {
     let planned: Bool
 
     var body: some View {
-        List {
+        CozyList {
             Section {
-                LabeledContent(event.kind == .windDown ? "Time" : "Likely around", value: Formatting.moment(event.time))
-                Text(event.kind.meaning)
+                VStack(alignment: .leading, spacing: 6) {
+                    Image(systemName: event.kind.symbol).font(.title).foregroundStyle(SkyMoment(event.time).glow).accessibilityHidden(true)
+                    Text((event.kind == .windDown ? "" : "About ") + Formatting.moment(event.time)).font(Typography.largeNumeral)
+                    Text(event.kind.meaning).foregroundStyle(.white.opacity(0.9))
+                }
+                .foregroundStyle(.white).padding(Spacing.card).frame(maxWidth: .infinity, alignment: .leading)
+                .background(SkyBackground(moment: SkyMoment(event.time)))
+                .accessibilityElement(children: .combine)
+                .listRowInsets(EdgeInsets())
             }
             Section("How it’s worked out") { Text(event.kind.method(planned: planned)) }
             Section {
@@ -21,8 +28,6 @@ struct EventDetailView: View {
             }
             MethodLink()
         }
-        .scrollContentBackground(.hidden)
-        .background(Palette.background)
         .navigationTitle(event.kind.title)
         .navigationBarTitleDisplayMode(.inline)
     }
