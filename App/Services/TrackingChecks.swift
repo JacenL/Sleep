@@ -15,20 +15,33 @@ final class TrackingCheck {
     var phoneStart: Date?
     var phoneEnd: Date?
     var detectedZero: Bool
+    // Nil flag means the check predates paired replays. False without
+    // endpoints is a replay that ran and returned no estimate.
+    var under60Start: Date?
+    var under60End: Date?
+    var under60Zero: Bool?
 
-    init(day: Date, calendar: Calendar, diary: DateInterval?, result: NightDetection) {
+    init(day: Date, calendar: Calendar, diary: DateInterval?, standard: NightDetection, longerGap: NightDetection) {
         self.day = calendar.startOfDay(for: day)
         zone = calendar.timeZone.identifier
         nightID = Self.key(day, calendar: calendar)
         diaryStart = diary?.start
         diaryEnd = diary?.end
         detectedZero = false
-        switch result {
+        switch standard {
         case .night(let span):
             phoneStart = span.start
             phoneEnd = span.end
         case .noSleep: detectedZero = true
         case .undecided: break
+        }
+        switch longerGap {
+        case .night(let span):
+            under60Start = span.start
+            under60End = span.end
+            under60Zero = false
+        case .noSleep: under60Zero = true
+        case .undecided: under60Zero = false
         }
     }
 
@@ -49,6 +62,14 @@ final class TrackingCheck {
             return .interval(DateInterval(start: phoneStart, end: phoneEnd))
         }
         return detectedZero ? .zero : .missing
+    }
+
+    var longerGap: NightComparison.Outcome? {
+        guard let under60Zero else { return nil }
+        if let under60Start, let under60End {
+            return .interval(DateInterval(start: under60Start, end: under60End))
+        }
+        return under60Zero ? .zero : .missing
     }
 
     var calendar: Calendar {
@@ -96,13 +117,21 @@ final class TrackingChecks {
         return result
     }
 
+    var interruptions: InterruptionComparison {
+        var result = InterruptionComparison()
+        for check in checks {
+            result.add(diary: check.diary, standard: check.phone, longerGap: check.longerGap)
+        }
+        return result
+    }
+
     /// Only offer entire search windows within the motion provider's history.
     func completedNights(now: Date) -> [Date] {
         let day = calendar.startOfDay(for: now)
         let earliest = now.addingTimeInterval(-Double(NightDetectionService.historyDays) * 86400)
         return (0..<NightDetectionService.historyDays).compactMap { offset in
-            guard let date = calendar.date(byAdding: .day, value: -offset, to: day),
-                  let window = NightDetector.window(forNightEndingOn: date, calendar: calendar),
+            let date = calendar.startOfDay(offsetBy: -offset, from: day)
+            guard let window = NightDetector.window(forNightEndingOn: date, calendar: calendar),
                   window.start >= earliest, window.end <= now else { return nil }
             return date
         }
@@ -117,8 +146,8 @@ final class TrackingChecks {
         let local = editing?.calendar ?? calendar
         let night = local.startOfDay(for: editing?.day ?? day)
         if let diary {
-            guard let previous = local.date(byAdding: .day, value: -1, to: night),
-                  diary.start >= previous, diary.duration > 0, diary.end <= now,
+            let previous = local.startOfDay(offsetBy: -1, from: night)
+            guard diary.start >= previous, diary.duration > 0, diary.end <= now,
                   local.isDate(diary.end, inSameDayAs: night) else { throw Failure.wrongDates }
         }
         if let editing {
@@ -140,13 +169,12 @@ final class TrackingChecks {
         let steps = activity.isEmpty ? [] : try await provider.steps(in: window)
         try Task.checkCancellation()
         guard provider.mayRead else { throw Failure.unavailable }
-        // Habitual wake only affects provisional zeros. All comparisons use closed windows.
-        let result = NightDetector.detect(nightEndingOn: night, activity: activity, steps: steps,
-                                          habitualWake: DisplayConventions.defaultHabitualWake,
-                                          now: now, calendar: local)
+        guard let result = NightDetector.replay(nightEndingOn: night, activity: activity, steps: steps,
+                                                now: now, calendar: local) else { throw Failure.outsideHistory }
         try load()
         guard !checks.contains(where: { $0.nightID == key }) else { throw Failure.duplicate }
-        context.insert(TrackingCheck(day: night, calendar: local, diary: diary, result: result))
+        context.insert(TrackingCheck(day: night, calendar: local, diary: diary,
+                                     standard: result.standard, longerGap: result.longerGap))
         try commit()
     }
 

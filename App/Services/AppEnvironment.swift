@@ -73,15 +73,18 @@ final class AppEnvironment {
         // already backfilling. Both callers should await the same sensor pass.
         if let detectionInProgress { return try await detectionInProgress.value }
         let task = Task { @MainActor in
-            try await NightDetectionService(provider: motion, manualStore: manual, combined: combined)
+            let completed = try await NightDetectionService(provider: motion, manualStore: manual, combined: combined)
                 .run(now: now, calendar: calendar)
-            if motion.mayRead { settings().lastDetectionRun = now }
+            if completed { settings().lastDetectionRun = now }
             try container.mainContext.save()
         }
         detectionInProgress = task
         defer { detectionInProgress = nil }
         try await task.value
     }
+
+    /// Waits for a sensor pass that is already under way, whether or not it succeeds.
+    func settleDetection() async { _ = try? await detectionInProgress?.value }
 
     /// Also works without an active scene, such as a Shortcuts action or a Health update.
     func refreshReminders() async {

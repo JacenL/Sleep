@@ -28,7 +28,7 @@ private func date(_ d: Int, _ h: Int, _ m: Int = 0) -> Date {
 /// Runs `onSteps` once, partway through a detection run.
 @MainActor private final class InterruptedMotion: MotionHistoryProvider {
     let isAvailable = true
-    let authorization = MotionAuthorization.authorized
+    var authorization = MotionAuthorization.authorized
     var onSteps: (() -> Void)?
     func activity(from: Date, to: Date) async throws -> [MotionRecord] {
         [MotionRecord(start: date(8, 8), isStill: false), MotionRecord(start: date(8, 23), isStill: true),
@@ -42,6 +42,37 @@ private func date(_ d: Int, _ h: Int, _ m: Int = 0) -> Date {
 }
 
 @MainActor struct DetectionRegressionTests {
+    @Test func skippedMidnightKeepsDiaryAndDetectionKeysAligned() async throws {
+        var local = Calendar(identifier: .gregorian)
+        local.timeZone = try #require(TimeZone(identifier: "America/Santiago"))
+        func morning(_ d: Int, _ hour: Int) -> Date {
+            local.date(from: DateComponents(year: 2026, month: 9, day: d, hour: hour))!
+        }
+        let now = morning(6, 17)
+        let store = ManualSleepStore(container: Persistence.inMemory(), calendar: { local })
+        let range = try await CombinedSleepStore([store]).records(days: 3, endingAt: now, calendar: local)
+        #expect(range.firstDay == morning(4, 0))
+        let checks = TrackingChecks(environment: .preview(.empty), calendar: local)
+        let dates = checks.completedNights(now: now)
+        #expect(dates.first == morning(6, 1))
+        #expect(dates.contains(morning(5, 0)))
+        #expect(dates.allSatisfy { $0 == local.startOfDay(for: $0) })
+        try await checks.save(day: morning(5, 0), diary: nil, now: now)
+        #expect(!checks.availableNights(now: now).contains(morning(5, 0)))
+
+        // A provisional evening stretch ends on the short day. Updating
+        // the following morning must replace it, even though 00:00 exists again.
+        let next = morning(7, 0)
+        let evening = DateInterval(start: morning(6, 19), end: morning(6, 23))
+        let night = DateInterval(start: morning(7, 1), end: morning(7, 8))
+        try store.store(.night(evening), nightEndingOn: next, final: false, now: next)
+        try store.store(.night(night), nightEndingOn: next, final: true, now: morning(7, 15))
+        #expect(try store.entries().compactMap(\.interval) == [night])
+        try store.markNoSleep(nightEndingOn: now)
+        let after = try store.currentRecords(in: DateInterval(start: next, duration: 1800))
+        #expect(after.noSleepDays.isEmpty)
+    }
+
     @Test func stretchEndingBeforeMidnightIsStoredOnce() async throws {
         let store = ManualSleepStore(container: Persistence.inMemory(), calendar: { cal })
         let motion = FakeMotionHistoryProvider(history: [
@@ -92,12 +123,116 @@ private func date(_ d: Int, _ h: Int, _ m: Int = 0) -> Date {
             .run(now: date(9, 8), calendar: cal)
         #expect(try store.entries().map(\.origin) == [.typed])
     }
+
+    @Test func revokingAccessDuringStepsCannotWriteANightOrZero() async throws {
+        let store = ManualSleepStore(container: Persistence.inMemory(), calendar: { cal })
+        let motion = InterruptedMotion()
+        motion.onSteps = { motion.authorization = .denied }
+        try await NightDetectionService(provider: motion, manualStore: store, combined: CombinedSleepStore([store]))
+            .run(now: date(10, 15), calendar: cal)
+        #expect(try store.entries().isEmpty)
+        #expect(try store.detectedNoSleepDays().isEmpty)
+    }
+}
+
+// Preserve the old entity name and fields to test an actual schema upgrade.
+private enum SingleReplaySchema {
+    @Model final class TrackingCheck {
+        @Attribute(.unique) var nightID: String
+        var day: Date
+        var zone: String
+        var diaryStart: Date?
+        var diaryEnd: Date?
+        var phoneStart: Date?
+        var phoneEnd: Date?
+        var detectedZero: Bool
+
+        init() {
+            nightID = "2026-05-08"
+            day = date(8, 0)
+            zone = cal.timeZone.identifier
+            diaryStart = date(7, 23)
+            diaryEnd = date(8, 7)
+            phoneStart = date(7, 22)
+            phoneEnd = date(8, 7)
+            detectedZero = false
+        }
+    }
+}
+
+@MainActor private final class ReplayMotion: MotionHistoryProvider {
+    let isAvailable = true
+    var authorization = MotionAuthorization.authorized
+    var activityQueries = 0
+    var stepQueries = 0
+
+    func activity(from: Date, to: Date) async throws -> [MotionRecord] {
+        activityQueries += 1
+        return [MotionRecord(start: date(8, 18), state: .moving),
+                MotionRecord(start: date(8, 23), state: .still),
+                MotionRecord(start: date(9, 7), state: .moving)]
+    }
+
+    func steps(in interval: DateInterval) async throws -> [StepSlice] {
+        stepQueries += 1
+        return (0..<6).map { StepSlice(interval: DateInterval(start: date(9, 3, $0 * 5), duration: 300), steps: 1) }
+    }
 }
 
 @MainActor struct TrackingCheckTests {
     let day = date(9, 0)
     let now = date(9, 16)
     let diary = DateInterval(start: date(8, 23, 10), end: date(9, 7, 20))
+
+    @Test func olderComparisonsSurviveUpgradeAndPairedReplaysStayFrozen() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("Sleep.store")
+        func open(_ schema: Schema) throws -> ModelContainer {
+            try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: file))
+        }
+        do {
+            let original = try open(Schema([SleepEntry.self, NoSleepMark.self, DetectionSuppression.self, AppSettings.self,
+                                            SingleReplaySchema.TrackingCheck.self, WakePreference.self, AlertnessCheck.self]))
+            original.mainContext.insert(SingleReplaySchema.TrackingCheck())
+            try original.mainContext.save()
+        }
+        let motion = ReplayMotion()
+        do {
+            let env = AppEnvironment(container: try open(Persistence.schema), healthKit: nil, motion: motion)
+            let model = TrackingChecks(environment: env, calendar: cal)
+            try model.load()
+            #expect(model.comparison.duration?.meanSignedMinutes == 60)
+            #expect(model.interruptions.singleReplays == 1)
+            #expect(model.interruptions.nights == 0)
+            try await model.save(day: day, diary: diary, now: now)
+            #expect(model.comparison.pairs == 2)
+            #expect(model.interruptions.pairs == 1)
+            #expect(model.interruptions.matchedStandard.duration?.meanSignedMinutes == -250)
+            #expect(model.interruptions.matchedLongerGap.duration?.meanSignedMinutes == -10)
+        }
+        motion.authorization = .denied
+        let env = AppEnvironment(container: try open(Persistence.schema), healthKit: nil, motion: motion)
+        let model = TrackingChecks(environment: env, calendar: cal)
+        try model.load()
+        let paired = try #require(model.checks.first)
+        #expect(paired.phone == .interval(DateInterval(start: date(8, 23), end: date(9, 3))))
+        #expect(paired.longerGap == .interval(DateInterval(start: date(8, 23), end: date(9, 7))))
+        try await model.save(day: day, diary: nil, editing: paired, now: now)
+        #expect(model.interruptions.pairs == 0)
+        #expect(model.interruptions.standard.falseIntervals == 1)
+        #expect(model.interruptions.longerGap.falseIntervals == 1)
+        #expect(model.interruptions.differingResults == 1)
+        try model.remove(paired)
+        try model.load()
+        #expect(model.interruptions.nights == 0)
+        #expect(model.interruptions.singleReplays == 1)
+        #expect(model.comparison.duration?.meanSignedMinutes == 60)
+        #expect(motion.activityQueries == 1 && motion.stepQueries == 1)
+        #expect(try env.manual.entries().isEmpty)
+        #expect(try env.manual.detectedNoSleepDays().isEmpty)
+    }
 
     @Test func comparisonSurvivesRelaunchWithoutAffectingSleep() async throws {
         let motion = FakeMotionHistoryProvider(history: [
@@ -142,9 +277,11 @@ private func date(_ d: Int, _ h: Int, _ m: Int = 0) -> Date {
         motion.authorization = .authorized
         try await model.save(day: day, diary: diary, now: now)
         #expect(model.comparison.missing == 1)
+        #expect(model.interruptions.longerGap.missing == 1)
         motion.history = [MotionRecord(start: date(7, 12), state: .moving)]
         try await model.save(day: date(8, 0), diary: DateInterval(start: date(7, 23), end: date(8, 7)), now: now)
         #expect(model.comparison.falseZeros == 1)
+        #expect(model.interruptions.longerGap.falseZeros == 1)
         #expect(model.comparison.nights == 2)
         #expect(model.comparison.bedtime == nil)
         #expect(try env.manual.entries().isEmpty)
@@ -229,12 +366,33 @@ extension TrackingCheckTests {
     let isAvailable = true
     var authorization = MotionAuthorization.notDetermined
     var queries = 0
+    var noSamples = false
     func activity(from: Date, to: Date) async throws -> [MotionRecord] {
         queries += 1
         authorization = .authorized
+        if noSamples { throw NSError(domain: CMErrorDomain, code: Int(CMErrorUnknown.rawValue)) }
         return []
     }
     func steps(in interval: DateInterval) async throws -> [StepSlice] { [] }
+}
+
+@Test @MainActor func noRecentSampleDoesNotUndoAuthorizationOrReportASuccessfulRead() async throws {
+    let motion = OptInMotion()
+    motion.noSamples = true
+    let env = AppEnvironment(container: Persistence.inMemory(), healthKit: nil, motion: motion)
+    let model = SleepDataViewModel(env: env)
+    await model.requestMotionAccess()
+    #expect(model.motionAuthorization == .authorized)
+    #expect(model.errorMessage == nil)
+    #expect(model.lastDetectionRun == nil)
+    #expect(try env.manual.detectedNoSleepDays().isEmpty)
+
+    motion.noSamples = false
+    await model.load(now: date(9, 15))
+    #expect(model.lastDetectionRun == date(9, 15))
+    motion.noSamples = true
+    await model.load(now: date(9, 16))
+    #expect(model.lastDetectionRun == date(9, 15))
 }
 
 @Test @MainActor func onlyAnExplicitChoiceCanStartMotionAccess() async throws {
@@ -310,6 +468,38 @@ extension TrackingCheckTests {
         let history = SleepHistoryView(records: fixture.allRecords(), firstDay: cal.date(byAdding: .day, value: -20, to: now)!,
                                        lastDay: now, calendar: cal)
         return Dashboard.Snapshot(history, need: hours, now: now, calendar: cal)
+    }
+
+    @Test func anOpenBedtimeAfterRefreshPreventsPairingButKeepsTheJournal() throws {
+        let env = AppEnvironment.preview(.empty)
+        let model = AlertnessChecks(environment: env)
+        let refreshed = snapshot()
+        try env.manual.logBedtime(at: now.addingTimeInterval(10))
+        try model.save(rating: 8, snapshot: refreshed, now: now.addingTimeInterval(20), calendar: cal)
+        try env.manual.logWakeUp(at: now.addingTimeInterval(180))
+        try model.load()
+        #expect(model.entries.first?.rating == 8)
+        #expect(model.summary.missing == 1)
+        #expect(model.entries.first?.rawAlertness == nil)
+        #expect(model.entries.first?.restedFraction == nil)
+    }
+
+    @Test func savedPredictionsFromBeforeTheHistoryFixStaySeparate() throws {
+        let env = AppEnvironment.preview(.empty)
+        let model = AlertnessChecks(environment: env)
+        let data = snapshot()
+        let previous = AlertnessCheck(date: now, calendar: cal, rating: 4,
+                                      reading: data.forecast?.checkInReading(at: now, calendar: cal), plan: data.plan)
+        previous.modelVersion = "tpm-v1"
+        env.container.mainContext.insert(previous)
+        try env.container.mainContext.save()
+        try model.load()
+        try model.save(rating: 3, snapshot: data, now: now.addingTimeInterval(300), calendar: cal)
+        try model.load()
+        #expect(model.entries.count == 2)
+        #expect(model.summary.missing == 0)
+        #expect(model.summary.pairs == 0)
+        #expect(model.entries.last?.modelVersion == "tpm-v1")
     }
 
     @Test func frozenForecastSurvivesTargetChangeAndDatabaseUpgrade() throws {

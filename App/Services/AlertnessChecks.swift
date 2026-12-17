@@ -22,7 +22,9 @@ final class AlertnessCheck {
     init(date: Date, calendar: Calendar, rating: Int, reading: AlertnessReading?, plan: SleepPlan?) {
         recordedAt = date
         zone = calendar.timeZone.identifier
-        modelVersion = "tpm-v1"
+        // Keep comparisons within the same history initialization rules.
+        // Existing frozen predictions keep their original version.
+        modelVersion = "tpm-v1.1"
         self.rating = rating
         targetHours = reading == nil ? nil : plan?.targetHours
         allowanceMinutes = reading == nil ? nil : plan?.allowanceMinutes
@@ -52,12 +54,14 @@ final class AlertnessChecks {
     }
 
     private let context: ModelContext
+    private let manual: ManualSleepStore
     private(set) var entries: [AlertnessCheck] = []
     private(set) var summary = AlertnessComparison([])
 
     init(environment: AppEnvironment) {
         context = ModelContext(environment.container)
         context.autosaveEnabled = false
+        manual = environment.manual
     }
 
     func load() throws {
@@ -70,8 +74,11 @@ final class AlertnessChecks {
         var reading: AlertnessReading?
         // On return from the background the previous snapshot can still be visible.
         // An unpaired report is more useful than matching a stale day or time zone.
+        // Open bedtimes aren't finished intervals in the forecast. A Shortcut
+        // may also have opened one since refresh. Preserve the rating either way.
         if let snapshot, snapshot.zone == calendar.timeZone,
-           (0...SleepinessScale.recallInterval).contains(now.timeIntervalSince(snapshot.createdAt)) {
+           (0...SleepinessScale.recallInterval).contains(now.timeIntervalSince(snapshot.createdAt)),
+           (try? manual.openEntry() == nil) == true {
             reading = snapshot.forecast?.checkInReading(at: now, calendar: calendar)
         }
         let check = AlertnessCheck(date: now, calendar: calendar, rating: rating, reading: reading, plan: snapshot?.plan)

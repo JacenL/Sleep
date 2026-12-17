@@ -37,8 +37,8 @@ final class ManualSleepStore: SleepStore {
         let cal = calendar()
         var records = SleepRecords(samples: samples)
         for mark in try marks() {
-            guard let day = mark.day(in: cal), let end = cal.date(byAdding: .day, value: 1, to: day),
-                  day < interval.end, end > interval.start else { continue }
+            guard let day = mark.day(in: cal), day < interval.end,
+                  cal.startOfDay(offsetBy: 1, from: day) > interval.start else { continue }
             if mark.isDetected {
                 records.detectedNoSleepDays.insert(day)
             } else {
@@ -79,8 +79,8 @@ final class ManualSleepStore: SleepStore {
         guard let end = entry.end else { return nil }
         let cal = calendar()
         let endDay = cal.startOfDay(for: end)
-        if let next = cal.date(byAdding: .day, value: 1, to: endDay),
-           let window = NightDetector.window(forNightEndingOn: next, calendar: cal), end > window.start {
+        let next = cal.startOfDay(offsetBy: 1, from: endDay)
+        if let window = NightDetector.window(forNightEndingOn: next, calendar: cal), end > window.start {
             return next
         }
         return endDay
@@ -92,7 +92,7 @@ final class ManualSleepStore: SleepStore {
     func add(start: Date, end: Date, now: Date = .now) throws -> SleepEntry {
         let entry = SleepEntry(start: start, end: max(start, end), origin: .typed, status: .complete, now: now)
         context.insert(entry)
-        try clearNoSleepMarks(ifMainSleep: entry)
+        try reconcileMainSleep(entry)
         try context.save()
         return entry
     }
@@ -104,12 +104,17 @@ final class ManualSleepStore: SleepStore {
             try add(start: start, end: end, now: now)
             return
         }
+        // Remember the original search window even if the correction moves
+        // the entry to a different date or turns it into a nap.
+        if entry.origin == .motionDetected, let night = night(ofDetected: entry) {
+            try suppressDetection(nightEndingOn: night)
+        }
         entry.start = start
         entry.end = max(start, end)
         entry.origin = .typed
         entry.status = .complete
         entry.updatedAt = now
-        try clearNoSleepMarks(ifMainSleep: entry)
+        try reconcileMainSleep(entry)
         try context.save()
     }
 
@@ -120,6 +125,16 @@ final class ManualSleepStore: SleepStore {
         }
         context.delete(entry)
         try context.save()
+    }
+
+    /// What this app stored for a calendar day: entries ending on it, and whether the user said they didn't sleep.
+    func stored(onDay day: Date) throws -> (entries: [SleepEntry], markedNoSleep: Bool) {
+        let cal = calendar()
+        let start = cal.startOfDay(for: day)
+        let listed = try entries().filter { entry in
+            entry.status == .complete && entry.end.map { cal.startOfDay(for: $0) == start } == true
+        }
+        return (listed, try marks().contains { !$0.isDetected && $0.day(in: cal) == start })
     }
 
     // MARK: "No sleep"
@@ -146,14 +161,18 @@ final class ManualSleepStore: SleepStore {
         try context.save()
     }
 
-    /// The most recent statement wins: recording main sleep for a night removes any "no sleep" mark on it.
-    private func clearNoSleepMarks(ifMainSleep entry: SleepEntry) throws {
+    /// Resolve lower-ranked records at save time, even if motion access is now
+    /// off or the night is older than the available sensor history.
+    private func reconcileMainSleep(_ entry: SleepEntry) throws {
         guard let span = entry.interval else { return }
         let cal = calendar()
         let episode = SleepEpisode(fragments: [span], quality: .manual, origins: [entry.origin])
         guard !DayAssigner.isNap(episode, in: cal) else { return }
         let day = DayAssigner.day(of: episode, in: cal)
-        for mark in try marks() where mark.day(in: cal) == day {
+        try clearDetection(nightEndingOn: day)
+        // Only another hand entry can override an explicit all-nighter.
+        guard entry.origin == .typed else { return }
+        for mark in try marks() where !mark.isDetected && mark.day(in: cal) == day {
             context.delete(mark)
         }
     }
@@ -188,8 +207,7 @@ final class ManualSleepStore: SleepStore {
         open.end = time
         open.status = .complete
         open.updatedAt = time
-        try clearDetection(nightEndingOn: calendar().startOfDay(for: time))
-        try clearNoSleepMarks(ifMainSleep: open)
+        try reconcileMainSleep(open)
         try context.save()
         return .logged
     }

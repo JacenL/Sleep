@@ -181,7 +181,7 @@ struct BedtimeLoggingTests {
 
 @MainActor
 struct NightDetectionTests {
-    /// Moving by day, still 23:00–07:00 each night, for the week before `now` on 9 May.
+    /// Moving by day, still 23:00–08:00 each night, for the week before `now` on 9 May.
     private func week(skippingNight skipped: Int? = nil) -> [MotionRecord] {
         var records: [MotionRecord] = []
         for d in 1...9 {
@@ -274,8 +274,9 @@ struct NightDetectionTests {
     @Test func provisionalNoSleepIsReplacedByALateStretch() async throws {
         // Moving all night into 9 May; the phone lies still 09:10–10:20. With no stored nights yet the habitual wake
         // is the default 07:00, so "no sleep" is provisional from 09:00.
-        let history = week().filter { $0.start < date(5, 8, 23) } + [MotionRecord(start: date(5, 9, 9, 10), isStill: true),
-                                                                       MotionRecord(start: date(5, 9, 10, 20), isStill: false)]
+        let history = [MotionRecord(start: date(5, 8, 18), isStill: false),
+                       MotionRecord(start: date(5, 9, 9, 10), isStill: true),
+                       MotionRecord(start: date(5, 9, 10, 20), isStill: false)]
         let r = rig(history)
         r.provider.history = history.filter { $0.start < date(5, 9, 9, 5) }
         try await r.run(at: date(5, 9, 9, 5))
@@ -284,6 +285,20 @@ struct NightDetectionTests {
         try await r.run(at: date(5, 9, 10, 40))
         #expect(try !r.night(5, 9).detectedNoSleep)
         #expect(try r.night(5, 9).entry?.interval == DateInterval(start: date(5, 9, 9, 10), end: date(5, 9, 10, 20)))
+    }
+
+    @Test func firstPassUsesTheSameWakeHistoryAsALaterRefresh() async throws {
+        // Six completed nights ending at 08:00. A default 07:00 wake would
+        // wrongly add a provisional zero an hour early on a fresh install.
+        let r = rig(week(skippingNight: 8))
+        let early = date(5, 9, 9, 5)
+        for _ in 0..<2 {
+            try await r.run(at: early)
+            #expect(try r.store.entries().count == 6)
+            #expect(try !r.night(5, 9).detectedNoSleep)
+        }
+        try await r.run(at: date(5, 9, 10))
+        #expect(try r.night(5, 9).detectedNoSleep)
     }
 
     @Test func higherRankedDataReplacesADetection() async throws {
@@ -303,11 +318,64 @@ struct NightDetectionTests {
     @Test func automationWakeUpReplacesTheNightsDetection() async throws {
         let r = rig(week())
         try await r.run(at: date(5, 9, 15))
-        try r.store.logBedtime(at: date(5, 9, 23))
-        // Pretend the 9 May night was detected, then the user's automation logs that night.
-        try r.store.logWakeUp(at: date(5, 10, 7))
-        #expect(try r.store.entries().filter { $0.end.map(calendar.startOfDay(for:)) == day(5, 10) }.map(\.origin)
+        #expect(try r.night(5, 9).entry?.origin == .motionDetected)
+        try r.store.logBedtime(at: date(5, 8, 23))
+        try r.store.logWakeUp(at: date(5, 9, 7))
+        #expect(try r.store.entries().filter { $0.end.map(calendar.startOfDay(for:)) == day(5, 9) }.map(\.origin)
                 == [.automation])
+    }
+
+    @Test func loggingANapPreservesTheNightAndItsDebtContribution() async throws {
+        for skipped in [nil, 8] as [Int?] {
+            let r = rig(week(skippingNight: skipped))
+            let now = date(5, 9, 15)
+            try await r.run(at: now)
+            try r.store.logBedtime(at: date(5, 9, 15, 30))
+            try r.store.logWakeUp(at: date(5, 9, 16))
+            let end = date(5, 9, 17)
+            let history = try await r.combined.history(days: 1, endingAt: end, calendar: calendar)
+            let today = try #require(history.days.first)
+            #expect(today.hasNightData)
+            #expect(today.noSleepDetected == (skipped != nil))
+            #expect(today.naps.count == 1)
+            let ledger = DebtLedger.compute(days: history.days, today: end, sleepNeedHours: 8, calendar: calendar)
+            #expect(ledger.entries.last?.sleepHours == (skipped == nil ? 9.5 : 0.5))
+        }
+    }
+
+    @Test func automationCannotUndoAHandMarkedAllNighter() async throws {
+        let r = rig([])
+        try r.store.logBedtime(at: date(5, 8, 23))
+        try r.store.markNoSleep(nightEndingOn: day(5, 9))
+        try r.store.logWakeUp(at: date(5, 9, 7))
+        #expect(try r.store.noSleepDays() == [day(5, 9)])
+        let history = try await r.combined.history(days: 1, endingAt: date(5, 9, 15), calendar: calendar)
+        #expect(history.days.first?.totalSleep == 0)
+    }
+
+    @Test func handLoggedMainSleepSupersedesMotionEvenWithoutAccess() async throws {
+        let r = rig(week())
+        let now = date(5, 9, 15)
+        try await r.run(at: now)
+        r.provider.authorization = .denied
+        try r.store.add(start: date(5, 9, 1), end: date(5, 9, 6))
+        try await r.run(at: now)
+        let history = try await r.combined.history(days: 1, endingAt: now, calendar: calendar)
+        let today = try #require(history.days.first)
+        #expect(today.totalSleep == 5 * 3600)
+        #expect(history.days.first?.mainSleep.first?.origins == [.typed])
+    }
+
+    @Test func editingADetectionIntoANapDoesNotRecreateTheRejectedNight() async throws {
+        let r = rig(week())
+        let now = date(5, 9, 15)
+        try await r.run(at: now)
+        let rejected = try #require(try r.night(5, 9).entry)
+        try r.store.update(rejected, start: date(5, 9, 13), end: date(5, 9, 14))
+        try await r.run(at: now)
+        let history = try await r.combined.history(days: 1, endingAt: now, calendar: calendar)
+        #expect(history.days.first?.hasNightData == false)
+        #expect(history.days.first?.naps.first?.origins == [.typed])
     }
 }
 

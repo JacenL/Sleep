@@ -53,9 +53,9 @@ final class CombinedSleepStore: SleepStore {
     func records(days dayCount: Int, endingAt now: Date,
                  calendar: Calendar) async throws -> (records: SleepRecords, firstDay: Date, lastDay: Date) {
         let lastDay = calendar.startOfDay(for: now)
-        let firstDay = calendar.date(byAdding: .day, value: -(dayCount - 1), to: lastDay)!
+        let firstDay = calendar.startOfDay(offsetBy: 1 - dayCount, from: lastDay)
         // An episode that ends on the first day can start the evening before.
-        let queryStart = calendar.date(byAdding: .day, value: -1, to: firstDay)!
+        let queryStart = calendar.startOfDay(offsetBy: -1, from: firstDay)
         let records = try await records(in: DateInterval(start: queryStart, end: max(queryStart, now)))
         return (records, firstDay, lastDay)
     }

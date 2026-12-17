@@ -27,7 +27,13 @@ extension MotionHistoryProvider {
         do {
             _ = try await activity(from: now.addingTimeInterval(-60), to: now)
         } catch {
-            if authorization != .denied && authorization != .restricted { throw error }
+            if authorization == .denied || authorization == .restricted { return }
+            // Apple also returns CMErrorUnknown when this brief probe has no
+            // samples. The permission decision still stands. Try the full window.
+            let failure = error as NSError
+            if authorization == .authorized, failure.domain == CMErrorDomain,
+               failure.code == Int(CMErrorUnknown.rawValue) { return }
+            throw error
         }
     }
 }
@@ -104,8 +110,10 @@ final class CoreMotionHistoryProvider: MotionHistoryProvider {
             while start < limit {
                 let end = min(limit, start.addingTimeInterval(step))
                 let slice = DateInterval(start: start, end: end)
-                let steps = quiet ? 0 : await count(slice) ?? 0
-                slices.append(StepSlice(interval: slice, steps: steps))
+                // Omit unavailable slices. A measured zero requires a complete query.
+                if let steps = quiet ? 0 : await count(slice) {
+                    slices.append(StepSlice(interval: slice, steps: steps))
+                }
                 start = end
             }
         }
@@ -181,22 +189,22 @@ struct NightDetectionService {
 
     /// Days of motion history iOS keeps.
     static let historyDays = 7
+    private static let scheduleHistoryDays = 28
 
-    func run(now: Date, calendar: Calendar) async throws {
-        guard provider.mayRead else { return }
-        let range = try await combined.records(days: 28, endingAt: now, calendar: calendar)
+    /// True only when a motion read completed with permission still granted.
+    @discardableResult
+    func run(now: Date, calendar: Calendar) async throws -> Bool {
+        guard provider.mayRead else { return false }
+        let range = try await combined.records(days: Self.scheduleHistoryDays, endingAt: now, calendar: calendar)
         let ranked = DayAssigner.days(from: EpisodeMerger.episodes(from: range.records.withoutDetections.samples),
                                       noSleepDays: range.records.noSleepDays, firstDay: range.firstDay,
                                       lastDay: range.lastDay, calendar: calendar)
-        let all = SleepHistoryView(records: range.records, firstDay: range.firstDay, lastDay: range.lastDay,
-                                   calendar: calendar)
-        let schedule = HabitualSchedule.from(days: all.days, through: range.lastDay, calendar: calendar)
         let byDay = Dictionary(ranked.map { ($0.day, $0) }, uniquingKeysWith: { first, _ in first })
 
         let today = calendar.startOfDay(for: now)
         var nights: [Date] = []
         for offset in 0..<Self.historyDays {
-            guard let night = calendar.date(byAdding: .day, value: -offset, to: today) else { continue }
+            let night = calendar.startOfDay(offsetBy: -offset, from: today)
             let day = byDay[night] ?? SleepDay(day: night)
             if try manualStore.isDetectionSuppressed(nightEndingOn: night) || !NightDetector.needsDetection(day) {
                 // A higher-ranked source or a correction now covers this night.
@@ -205,28 +213,33 @@ struct NightDetectionService {
                 nights.append(night)
             }
         }
+        try manualStore.context.save()
         guard let earliest = nights.last,
-              let firstWindow = NightDetector.window(forNightEndingOn: earliest, calendar: calendar) else {
-            try manualStore.context.save()
-            return
-        }
-
-        // Unreadable history (for example, the user just refused the prompt) leaves nights missing (SCIENCE.md 3.1).
-        guard let activity = try? await provider.activity(from: firstWindow.start, to: now) else {
-            try manualStore.context.save()
-            return
-        }
-        for night in nights {
+              let firstWindow = NightDetector.window(forNightEndingOn: earliest, calendar: calendar),
+              provider.mayRead, let activity = try? await provider.activity(from: firstWindow.start, to: now),
+              provider.mayRead else { return false }
+        // Closed nights do not use the provisional deadline. Resolve them first
+        // so today's deadline includes the same history on first launch and refresh.
+        for night in nights.reversed() {
             guard let window = NightDetector.window(forNightEndingOn: night, calendar: calendar),
                   now > window.start else { continue }
-            let steps = try await provider.steps(in: DateInterval(start: window.start, end: min(window.end, now)))
+            let final = NightDetector.isFinal(nightEndingOn: night, now: now, calendar: calendar)
+            var wake = DisplayConventions.defaultHabitualWake
+            if !final {
+                let history = try await combined.history(days: Self.scheduleHistoryDays, endingAt: now, calendar: calendar)
+                let prior = history.days.filter { $0.day < night }
+                wake = HabitualSchedule.from(days: prior, through: night, calendar: calendar).wake
+            }
+            guard provider.mayRead else { return false }
+            let interval = DateInterval(start: window.start, end: min(window.end, now))
+            let steps = activity.isEmpty ? [] : try await provider.steps(in: interval)
+            guard provider.mayRead else { return false }
             let detection = NightDetector.detect(nightEndingOn: night, activity: activity, steps: steps,
-                                                 habitualWake: schedule.wake, now: now, calendar: calendar)
+                                                 habitualWake: wake, now: now, calendar: calendar)
             // Reading history takes a while; the user may have corrected this night in the meantime.
             guard try !manualStore.hasHandRecord(nightEndingOn: night) else { continue }
-            try manualStore.store(detection, nightEndingOn: night,
-                                  final: NightDetector.isFinal(nightEndingOn: night, now: now, calendar: calendar),
-                                  now: now)
+            try manualStore.store(detection, nightEndingOn: night, final: final, now: now)
         }
+        return true
     }
 }
