@@ -161,8 +161,10 @@ no night data from a higher-ranked source and no hand entry.
 - Search motion history from 18:00 on D−1 to 14:00 on D, or to now if
   earlier. iOS keeps about seven days.
 - Stationary counts as still. Walking, running, cycling or automotive
-  flags take priority if Apple reports several flags. An unclassified
-  all-false flag set counts as movement, per [Apple’s discussion](https://developer.apple.com/documentation/coremotion/cmmotionactivity).
+  flags take priority if Apple reports several flags. A record with every
+  flag false is movement of no known type, per [Apple’s discussion](https://developer.apple.com/documentation/coremotion/cmmotionactivity).
+  It counts as movement, except where it holds for **15 min or more without
+  steps**, which counts as still. See "Second rule" below.
   An explicit [unknown state](https://developer.apple.com/documentation/coremotion/cmmotionactivity/unknown)
   means the OS cannot classify motion. It does not establish that a phone was off.
 - An unknown interval between stationary intervals can maintain continuity
@@ -172,6 +174,9 @@ no night data from a higher-ranked source and no hand entry.
   existing brief movement rule below still applies to short interruptions.
   This is a product convention to test. See [research notes](RESEARCH.md).
   Previously finalized entries are preserved.
+- The still signal is smoothed first: the phone is still where it was still
+  for more than half of a centred **5 min** window. Shorter nudges vanish
+  and longer spells keep their exact edges.
 - Only still blocks **longer than 30 min** are kept (a block still under way
   when the search ends is kept whatever its length). Movement shorter than
   15 min between kept blocks is then bridged. Revised 2026-12-15; see
@@ -258,6 +263,41 @@ The [single-interruption check](RESEARCH.md#single-interruption-check)
 enumerates positions of one disturbance in a specified interval. It
 reproduces the consequences of the rule, including false zeros against
 short diary intervals. It cannot recover these historical percentages.
+
+**Second rule (2026-12-17).** Real nights from the owner's phone showed two
+faults. A nudge lasting seconds could cut a block below 30 min, and the
+pieces were then dropped. And long unclassified records, up to two hours
+without a step, were read as the user being up.
+
+- **Smoothing.** van Hees 2018 (HDCZA, steps 3–5) takes a 5 min rolling
+  median of wrist-angle change before applying the 30 min block. The first
+  rule left that step out. We take the median of the still signal itself,
+  which is our adaptation. Their validation used wrists.
+- **Long unclassified records.** Our assumption, against Apple's wording.
+  In the owner's data such records are short and change constantly while the
+  phone is in use, and long while it lies in bed. Cut-offs of 10 and 15 min
+  gave the same nights.
+- **Check.** The rule was fixed on six nights, then compared on a seventh
+  it had not seen. It came much closer than the first rule to the owner's
+  reference, another phone app they consider roughly right. That is not a
+  validation. Personal times are never recorded in this repository.
+- **Still open.** A phone lying still while its owner is up, for example on
+  a laptop, still reads as time in bed.
+- Nights already decided are decided once more after a rule change, if their
+  whole window is still in the phone's history. Hand entries, removed
+  detections and older nights are left alone.
+
+**Signals considered and not used (2026-12-17).**
+- *Screen activity.* Apple's Screen Time tools need a capability that free
+  developer teams do not get, and the [report extension](https://developer.apple.com/documentation/deviceactivity/deviceactivityreport)
+  may not pass activity data to the app.
+- *Microphone.* iOS does not let an app start recording from the
+  background, so it needs an action every night. The apps that have been
+  compared with polysomnography gave mixed results for sleep and wake.
+- *Health.* Holds nothing here without a watch or another tracker.
+- *Raw accelerometer recording* (`CMSensorRecorder`) is available on the
+  owner's iPhone. It may help when the phone is on the mattress, but a
+  nightstand hides body movement. Not built.
 
 Staples 2017 estimated sleep from phone accelerometers: duration correlated
 with self-report (r = 0.69) but was overestimated, with no polysomnography

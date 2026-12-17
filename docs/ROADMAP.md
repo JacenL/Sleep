@@ -35,12 +35,15 @@ published version of the same model (SCIENCE.md section 4).
   an under-60-minute rule on the same data for comparison. The automatic
   rule still uses under 15 minutes. An on-disk migration test retained
   old single replays without inventing a second estimate.
+- Detection rule 2 (SCIENCE.md section 3.1) runs on the owner's iPhone and
+  decided the past week again. Still open: check it on new nights, and
+  nights when the phone lies still while its owner is up.
 - A leading zero in the forecast history now preserves elapsed wake time.
   [Boundary tests](RESEARCH.md#leading-zero-sleep-nights) check the curve,
   live percentage, check-in and daylight saving transitions. Existing
   check-ins retain their original version.
-- All 226 tests passed on the iPhone 17 Pro simulator on 2026-12-16,
-  including 92 app tests, 18 UI tests and 116 science tests. None were
+- All 232 tests passed on the iPhone 17 Pro simulator on 2026-12-17,
+  including 95 app tests, 18 UI tests and 119 science tests. None were
   skipped. The package tests also passed in Debug and Release. Reminder tests cover
   travel, stale reads and both appearances, and a silent test notification
   reached the foreground delivery callback.
