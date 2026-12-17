@@ -413,6 +413,31 @@ This is a **heuristic** in the spirit of chronotype-from-mid-sleep
 (Roenneberg 2003), not a measured circadian phase. Use the 14-day median so
 one late night does not move the curve. Label it as a heuristic in-app.
 
+**Morning or evening question** (owner's decision, 2026-12-16). If the user
+rates their own type, the forecast uses Ingre 2014 model 6d as published:
+braked S + C, no U, with C at the phase for that group (14.61, 15.28, 15.95
+or 16.62 h from morning through extreme evening type). This replaces the
+midpoint heuristic. The two are never combined, since no source supports
+that. "Not sure" keeps v1. The same model and phase set the rested peak.
+
+- **Evidence.** Table 2, 5744 ratings from aircrew: residual SD fell from
+  1.417 (5c, fixed phase) to 1.362 (6d) on the 1–9 sleepiness scale, about
+  4%. Most of that came from moving the average phase to 15 h (6a, 1.373).
+  The question itself added about 1%. Say "a little more accurate".
+- **Limits.** Exploratory, fitted and tested on the same ratings, with few
+  at night, and the authors ask for independent validation. It was never
+  compared with our midpoint heuristic. The phase is fixed in local time,
+  so it does not follow someone who sleeps at unusual hours.
+- **Scale.** Table 2 maps a score of 7 to 6.46 (5c) and 6.55 (6d), so the
+  low-energy level of 7 is kept.
+- The paper's fifth answer, extreme morning type, had no reported phase.
+  We don't offer it. Our wording is our own. The paper printed none.
+
+**Questions we don't ask.** Age, caffeine and planned naps. We found no
+published evidence that age improves this model. Published caffeine models
+predict reaction-time lapses with a different model and need every dose and
+time. A nap counts once it is logged.
+
 **Known limitation.** Under sustained restriction this model's S settles to
 a new steady state within a few days, whereas laboratory data show deficits
 still growing after two weeks (Van Dongen 2003). The 2008 brake was added to

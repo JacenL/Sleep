@@ -16,8 +16,16 @@
 
 ## Visual language
 
-- Background: near-black indigo. Surfaces: one step lighter, 20 pt corner
-  radius, no borders, no drop shadows.
+- Mood: cosy and unhurried, like a bedroom at dusk. Warm cream in light
+  mode, deep plum in dark mode, rounded type everywhere.
+- Surfaces: one step lighter than the background, 28 pt corners, a soft warm
+  shadow in light mode and a faint top edge in dark mode. `Card` for cards,
+  `CozyList` for every list, `RowLinks` for grouped links.
+- **The sky** (`SkyScene.swift`) is the one illustration. It follows the
+  local hour: dawn, day, dusk, night. On Energy the predicted curve is a
+  hill and the sun or moon sits on it at the current time. It is decorative
+  and always dark enough for white text. Stars stay clear of text.
+- Each tab has a soft colour wash behind its title that fades out.
 - Two data hues only, defined once in `DesignSystem/Palette.swift` as asset
   colours with light and dark variants:
   - **Sleep**: indigo/violet family.
@@ -33,9 +41,9 @@
 - Controls and links use the violet accent, set at the root.
 - App icon: a night bar and the energy curve that follows it, with dark and
   tinted versions. `swift Tools/make_icon.swift` redraws all three.
-- Type: SF Pro. Large numerals use the rounded design with monospaced
-  digits so values do not jitter as they update.
-- Spacing on a 4 pt grid; 16 pt screen margins; 12 pt between cards.
+- Type: SF Pro Rounded, including navigation titles. Large numerals use
+  monospaced digits so values do not jitter as they update.
+- Spacing on a 4 pt grid; 16 pt screen margins; 16 pt between cards.
 - Motion: charts draw in once on first appearance (about 0.5 s); value
   changes use numeric text transitions. Respect Reduce Motion.
 - Never encode meaning by colour alone: peaks and dips also get a symbol
@@ -46,7 +54,9 @@
 - Recorded sleep from manual entries or Health asleep samples uses a solid
   bar with the source available in the day detail.
 - All points on the energy curve are model predictions, including past
-  points. Use a dashed line and mark the current time separately.
+  points. Use a dotted line and mark the current time separately.
+- The curve runs from the published sleepiness level to the rested peak, not
+  from zero, so both ends are always labelled on the chart.
 - Forecast inputs show the exact simulated dates, estimated intervals,
   automatic zeros and assumed nights. The default schedule is labeled.
 - Estimated sleep (in-bed only, see SCIENCE.md section 3): hatched bar.
@@ -126,8 +136,8 @@ sleep anywhere in the app.
    horizontal axis running from local noon to local noon. Scale bars and
    the midnight guide by elapsed time, including on short and long days.
    Draw sleep episodes as rounded bars in the sleep hue, naps included.
-   Duration at the row's right edge. A faint vertical guide marks
-   habitual onset and wake so irregularity is visible at a glance. This is
+   Duration at the row's right edge. A shaded band marks the usual night
+   so irregularity is visible at a glance. This is
    the "daily map". A detected no-sleep night is an explicit "No sleep"
    row, visually distinct from a night with no data.
 5. **Month**: calendar grid. Each day cell holds a filled circle whose fill
@@ -224,13 +234,16 @@ bedtime and wake-up logged at the exact moment.
 
 ### Onboarding
 
-Personalize sleep opens from the empty state or Insights. It is optional
-and repeatable. Choose a usual wake time while the planner learns, or a
-fixed wake time. Add exceptions by weekday. The second page previews the
-next night and explains that changing the target affects both the debt
-ledger and energy predictions. Only Save commits these choices.
+Personalize sleep opens by itself once, on the first launch. After that it
+opens from the empty state or Insights. It is optional and repeatable, and
+shows which of its four steps you are on. Ask only questions that change
+the plan or the forecast and have a source (SCIENCE.md section 4). Choose a usual wake time while the planner learns, or a
+fixed wake time. Add exceptions by weekday. The second page asks whether
+you are a morning or evening person, with "Not sure" as a full answer. The
+third asks how long you sleep when free to, and how long you take to fall
+asleep, and previews the next night. Only Save commits these choices.
 
-The third page offers Motion & Fitness and Health independently. Opening
+The fourth page offers Motion & Fitness and Health independently. Opening
 the app, skipping setup or visiting Sleep data never triggers the Motion
 prompt. Access requests are user initiated. Logging by hand stays available
 with both sources off. The same controls remain available in Sleep data.

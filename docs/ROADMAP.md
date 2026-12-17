@@ -4,10 +4,12 @@
 
 The owner authorized simulator work while device testing is deferred. M0
 and M1 are on `main`. The earlier M2 implementation was pushed on
-`m2-data-layer`. The December 16 tracking and forecast corrections are
-local on that branch. M2 still awaits the owner's device check. Later
-screens are previews. The three-process equations and parameters remain
-unchanged.
+`m2-data-layer`, as were the December 16 tracking and forecast
+corrections. The morning or evening question and the visual redesign came
+after them. M2 still awaits the owner's device check. Later
+screens are previews. The three-process equations and parameters are
+unchanged. Answering the morning or evening question selects another
+published version of the same model (SCIENCE.md section 4).
 
 ### Working now
 
@@ -20,7 +22,7 @@ unchanged.
 | M3 · Energy | Interactive predicted curve, actual model events with explanations, rested comparison, Forecast inputs and a seven-day sleep plan with weekday wake preferences | Time ranges only if justified |
 | M4 · Sleep | Debt contributions, timeline with usual times, any past month, day details with add, edit, delete and "I didn't sleep", a recalculated energy curve for past days | HealthKit stages, if a wearable is added |
 | M5 · Notifications | Optional local reminders, extra quiet hours, 48-hour schedule, rescheduling and a simulator delivery check | Physical-device delivery, multi-day renewal, Focus and travel |
-| M6 · Insights and settings | Daily average, median timing, regularity, optional phone comparison, alertness check-ins and clock-only comparison, nightly debt changes, three-step setup, target and allowance controls, CSV export and delete all, app icon | Live permission checks, VoiceOver on a real iPhone |
+| M6 · Insights and settings | Daily average, median timing, regularity, optional phone comparison, alertness check-ins and clock-only comparison, nightly debt changes, four-step setup with the morning or evening question, target and allowance controls, CSV export and delete all, app icon | Live permission checks, VoiceOver on a real iPhone |
 
 ### What was verified
 
@@ -37,8 +39,8 @@ unchanged.
   [Boundary tests](RESEARCH.md#leading-zero-sleep-nights) check the curve,
   live percentage, check-in and daylight saving transitions. Existing
   check-ins retain their original version.
-- All 213 tests passed on the iPhone 17 Pro simulator on 2026-12-16,
-  including 86 app tests, 17 UI tests and 110 science tests. None were
+- All 226 tests passed on the iPhone 17 Pro simulator on 2026-12-16,
+  including 92 app tests, 18 UI tests and 116 science tests. None were
   skipped. The package tests also passed in Debug and Release. Reminder tests cover
   travel, stale reads and both appearances, and a silent test notification
   reached the foreground delivery callback.
