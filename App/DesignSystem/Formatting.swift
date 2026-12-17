@@ -2,11 +2,20 @@ import Foundation
 
 /// Copy-rule formats (DESIGN.md, "Copy rules").
 enum Formatting {
+    private static func hoursAndMinutes(_ interval: TimeInterval) -> (hours: Int, minutes: Int) {
+        let minutes = Int((interval / 60).rounded())
+        return (minutes / 60, minutes % 60)
+    }
+
+    /// Month cells have less space, but must agree with the timeline at minute boundaries.
+    static func compactDuration(_ interval: TimeInterval) -> String {
+        let (hours, minutes) = hoursAndMinutes(interval)
+        return String(format: "%d:%02d", hours, minutes)
+    }
+
     /// "7 h 25 min", "45 min", "8 h".
     static func duration(_ interval: TimeInterval) -> String {
-        let minutes = Int((interval / 60).rounded())
-        let h = minutes / 60
-        let m = minutes % 60
+        let (h, m) = hoursAndMinutes(interval)
         switch (h, m) {
         case (0, _): return "\(m) min"
         case (_, 0): return "\(h) h"

@@ -1,10 +1,14 @@
 import SwiftUI
 
 /// The app's only colours. Each is an asset colour with light and dark
-/// variants (Assets.xcassets); text uses system label colours instead.
+/// variants (Assets.xcassets). Primary text uses the system label colour.
 enum Palette {
     static let background = Color("Background")
     static let surface = Color("Surface")
+    static let accent = Color("AccentColor")
+    /// The system secondary label measures about 3.4:1 on a light surface. This keeps its hue and reaches
+    /// 4.5:1 in light mode. Dark mode matches the system.
+    static let secondaryText = Color("SecondaryText")
 
     /// Sleep data hue (indigo/violet family).
     static let sleep = Color("SleepHue")
