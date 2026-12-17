@@ -158,5 +158,5 @@ struct TimelineTests {
     #expect(CoreMotionHistoryProvider.state(moving: false, stationary: false, unknown: true) == .unknown)
     #expect(CoreMotionHistoryProvider.state(moving: true, stationary: true, unknown: false) == .moving)
     #expect(CoreMotionHistoryProvider.state(moving: false, stationary: true, unknown: false) == .still)
-    #expect(CoreMotionHistoryProvider.state(moving: false, stationary: false, unknown: false) == .moving)
+    #expect(CoreMotionHistoryProvider.state(moving: false, stationary: false, unknown: false) == .unclassified)
 }

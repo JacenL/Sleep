@@ -115,6 +115,63 @@ private func date(_ d: Int, _ h: Int, _ m: Int = 0) -> Date {
         #expect(try store.entries().map(\.origin) == [.typed])
     }
 
+    // MARK: Deciding recent nights again after a rule change
+
+    /// Nights of May 8 and 9, 23:00–07:00 in the phone's history.
+    private var twoNights: [MotionRecord] {
+        [MotionRecord(start: date(7, 8), isStill: false), MotionRecord(start: date(7, 23), isStill: true),
+         MotionRecord(start: date(8, 7), isStill: false), MotionRecord(start: date(8, 23), isStill: true),
+         MotionRecord(start: date(9, 7), isStill: false)]
+    }
+
+    private func oldResult(_ store: ManualSleepStore, _ day: Int) throws {
+        // What an earlier rule left behind: a final night that is far too short.
+        try store.store(.night(DateInterval(start: date(day, 4), end: date(day, 6))), nightEndingOn: date(day, 0),
+                        final: true, now: date(day, 15))
+    }
+
+    @Test func aNewRuleReplacesOldDetectionsButNotTypedNights() async throws {
+        let store = ManualSleepStore(container: Persistence.inMemory(), calendar: { cal })
+        let service = NightDetectionService(provider: FakeMotionHistoryProvider(history: twoNights), manualStore: store,
+                                            combined: CombinedSleepStore([store]))
+        try oldResult(store, 8)
+        try store.add(start: date(8, 22, 30), end: date(9, 6, 45))
+
+        try await service.run(now: date(9, 15), calendar: cal)
+        #expect(try store.entries().compactMap(\.interval).contains(DateInterval(start: date(8, 4), end: date(8, 6))))
+
+        try await service.run(now: date(9, 15), calendar: cal, redecide: true)
+        let nights = try store.entries().sorted { $0.start < $1.start }
+        #expect(nights.map(\.start) == [date(7, 23), date(8, 22, 30)])
+        #expect(nights.map(\.origin) == [.motionDetected, .typed])
+        #expect(nights.first?.detectionFinal == true)
+    }
+
+    @Test func aNewRuleLeavesNightsItCannotSeeInFull() async throws {
+        let store = ManualSleepStore(container: Persistence.inMemory(), calendar: { cal })
+        // The window for May 8 opened more than seven days before this, so part of its history has expired.
+        let now = date(14, 20)
+        let service = NightDetectionService(provider: FakeMotionHistoryProvider(history: twoNights), manualStore: store,
+                                            combined: CombinedSleepStore([store]))
+        try oldResult(store, 8)
+        try await service.run(now: now, calendar: cal, redecide: true)
+        #expect(try store.entries().compactMap(\.interval).contains(DateInterval(start: date(8, 4), end: date(8, 6))))
+
+        // History that has gone missing is no reason to drop a night either.
+        let empty = NightDetectionService(provider: FakeMotionHistoryProvider(history: [MotionRecord(start: date(9, 13), isStill: false)]),
+                                          manualStore: store, combined: CombinedSleepStore([store]))
+        try oldResult(store, 9)
+        try await empty.run(now: date(9, 15), calendar: cal, redecide: true)
+        #expect(try store.entries().compactMap(\.interval).contains(DateInterval(start: date(9, 4), end: date(9, 6))))
+    }
+
+    @Test func theRuleIsRecordedOnceNightsAreDecided() async throws {
+        let env = AppEnvironment.preview(.empty)
+        #expect(env.settings().detectionRule == 0)
+        try await env.runDetection()
+        #expect(env.settings().detectionRule == NightDetector.ruleVersion)
+    }
+
     @Test func correctionMadeWhileDetectionRunsWins() async throws {
         let store = ManualSleepStore(container: Persistence.inMemory(), calendar: { cal })
         let motion = InterruptedMotion()

@@ -76,7 +76,7 @@ final class CoreMotionHistoryProvider: MotionHistoryProvider {
     nonisolated static func state(moving: Bool, stationary: Bool, unknown: Bool) -> MotionRecord.State {
         if moving { return .moving }
         if stationary { return .still }
-        return unknown ? .unknown : .moving
+        return unknown ? .unknown : .unclassified
     }
 
     /// Query groups first to avoid repeated requests for long stretches without steps.
@@ -191,9 +191,10 @@ struct NightDetectionService {
     static let historyDays = 7
     private static let scheduleHistoryDays = 28
 
-    /// True only when a motion read completed with permission still granted.
+    /// True only when a motion read completed with permission still granted. `redecide` replaces final detections
+    /// too, for nights whose whole search window is still in the phone's history.
     @discardableResult
-    func run(now: Date, calendar: Calendar) async throws -> Bool {
+    func run(now: Date, calendar: Calendar, redecide: Bool = false) async throws -> Bool {
         guard provider.mayRead else { return false }
         let range = try await combined.records(days: Self.scheduleHistoryDays, endingAt: now, calendar: calendar)
         let ranked = DayAssigner.days(from: EpisodeMerger.episodes(from: range.records.withoutDetections.samples),
@@ -202,7 +203,9 @@ struct NightDetectionService {
         let byDay = Dictionary(ranked.map { ($0.day, $0) }, uniquingKeysWith: { first, _ in first })
 
         let today = calendar.startOfDay(for: now)
+        let historyStart = now.addingTimeInterval(-Double(Self.historyDays) * 86400)
         var nights: [Date] = []
+        var decided: Set<Date> = []
         for offset in 0..<Self.historyDays {
             let night = calendar.startOfDay(offsetBy: -offset, from: today)
             let day = byDay[night] ?? SleepDay(day: night)
@@ -211,6 +214,10 @@ struct NightDetectionService {
                 try manualStore.clearDetection(nightEndingOn: night)
             } else if try !manualStore.hasFinalDetection(nightEndingOn: night) {
                 nights.append(night)
+            } else if redecide, let window = NightDetector.window(forNightEndingOn: night, calendar: calendar),
+                      window.start >= historyStart {
+                nights.append(night)
+                decided.insert(night)
             }
         }
         try manualStore.context.save()
@@ -238,6 +245,8 @@ struct NightDetectionService {
                                                  habitualWake: wake, now: now, calendar: calendar)
             // Reading history takes a while; the user may have corrected this night in the meantime.
             guard try !manualStore.hasHandRecord(nightEndingOn: night) else { continue }
+            // A decided night is replaced only by another decision, never by a gap.
+            if detection == .undecided, decided.contains(night) { continue }
             try manualStore.store(detection, nightEndingOn: night, final: final, now: now)
         }
         return true

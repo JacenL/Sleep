@@ -73,9 +73,14 @@ final class AppEnvironment {
         // already backfilling. Both callers should await the same sensor pass.
         if let detectionInProgress { return try await detectionInProgress.value }
         let task = Task { @MainActor in
+            // After a rule change, decide the nights still in the phone's history once more.
+            let newRule = settings().detectionRule < NightDetector.ruleVersion
             let completed = try await NightDetectionService(provider: motion, manualStore: manual, combined: combined)
-                .run(now: now, calendar: calendar)
-            if completed { settings().lastDetectionRun = now }
+                .run(now: now, calendar: calendar, redecide: newRule)
+            if completed {
+                settings().lastDetectionRun = now
+                settings().detectionRule = NightDetector.ruleVersion
+            }
             try container.mainContext.save()
         }
         detectionInProgress = task

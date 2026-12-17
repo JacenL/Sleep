@@ -124,6 +124,8 @@ final class AppSettings {
     var lastDetectionRun: Date?
     /// The answer to "morning or evening person?". Nil until answered, or for "Not sure".
     var circadianTypeRaw: String?
+    /// The detection rule recent nights were last decided with (NightDetector.ruleVersion).
+    var detectionRule: Int = 0
 
     init(sleepNeedHours: Double = DisplayConventions.defaultSleepNeedHours) {
         self.sleepNeedHours = sleepNeedHours
