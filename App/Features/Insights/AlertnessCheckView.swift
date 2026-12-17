@@ -33,7 +33,7 @@ struct AlertnessCheckView: View {
                 Section {
                     Label("Check-in saved", systemImage: "checkmark.circle.fill").font(.headline)
                     Text("Your rating stays separate from your sleep log and energy forecast.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Palette.secondaryText)
                     Button("New check-in") { saved = false }
                 }
             } else {
@@ -162,7 +162,7 @@ private struct CheckInRow: View {
         let format = Date.FormatStyle(date: .abbreviated, time: .shortened, timeZone: zone)
         VStack(alignment: .leading, spacing: 5) {
             Text(entry.recordedAt.formatted(format) + (zone == .current ? "" : " · " + entry.zone))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(Palette.secondaryText)
             Text("\(entry.rating) · \(sleepinessLabel(entry.rating))").font(.headline)
             if let fraction = entry.restedFraction {
                 Text("Predicted energy · \(fraction.formatted(.percent.precision(.fractionLength(0)))) of rested peak")
@@ -208,7 +208,7 @@ private struct ComparisonSection: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.headline)
             Text("\(counts.matched) matched · \(counts.reversed) opposite · \(counts.tied) tied")
-                .font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
+                .font(.subheadline).monospacedDigit().foregroundStyle(Palette.secondaryText)
         }.accessibilityElement(children: .combine)
     }
 }

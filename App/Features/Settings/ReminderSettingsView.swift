@@ -39,7 +39,7 @@ struct ReminderSettingsView: View {
                     eventToggle(.afternoonDip)
                     eventToggle(.eveningPeak)
                     Text("These reminders appear only when the curve has a distinct peak or dip.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.footnote).foregroundStyle(Palette.secondaryText)
                 }
             } header: { Text("Remind me about") }
             footer: {

@@ -26,17 +26,17 @@ struct SleepPlanLink: View {
                     HStack {
                         Label("Sleep plan", systemImage: "moon.stars").font(.headline)
                         Spacer()
-                        Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.secondary)
+                        Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Palette.secondaryText)
                     }
                     if let next = data.plan.week(data.preferences).first {
                         PlanTimes(night: next)
                         Text(next.source == .recent ? "Based on your recent wake times" :
                                 next.source == .usual ? "Based on your usual wake time from setup" : "Based on your chosen wake time")
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .font(.footnote).foregroundStyle(Palette.secondaryText)
                         LabeledContent("Wind down", value: Formatting.moment(next.windDown))
                             .font(.subheadline)
                     } else {
-                        Text("Choose a wake time to plan your next night.").foregroundStyle(.secondary)
+                        Text("Choose a wake time to plan your next night.").foregroundStyle(Palette.secondaryText)
                     }
                 }
             }
@@ -48,14 +48,19 @@ struct SleepPlanLink: View {
 
 struct PlanTimes: View {
     let night: SleepPlan.Night
-    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
-        let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
-        layout {
-            time("Bed", night.bed)
-            if !size.isAccessibilitySize { Spacer() }
-            time("Wake", night.wake)
+        // Dates vary in length by language and text size, so let the width decide.
+        ViewThatFits(in: .horizontal) {
+            HStack {
+                time("Bed", night.bed)
+                Spacer(minLength: Spacing.l)
+                time("Wake", night.wake)
+            }
+            VStack(alignment: .leading, spacing: Spacing.s) {
+                time("Bed", night.bed)
+                time("Wake", night.wake)
+            }
         }
         if ClockTime(of: night.wake, in: .current) != night.requestedWake {
             Text("Adjusted for the clock change.").font(.footnote)
@@ -64,9 +69,9 @@ struct PlanTimes: View {
 
     private func time(_ label: String, _ date: Date) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text("\(label) · \(Formatting.day(date))").font(.caption).foregroundStyle(.secondary)
+            Text("\(label) · \(Formatting.day(date))").font(.caption).foregroundStyle(Palette.secondaryText)
             Text(Formatting.time(date)).font(.title3.weight(.semibold)).monospacedDigit()
-        }.accessibilityElement(children: .combine)
+        }.fixedSize(horizontal: false, vertical: true).accessibilityElement(children: .combine)
     }
 }
 
@@ -88,7 +93,7 @@ private struct SleepPlanView: View {
                         LabeledContent("Wind down", value: Formatting.moment(next.windDown))
                         if next.bed < Date.now {
                             Text("This bedtime has passed. Less than the planned time remains before waking.")
-                                .font(.footnote).foregroundStyle(.secondary)
+                                .font(.footnote).foregroundStyle(Palette.secondaryText)
                         }
                     } else {
                         Text("Set a wake time to see when to get into bed.")

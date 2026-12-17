@@ -154,7 +154,7 @@ struct SleepSetupView: View {
         VStack(alignment: .leading, spacing: 12) {
             Image(systemName: symbol).font(.largeTitle).foregroundStyle(Palette.sleep).accessibilityHidden(true)
             Text(title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
-            Text(text).foregroundStyle(.secondary)
+            Text(text).foregroundStyle(Palette.secondaryText)
         }
         .padding(.vertical, 8)
     }

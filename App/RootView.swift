@@ -9,6 +9,8 @@ final class Dashboard {
     private(set) var error: String?
     private(set) var planError: String?
     private var revision = 0
+    /// Days read for every screen. Day detail reads the same span before a past date.
+    static let historyDays = 64
 
     struct Snapshot: Sendable {
         let createdAt: Date
@@ -67,7 +69,7 @@ final class Dashboard {
             let preferenceResult = Result { try environment.wakePreferences() }
             let preferences = (try? preferenceResult.get()) ?? SleepPlan.Preferences()
             let allowance = settings.fallAsleepMinutes
-            let history = try await environment.combined.history(days: 64, endingAt: now, calendar: calendar,
+            let history = try await environment.combined.history(days: Self.historyDays, endingAt: now, calendar: calendar,
                 fallAsleepAllowance: Double(allowance) * 60)
             let result = await Task.detached(priority: .userInitiated) {
                 Snapshot(history, need: need, now: now, calendar: calendar,
@@ -115,6 +117,8 @@ struct RootView: View {
             }
         }
         .environment(dashboard)
+        .tint(Palette.accent)
+        .labeledContentStyle(ReadableValueStyle())
         #if DEBUG
         .preferredColorScheme(UserDefaults.standard.bool(forKey: "previewDark") ? .dark : nil)
         #endif
@@ -135,11 +139,13 @@ struct DataLink: View {
     @Environment(Dashboard.self) private var dashboard
     var title = "Sleep data"
     var symbol = "list.bullet"
+    /// Outside a list or toolbar the label alone is shorter than a 44 pt target.
+    var minHeight: CGFloat?
     var body: some View {
         NavigationLink {
             SleepDataView(model: SleepDataViewModel(env: dashboard.environment))
                 .onDisappear { Task { await dashboard.refresh() } }
-        } label: { Label(title, systemImage: symbol) }
+        } label: { Label(title, systemImage: symbol).frame(minHeight: minHeight).contentShape(Rectangle()) }
     }
 }
 
@@ -157,7 +163,7 @@ struct EmptyHistory: View {
                     Image(systemName: "moon.stars.fill").font(.largeTitle).foregroundStyle(Palette.sleep)
                     Text("Start with last night").font(.title2.bold())
                     Text("Allow Motion & Fitness for automatic estimates, connect Health, or enter your sleep by hand. Your history stays on this iPhone.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Palette.secondaryText)
                     SetupButton().buttonStyle(.borderedProminent)
                     DataLink(title: "Set up sleep data", symbol: "plus.circle")
                 }

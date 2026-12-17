@@ -22,15 +22,17 @@ struct SleepView: View {
                     }.pickerStyle(.segmented)
                     Card {
                         if month {
-                            MonthView(days: data.days, need: data.ledger.sleepNeedHours)
+                            MonthView(model: MonthModel(environment: dashboard.environment), need: data.ledger.sleepNeedHours,
+                                      revision: data.createdAt)
                         } else {
                             VStack(spacing: 12) {
-                                Text("Noon  ·  Midnight  ·  Noon").font(.caption).foregroundStyle(.secondary)
+                                Text("Noon  ·  Midnight  ·  Noon").font(.caption).foregroundStyle(Palette.secondaryText)
+                                let usual = data.forecast?.schedule.isDefault == false ? data.forecast?.schedule : nil
                                 ForEach(data.recent.reversed(), id: \.day) { day in
-                                    NavigationLink { DayDetail(day: day) } label: { TimelineRow(day: day) }
+                                    DayLink(day: day) { TimelineRow(day: day, usual: usual) }
                                         .buttonStyle(.plain)
                                 }
-                                Text("Striped bars show estimates. Times wrap at noon.").font(.caption).foregroundStyle(.secondary)
+                                Text("Striped bars show estimates. Times wrap at noon." + (usual == nil ? "" : " Dashed lines mark your usual bedtime and wake time.")).font(.caption).foregroundStyle(Palette.secondaryText)
                             }
                         }
                     }
@@ -69,19 +71,19 @@ struct NightCard: View {
                 layout {
                     Text("Last night").font(.headline)
                     Spacer()
-                    DataLink(title: day.hasNightData ? "Manage" : "Add sleep", symbol: "pencil").font(.subheadline)
+                    DataLink(title: day.hasNightData ? "Manage" : "Add sleep", symbol: "pencil", minHeight: 44).font(.subheadline)
                 }
                 if day.mainSleep.isEmpty {
-                    Text(day.nightStatus).foregroundStyle(.secondary)
+                    Text(day.nightStatus).foregroundStyle(Palette.secondaryText)
                 } else {
                     if day.mainSleep.contains(where: { $0.quality == .estimated }) {
-                        Text("Includes estimated time in bed").font(.caption).foregroundStyle(.secondary)
+                        Text("Includes estimated time in bed").font(.caption).foregroundStyle(Palette.secondaryText)
                     }
                     Text(Formatting.duration(day.mainSleep.reduce(0) { $0 + $1.asleepDuration }))
                         .font(.system(.title, design: .rounded, weight: .semibold))
                     ForEach(day.mainSleep, id: \.start) { episode in
                         Text("\(Formatting.time(episode.start)) – \(Formatting.time(episode.end))")
-                        Text(SleepDataViewModel.originText(episode.origins)).font(.footnote).foregroundStyle(.secondary)
+                        Text(SleepDataViewModel.originText(episode.origins)).font(.footnote).foregroundStyle(Palette.secondaryText)
                     }
                 }
             }
@@ -89,16 +91,11 @@ struct NightCard: View {
     }
 }
 
-private extension SleepDay {
-    var nightStatus: String {
-        if noSleepDetected { return "No sleep detected · phone estimate" }
-        return noSleepMarked ? "No sleep logged" : "No night recorded"
-    }
-}
-
 struct DebtCard: View {
     @Environment(\.dynamicTypeSize) private var size
     let ledger: DebtLedger
+    /// Insights adds the nightly changes under the running balance.
+    var showsChanges = false
     var body: some View {
         Card {
             VStack(alignment: .leading, spacing: 8) {
@@ -107,12 +104,13 @@ struct DebtCard: View {
                     Spacer()
                     NavigationLink { Contributions(ledger: ledger) } label: {
                         Label("Nightly changes", systemImage: "info.circle").labelStyle(.iconOnly)
+                            .frame(minWidth: 44, minHeight: 44, alignment: .trailing).contentShape(Rectangle())
                     }
                 }
                 Text(Formatting.duration(ledger.balanceHours * 3600))
                     .font(.system(.largeTitle, design: .rounded, weight: .bold))
                 Text("\(ledger.entries.count - ledger.daysWithoutData) of 14 nights · \(Formatting.duration(ledger.sleepNeedHours * 3600)) target")
-                    .font(.subheadline).foregroundStyle(.secondary)
+                    .font(.subheadline).foregroundStyle(Palette.secondaryText)
                 Chart(ledger.entries, id: \.day) { entry in
                     LineMark(x: .value("Day", entry.day), y: .value("Debt in hours", entry.balanceHours))
                         .foregroundStyle(Palette.sleep).lineStyle(.init(lineWidth: 2.5))
@@ -122,14 +120,39 @@ struct DebtCard: View {
                     }
                 }.chartYAxis(.hidden).chartXAxis { if !size.isAccessibilitySize { AxisMarks(values: .automatic(desiredCount: 3)) } }
                     .frame(height: 86)
+                    .accessibilityChartDescriptor(DebtAudioGraph(ledger: ledger))
+                if showsChanges { NightlyChanges(ledger: ledger) }
                 if ledger.entries.contains(where: \.noSleepDetected) {
                     Label("Includes automatic zero-sleep estimates", systemImage: "iphone").font(.footnote)
                 }
                 if ledger.daysWithoutData > 0 {
-                    Text("Limited data · missing nights leave the balance unchanged.").font(.footnote).foregroundStyle(.secondary)
+                    Text("Limited data · missing nights leave the balance unchanged.").font(.footnote).foregroundStyle(Palette.secondaryText)
                 }
             }
         }
+    }
+}
+
+/// The change each night made to the balance, as listed in Nightly changes. Direction carries the meaning.
+private struct NightlyChanges: View {
+    @Environment(\.dynamicTypeSize) private var size
+    let ledger: DebtLedger
+
+    var body: some View {
+        Text("Change each night").font(.subheadline.bold()).padding(.top, 4)
+        Chart {
+            ForEach(ledger.entries.filter { $0.sleepHours != nil }, id: \.day) { entry in
+                BarMark(x: .value("Day", entry.day, unit: .day), y: .value("Change in hours", entry.change))
+                    .foregroundStyle(Palette.sleep.opacity(entry.change > 0 ? 1 : 0.55))
+            }
+            RuleMark(y: .value("No change", 0)).foregroundStyle(Color.secondary.opacity(0.5)).lineStyle(.init(lineWidth: 1))
+        }
+        .chartYAxis(.hidden)
+        .chartXAxis { if !size.isAccessibilitySize { AxisMarks(values: .automatic(desiredCount: 3)) } }
+        .frame(height: 70)
+        .accessibilityChartDescriptor(ChangeAudioGraph(ledger: ledger))
+        Text("Bars above the line added to your estimated debt. Bars below reduced it.")
+            .font(.footnote).foregroundStyle(Palette.secondaryText)
     }
 }
 
@@ -148,9 +171,9 @@ private struct Contributions: View {
                         VStack(alignment: .leading) {
                             Text(Formatting.day(entry.day))
                             if entry.noSleepDetected {
-                                Text("Phone estimated no overnight sleep").font(.caption).foregroundStyle(.secondary)
+                                Text("Phone estimated no overnight sleep").font(.caption).foregroundStyle(Palette.secondaryText)
                             } else if entry.containsEstimatedSleep {
-                                Text("Includes estimated time in bed").font(.caption).foregroundStyle(.secondary)
+                                Text("Includes estimated time in bed").font(.caption).foregroundStyle(Palette.secondaryText)
                             }
                         }
                     }
@@ -161,8 +184,61 @@ private struct Contributions: View {
     }
 }
 
+struct DayLink<Label: View>: View {
+    @Environment(Dashboard.self) private var dashboard
+    let day: SleepDay
+    @ViewBuilder let label: Label
+    var body: some View {
+        NavigationLink {
+            DayDetailView(model: DayDetailModel(record: day, environment: dashboard.environment))
+        } label: { label }
+        .accessibilityIdentifier("day-" + day.day.formatted(.iso8601.year().month().day()))
+    }
+}
+
+/// A row wraps at local noon. Use elapsed time for both endpoints and the
+/// midnight guide so the two occurrences of a repeated hour remain distinct.
+struct SleepTimelineScale {
+    private let window: DateInterval
+    private let calendar: Calendar
+    let midnightPosition: Double
+
+    init(day: Date, calendar: Calendar) {
+        let midnight = calendar.startOfDay(for: day)
+        let end = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: day)!
+        let start = calendar.date(byAdding: .day, value: -1, to: end)!
+        window = DateInterval(start: start, end: end)
+        self.calendar = calendar
+        midnightPosition = midnight.timeIntervalSince(start) / window.duration
+    }
+
+    /// Where a local clock time falls on this row. Evening times belong to the date before.
+    func position(of time: ClockTime) -> Double? {
+        let day = time.hour >= 12 ? window.start : window.end
+        guard let date = time.on(day: day, in: calendar), window.contains(date) else { return nil }
+        return date.timeIntervalSince(window.start) / window.duration
+    }
+
+    func spans(for fragment: DateInterval) -> [Range<Double>] {
+        guard fragment.duration > 0 else { return [] }
+        if fragment.duration >= window.duration { return [0..<1] }
+        let offset = fragment.start.timeIntervalSince(window.start).truncatingRemainder(dividingBy: window.duration)
+        let start = offset < 0 ? offset + window.duration : offset
+        let end = start + fragment.duration
+        if end <= window.duration { return [(start / window.duration)..<(end / window.duration)] }
+        return [(start / window.duration)..<1, 0..<((end - window.duration) / window.duration)]
+    }
+}
+
+private struct Line: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { $0.move(to: CGPoint(x: rect.midX, y: rect.minY)); $0.addLine(to: CGPoint(x: rect.midX, y: rect.maxY)) }
+    }
+}
+
 private struct TimelineRow: View {
     let day: SleepDay
+    let usual: HabitualSchedule?
     @Environment(\.dynamicTypeSize) private var size
     var body: some View {
         let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
@@ -170,17 +246,17 @@ private struct TimelineRow: View {
             Text(day.day, format: .dateTime.weekday(.abbreviated).day()).frame(width: size.isAccessibilitySize ? nil : 64, alignment: .leading)
             if day.episodes.isEmpty {
                 Spacer()
-                Text(day.nightStatus).foregroundStyle(.secondary)
+                Text(day.nightStatus).foregroundStyle(Palette.secondaryText)
             } else {
+                let scale = SleepTimelineScale(day: day.day, calendar: .current)
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {
                         Capsule().fill(.secondary.opacity(0.12))
-                        Rectangle().fill(.secondary.opacity(0.4)).frame(width: 1).offset(x: geo.size.width / 2)
+                        Rectangle().fill(.secondary.opacity(0.4)).frame(width: 1)
+                            .offset(x: geo.size.width * scale.midnightPosition)
                         ForEach(day.episodes, id: \.start) { episode in
                             ForEach(episode.fragments, id: \.start) { fragment in
-                                ForEach([-1, 0], id: \.self) { shift in
-                                    let start = fraction(fragment.start) + Double(shift)
-                                    let width = min(1, fragment.duration / 86400)
+                                ForEach(scale.spans(for: fragment), id: \.self) { span in
                                     Capsule().fill(Palette.sleep)
                                         .overlay {
                                             if episode.quality == .estimated {
@@ -194,109 +270,31 @@ private struct TimelineRow: View {
                                                 }.clipShape(Capsule())
                                             }
                                         }
-                                        .frame(width: geo.size.width * width)
-                                        .offset(x: geo.size.width * start)
+                                        .frame(width: geo.size.width * (span.upperBound - span.lowerBound))
+                                        .offset(x: geo.size.width * span.lowerBound)
+                                }
+                            }
+                        }
+                        if let usual {
+                            ForEach([usual.onset, usual.wake], id: \.self) { time in
+                                if let position = scale.position(of: time) {
+                                    Line().stroke(Color.primary.opacity(0.55), style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
+                                        .frame(width: 1).offset(x: geo.size.width * position)
                                 }
                             }
                         }
                     }.clipped()
                 }.frame(height: 14)
-                Text(Formatting.duration(day.totalSleep)).frame(minWidth: 74, alignment: .trailing)
-            }
-            Image(systemName: "chevron.right").foregroundStyle(.secondary)
-        }.font(.caption.monospacedDigit()).frame(minHeight: 32).contentShape(Rectangle())
-    }
-
-    private func fraction(_ date: Date) -> Double {
-        let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
-        let hours = ((parts.hour ?? 0) + 12) % 24
-        let minutes = hours * 60 + (parts.minute ?? 0)
-        return Double(minutes) / 1440
-    }
-}
-
-private struct MonthView: View {
-    let days: [SleepDay]
-    let need: Double
-    @State private var previous = false
-    private let calendar = Calendar.current
-    var body: some View {
-        let today = days.last?.day ?? Date.now
-        let date = calendar.date(byAdding: .month, value: previous ? -1 : 0, to: today)!
-        let first = calendar.dateInterval(of: .month, for: date)!.start
-        let padding = (calendar.component(.weekday, from: first) - calendar.firstWeekday + 7) % 7
-        let count = calendar.range(of: .day, in: .month, for: date)!.count
-        VStack(spacing: 16) {
-            HStack {
-                Button("Previous month", systemImage: "chevron.left") { previous = true }.disabled(previous)
-                Spacer()
-                Text(first, format: .dateTime.month(.wide).year()).font(.headline)
-                Spacer()
-                Button("Next month", systemImage: "chevron.right") { previous = false }.disabled(!previous)
-            }.labelStyle(.iconOnly)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 12) {
-                ForEach(0..<7, id: \.self) { i in
-                    Text(calendar.veryShortStandaloneWeekdaySymbols[(calendar.firstWeekday - 1 + i) % 7]).foregroundStyle(.secondary)
-                }
-                ForEach(0..<(padding + count), id: \.self) { index in
-                    let current = calendar.date(byAdding: .day, value: index - padding, to: first)!
-                    if index < padding { Color.clear }
-                    else if let day = days.first(where: { $0.day == current }) {
-                        NavigationLink { DayDetail(day: day) } label: {
-                            VStack(spacing: 3) {
-                                ZStack {
-                                    Circle().stroke(.secondary.opacity(0.3), lineWidth: 3)
-                                    Circle().trim(from: 0, to: min(1, day.totalSleep / (need * 3600)))
-                                        .stroke(Palette.sleep, lineWidth: 3).rotationEffect(.degrees(-90))
-                                    Text(current, format: .dateTime.day())
-                                }.frame(height: 32)
-                                Text(day.hasData ? String(format: "%d:%02d", Int(day.totalSleep / 3600), Int(day.totalSleep / 60) % 60) : "–")
-                                    .font(.caption2).minimumScaleFactor(0.65)
-                            }
-                        }.buttonStyle(.plain)
-                    } else { Text(current, format: .dateTime.day()).foregroundStyle(.tertiary) }
-                }
-            }.font(.caption)
-            Text("Hours and minutes · a full ring meets your target.").font(.caption).foregroundStyle(.secondary)
-        }
-    }
-}
-
-private struct DayDetail: View {
-    let day: SleepDay
-    @Environment(Dashboard.self) private var dashboard
-    @Environment(\.dismiss) private var dismiss
-    @State private var error: String?
-    @State private var confirmRemoval = false
-    var body: some View {
-        List {
-            if day.mainSleep.isEmpty { Text(day.nightStatus) }
-            ForEach(day.episodes, id: \.start) { episode in
-                VStack(alignment: .leading, spacing: 6) {
-                    Text((day.naps.contains(episode) ? "Nap · " : "") + Formatting.duration(episode.asleepDuration)).font(.headline)
-                    Text("\(Formatting.time(episode.start)) – \(Formatting.time(episode.end))")
-                    Text(SleepDataViewModel.originText(episode.origins)).font(.footnote).foregroundStyle(.secondary)
-                }
-            }
-            if day.noSleepDetected {
-                Button("Clear automatic no-sleep estimate", role: .destructive) { confirmRemoval = true }
-                    .confirmationDialog("Leave this night unknown?", isPresented: $confirmRemoval, titleVisibility: .visible) {
-                        Button("Clear estimate", role: .destructive) {
-                            do {
-                                try dashboard.environment.manual.unmarkNoSleep(nightEndingOn: day.day)
-                                Task { await dashboard.refresh() }
-                                dismiss()
-                            } catch { self.error = error.localizedDescription }
-                        }
-                    } message: {
-                        Text("Automatic detection will skip this night. You can still add an entry by hand.")
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(Formatting.duration(day.totalSleep))
+                    // A nap alone must not read as a short night.
+                    if day.mainSleep.isEmpty {
+                        Text(day.noSleepMarked ? "No night sleep" : "Nap only").font(.caption2).foregroundStyle(Palette.secondaryText)
                     }
+                }.frame(minWidth: 74, alignment: .trailing)
             }
-            DataLink(title: "Manage entries", symbol: "pencil")
-        }.navigationTitle(Formatting.day(day.day))
-            .alert("Couldn’t clear estimate", isPresented: .constant(error != nil)) {
-                Button("OK") { error = nil }
-            } message: { Text(error ?? "") }
+            Image(systemName: "chevron.right").foregroundStyle(Palette.secondaryText)
+        }.font(.caption.monospacedDigit()).frame(minHeight: 44).contentShape(Rectangle())
     }
 }
 

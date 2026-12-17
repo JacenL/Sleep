@@ -1,33 +1,25 @@
 import SwiftUI
-import Charts
 import SleepScience
 
 struct TodayView: View {
     @Environment(Dashboard.self) private var dashboard
-    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
         ScreenScaffold(title: "Energy") {
             if let data = dashboard.snapshot, let forecast = data.forecast {
                 let planned = data.plan.night(after: forecast, preferences: data.preferences)
                 let events = forecast.displayedEvents(for: planned)
-                EnergyChart(forecast: forecast, events: events, planned: planned)
+                EnergyChart(forecast: forecast, events: events, planned: planned, evaluatedAt: data.createdAt)
                 Card {
                     VStack(alignment: .leading, spacing: 16) {
                         Text("Today’s schedule").font(.headline)
                         ForEach(events, id: \.self) { event in
-                            let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
-                            layout {
-                                Image(systemName: event.kind.symbol).frame(width: 24)
-                                    .foregroundStyle(event.kind == .windDown ? Palette.sleep : Palette.energyHigh)
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(event.kind.title).font(.headline)
-                                    Text(event.kind == .windDown && planned != nil ? "90 minutes before your planned bedtime." : event.kind.detail).font(.subheadline).foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                Text(Formatting.moment(event.time)).font(.subheadline.monospacedDigit()).fixedSize()
+                            NavigationLink { EventDetailView(event: event, planned: planned != nil) } label: {
+                                EventRow(event: event, planned: planned != nil)
                             }
-                            .accessibilityElement(children: .combine)
+                            .buttonStyle(.plain)
+                            .accessibilityHint("Explains this estimate")
+                            .accessibilityIdentifier("event-" + event.kind.rawValue)
                         }
                     }
                 }
@@ -43,11 +35,39 @@ struct TodayView: View {
     }
 }
 
+private struct EventRow: View {
+    @Environment(\.dynamicTypeSize) private var size
+    let event: EnergyEvent
+    let planned: Bool
+
+    var body: some View {
+        let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+        layout {
+            Image(systemName: event.kind.symbol).frame(width: 24).accessibilityHidden(true)
+                .foregroundStyle(event.kind == .windDown ? Palette.sleep : Palette.energyHigh)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(event.kind.title).font(.headline)
+                Text(event.kind == .windDown && planned ? "90 minutes before your planned bedtime." : event.kind.detail)
+                    .font(.subheadline).foregroundStyle(Palette.secondaryText)
+            }
+            if !size.isAccessibilitySize { Spacer() }
+            Text(Formatting.moment(event.time)).font(.subheadline.monospacedDigit()).fixedSize()
+            if !size.isAccessibilitySize {
+                Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Palette.secondaryText).accessibilityHidden(true)
+            }
+        }
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+}
+
 private struct EnergyChart: View {
     @Environment(\.dynamicTypeSize) private var size
     let forecast: DayForecast
     let events: [EnergyEvent]
     let planned: SleepPlan.Night?
+    let evaluatedAt: Date
     @State private var selected: Date?
     private var sample: AlertnessSample? {
         guard let selected else { return nil }
@@ -60,41 +80,21 @@ private struct EnergyChart: View {
             VStack(alignment: .leading, spacing: 12) {
                 if let event = events.first(where: { $0.time > .now && $0.time <= (planned?.bed ?? forecast.bedtime) }) {
                     Text("Next · \(event.kind.title)").font(.title2.bold())
-                    Text("Around \(Formatting.moment(event.time))").foregroundStyle(.secondary)
+                    Text("Around \(Formatting.moment(event.time))").foregroundStyle(Palette.secondaryText)
                 } else {
                     let bed = planned?.bed ?? forecast.bedtime
                     Text(planned == nil ? "Usual bedtime" : "Planned bedtime").font(.title2.bold())
-                    Text(Formatting.moment(bed)).foregroundStyle(.secondary)
+                    Text(Formatting.moment(bed)).foregroundStyle(Palette.secondaryText)
                 }
                 HStack {
                     Text("Rested peak")
                     Spacer()
                     if forecast.nowPercent != nil && selected == nil { Text("│ Now") }
-                }.font(.caption).foregroundStyle(.secondary)
-                Chart {
-                    ForEach(forecast.curve, id: \.time) { point in
-                        AreaMark(x: .value("Time", point.time), y: .value("Predicted alertness", point.alertness))
-                            .foregroundStyle(LinearGradient(colors: [Palette.energyHigh.opacity(0.32), Palette.energyLow.opacity(0.03)], startPoint: .top, endPoint: .bottom))
-                        LineMark(x: .value("Time", point.time), y: .value("Predicted alertness", point.alertness))
-                            .lineStyle(StrokeStyle(lineWidth: 3, dash: [6, 3]))
-                            .foregroundStyle(LinearGradient(gradient: Palette.energyGradient, startPoint: .bottom, endPoint: .top))
-                    }
-                    RuleMark(y: .value("Rested peak", forecast.referencePeak))
-                        .foregroundStyle(.secondary.opacity(0.35))
-                    if let cursor = sample?.time ?? (forecast.nowPercent == nil ? nil : Date.now) {
-                        RuleMark(x: .value("Time", cursor)).foregroundStyle(.secondary)
-                    }
-                    if let sample {
-                        PointMark(x: .value("Time", sample.time), y: .value("Prediction", sample.alertness))
-                            .foregroundStyle(Palette.energyHigh)
-                    }
-                }
-                .chartYScale(domain: ThreeProcessParameters.published.scaleMinimum...max(forecast.referencePeak, forecast.curve.map(\.alertness).max() ?? forecast.referencePeak))
-                .chartYAxis(.hidden)
-                .chartXAxis { if !size.isAccessibilitySize { AxisMarks(values: .automatic(desiredCount: 4)) } }
+                }.font(.caption).foregroundStyle(Palette.secondaryText)
+                AlertnessChart(forecast: forecast,
+                               cursor: sample?.time ?? (forecast.nowPercent == nil ? nil : evaluatedAt), sample: sample)
                 .chartXSelection(value: $selected)
                 .frame(height: 175)
-                .accessibilityLabel("Predicted alertness from wake to bedtime")
                 let figures = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(alignment: .top))
                 figures {
                     VStack(alignment: .leading) {
@@ -113,10 +113,10 @@ private struct EnergyChart: View {
                     }
                 }.font(.subheadline).monospacedDigit()
                 Text("Estimated alertness relative to your rested peak. Drag across the curve to explore.")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).foregroundStyle(Palette.secondaryText)
                 if let planned, planned.bed != forecast.bedtime {
                     Text("The curve follows your usual bedtime of \(Formatting.moment(forecast.bedtime)). Wind-down follows your plan.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.footnote).foregroundStyle(Palette.secondaryText)
                 }
                 ForecastBasis(forecast: forecast)
             }
@@ -130,7 +130,7 @@ private struct ForecastBasis: View {
 
     var body: some View {
         let nights = forecast.inputDays
-        let gaps = nights.filter { !$0.hasNightData }.count
+        let gaps = forecast.filledNightCount
         let automaticZeros = nights.filter(\.noSleepDetected).count
         VStack(alignment: .leading, spacing: 6) {
             if forecast.schedule.isDefault {
@@ -189,12 +189,13 @@ private struct ForecastBasis: View {
                 .navigationTitle("Forecast inputs").navigationBarTitleDisplayMode(.inline)
             } label: {
                 Label("Forecast inputs", systemImage: "list.bullet.rectangle")
+                    .frame(minHeight: 44).contentShape(Rectangle())
             }
         }.font(.footnote)
     }
 }
 
-private extension EnergyEvent.Kind {
+extension EnergyEvent.Kind {
     var title: String {
         switch self {
         case .dailyPeak: "Daily peak"

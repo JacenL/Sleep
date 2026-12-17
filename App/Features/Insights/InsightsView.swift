@@ -13,7 +13,7 @@ struct InsightsView: View {
                         Label("Alertness check-in", systemImage: "sun.haze")
                             .font(.headline)
                         Spacer()
-                        Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.secondary)
+                        Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Palette.secondaryText)
                     }
                 }
             }
@@ -25,7 +25,7 @@ struct InsightsView: View {
                         let mean = data.recorded.reduce(0) { $0 + $1.totalSleep } / Double(data.recorded.count)
                         Text(Formatting.duration(mean)).font(Typography.largeNumeral)
                         Text("Daily average including naps · \(data.recorded.count) days with night data")
-                            .foregroundStyle(.secondary).font(.subheadline)
+                            .foregroundStyle(Palette.secondaryText).font(.subheadline)
                         if data.recorded.contains(where: \.containsEstimatedSleep) {
                             Text("Includes estimated time in bed.").font(.footnote)
                         }
@@ -36,7 +36,7 @@ struct InsightsView: View {
                             Divider()
                             LabeledContent("Typical bedtime", value: schedule.onset.description)
                             LabeledContent("Typical wake", value: schedule.wake.description)
-                            Text("Median times from the latest \(schedule.daysUsed) nights with a main sleep interval. These can span more than 14 days.").font(.footnote).foregroundStyle(.secondary)
+                            Text("Median times from the latest \(schedule.daysUsed) nights with a main sleep interval. These can span more than 14 days.").font(.footnote).foregroundStyle(Palette.secondaryText)
                         }
                     }
                 }
@@ -49,10 +49,10 @@ struct InsightsView: View {
                         } else {
                             Text("Available once at least seven complete days have data, including consecutive days.")
                         }
-                        Text("We compare the recorded sleep or wake state 24 hours apart. Time in bed counts as sleep. Gaps limit how much we can compare.").font(.footnote).foregroundStyle(.secondary)
+                        Text("We compare the recorded sleep or wake state 24 hours apart. Time in bed counts as sleep. Gaps limit how much we can compare.").font(.footnote).foregroundStyle(Palette.secondaryText)
                     }
                 }
-                DebtCard(ledger: data.ledger)
+                DebtCard(ledger: data.ledger, showsChanges: true)
             } else { EmptyHistory() }
             NavigationLink {
                 TrackingChecksView(model: TrackingChecks(environment: dashboard.environment))

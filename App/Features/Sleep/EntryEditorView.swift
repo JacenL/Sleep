@@ -3,19 +3,22 @@ import SwiftUI
 /// Add or edit one sleep entry. Whatever the user saves here is their own statement (SCIENCE.md rule 5).
 struct EntryEditorView: View {
     let target: EditorTarget
+    let onDelete: (() -> Void)?
     let onSave: (Date, Date) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var start: Date
     @State private var end: Date
+    @State private var confirmDelete = false
 
-    init(target: EditorTarget, onSave: @escaping (Date, Date) -> Void) {
+    init(target: EditorTarget, onDelete: (() -> Void)? = nil, onSave: @escaping (Date, Date) -> Void) {
         self.target = target
+        self.onDelete = onDelete
         self.onSave = onSave
         switch target {
-        case .new:
-            let sevenAM = Calendar.current.date(bySettingHour: 7, minute: 0, second: 0, of: .now) ?? .now
-            let wake = min(sevenAM, .now)
+        case .new, .night:
+            let day = if case .night(let day) = target { day } else { Date.now }
+            let wake = min(Calendar.current.date(bySettingHour: 7, minute: 0, second: 0, of: day) ?? .now, .now)
             _start = State(initialValue: wake.addingTimeInterval(-8 * 3600))
             _end = State(initialValue: wake)
         case .entry(let entry):
@@ -34,7 +37,18 @@ struct EntryEditorView: View {
                 if end > start {
                     LabeledContent("Duration", value: Formatting.duration(end.timeIntervalSince(start)))
                 } else {
-                    Text("Wake-up must be after falling asleep.").foregroundStyle(.secondary)
+                    Text("Wake-up must be after falling asleep.").foregroundStyle(Palette.secondaryText)
+                }
+                if let onDelete {
+                    Section {
+                        Button("Delete entry", role: .destructive) { confirmDelete = true }
+                            .confirmationDialog("Delete this entry?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                                Button("Delete", role: .destructive) {
+                                    onDelete()
+                                    dismiss()
+                                }
+                            }
+                    }
                 }
             }
             .navigationTitle(title)
@@ -54,7 +68,7 @@ struct EntryEditorView: View {
 
     private var title: String {
         switch target {
-        case .new: "Add sleep"
+        case .new, .night: "Add sleep"
         case .entry: "Edit sleep"
         }
     }

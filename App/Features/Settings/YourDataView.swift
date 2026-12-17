@@ -1,0 +1,74 @@
+import SwiftUI
+
+/// Export and deletion. Both cover only what this app stores.
+struct YourDataView: View {
+    let environment: AppEnvironment
+    @State private var files: [ExportFile] = []
+    @State private var confirming = false
+    @State private var erasing = false
+    @State private var erased = false
+    @State private var problem: String?
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(files) { file in
+                    ShareLink(item: file, preview: SharePreview(file.name)) {
+                        LabeledContent { Text("^[\(file.rows) row](inflect: true)") } label: {
+                            Label(title(file), systemImage: "square.and.arrow.up")
+                        }
+                    }.disabled(file.rows == 0)
+                }
+            } header: { Text("Export as CSV") } footer: {
+                Text("You choose where each file goes. Times include their offset from UTC. Sleep recorded in Health isn’t included. You can export that from the Health app.")
+            }
+            Section {
+                Button("Delete all data", role: .destructive) { confirming = true }
+                    .disabled(erasing)
+                    .confirmationDialog("Delete everything Sleep has stored?", isPresented: $confirming, titleVisibility: .visible) {
+                        Button("Delete everything", role: .destructive) { Task { await erase() } }
+                    } message: {
+                        Text("This removes your sleep log, check-ins, comparisons, plan, reminders and settings from this iPhone. You can’t undo it.")
+                    }
+                if erased { Label("All data deleted", systemImage: "checkmark.circle") }
+            } footer: {
+                Text("Past nights won’t be filled in again from phone motion. Tracking continues with your next night if Motion & Fitness is on. Records in Health stay there.")
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(Palette.background)
+        .navigationTitle("Your data")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear(perform: load)
+        .alert("Something went wrong", isPresented: .constant(problem != nil)) {
+            Button("OK") { problem = nil }
+        } message: { Text(problem ?? "") }
+    }
+
+    private func title(_ file: ExportFile) -> String {
+        switch file.name {
+        case "sleep-log.csv": "Sleep log"
+        case "alertness-check-ins.csv": "Alertness check-ins"
+        default: "Phone comparisons"
+        }
+    }
+
+    private func load() {
+        do { files = try environment.exportFiles() } catch { problem = error.localizedDescription }
+    }
+
+    private func erase() async {
+        erasing = true
+        defer { erasing = false }
+        do {
+            try await environment.eraseAll()
+            erased = true
+        } catch { problem = error.localizedDescription }
+        load()
+    }
+}
+
+#if DEBUG
+#Preview("Typical") { NavigationStack { YourDataView(environment: .previewWithCheckIns()) } }
+#endif
+#Preview("No data") { NavigationStack { YourDataView(environment: .preview(.empty)) } }

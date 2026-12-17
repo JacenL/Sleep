@@ -19,7 +19,12 @@ struct SleepDataView: View {
             } footer: {
                 Text("Choose your nightly target. This changes the debt calculation and energy forecast. The app can’t measure your individual need.")
             }
-            Section { ReminderLink(environment: model.env) }
+            Section {
+                ReminderLink(environment: model.env)
+                NavigationLink { YourDataView(environment: model.env) } label: {
+                    Label("Export or delete data", systemImage: "externaldrive")
+                }
+            }
             daysSection
         }
         .navigationTitle("Sleep data")
@@ -27,13 +32,9 @@ struct SleepDataView: View {
             Button("Add", systemImage: "plus") { editing = .new }
         }
         .sheet(item: $editing) { target in
-            EntryEditorView(target: target) { start, end in
-                Task {
-                    switch target {
-                    case .new: await model.save(nil, start: start, end: end)
-                    case .entry(let entry): await model.save(entry, start: start, end: end)
-                    }
-                }
+            let entry: SleepEntry? = if case .entry(let entry) = target { entry } else { nil }
+            EntryEditorView(target: target, onDelete: entry.map { entry in { Task { await model.delete(entry) } } }) { start, end in
+                Task { await model.save(entry, start: start, end: end) }
             }
         }
         .alert("Something went wrong", isPresented: .constant(model.errorMessage != nil)) {
@@ -70,7 +71,7 @@ struct SleepDataView: View {
                 Task { await model.toggleTracking() }
             }
             if let bedtime = model.openBedtime {
-                Text("Bedtime logged at \(Formatting.time(bedtime))").foregroundStyle(.secondary)
+                Text("Bedtime logged at \(Formatting.time(bedtime))").foregroundStyle(Palette.secondaryText)
             }
             Toggle("No sleep last night", isOn: Binding(
                 get: { model.lastNightMarkedNoSleep },
@@ -85,7 +86,7 @@ struct SleepDataView: View {
     private var entriesSection: some View {
         Section("Your entries · \(model.entries.count)") {
             if model.entries.isEmpty {
-                Text("Nothing logged or detected yet.").foregroundStyle(.secondary)
+                Text("Nothing logged or detected yet.").foregroundStyle(Palette.secondaryText)
             }
             ForEach(model.entries) { entry in
                 Button { editing = .entry(entry) } label: {
@@ -113,11 +114,14 @@ struct SleepDataView: View {
 
 enum EditorTarget: Identifiable {
     case new
+    /// A new entry ending on this day.
+    case night(Date)
     case entry(SleepEntry)
 
     var id: String {
         switch self {
         case .new: "new"
+        case .night(let day): "night-\(day.timeIntervalSince1970)"
         case .entry(let entry): entry.id.uuidString
         }
     }
@@ -132,7 +136,7 @@ private struct EntryRow: View {
                 Text("\(Formatting.day(entry.start)) \(Formatting.time(entry.start)) – \(Formatting.time(end))")
                 Text(Formatting.duration(end.timeIntervalSince(entry.start)) + " · "
                      + SleepDataViewModel.originText([entry.origin]))
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).foregroundStyle(Palette.secondaryText)
             } else {
                 Text("In bed since \(Formatting.day(entry.start)) \(Formatting.time(entry.start))")
             }
@@ -150,7 +154,7 @@ private struct DayRowView: View {
                 Text(Formatting.day(day.day)).font(.headline)
                 Spacer()
                 if day.noSleepMarked {
-                    Text(day.noSleepDetected ? "No sleep detected" : "No sleep").foregroundStyle(.secondary)
+                    Text(day.noSleepDetected ? "No sleep detected" : "No sleep").foregroundStyle(Palette.secondaryText)
                 } else if day.episodes.isEmpty {
                     Text("No data").foregroundStyle(.tertiary)
                 } else {
@@ -166,7 +170,7 @@ private struct DayRowView: View {
                         Text((episode.isNap ? "Nap · " : "")
                              + "\(Formatting.time(episode.interval.start)) – \(Formatting.time(episode.interval.end)), \(Formatting.duration(episode.asleep))"
                              + (episode.isEstimated ? " · estimated" : ""))
-                        Text(episode.originText).foregroundStyle(.secondary)
+                        Text(episode.originText).foregroundStyle(Palette.secondaryText)
                     }
                     .font(.footnote)
                 }
@@ -205,18 +209,18 @@ struct SleepSourceControls: View {
             motionStatus
             if model.motionAvailable {
                 Text("Keep your phone near your bed. Motion and steps help estimate time in bed. Quiet time awake can look like sleep.")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).foregroundStyle(Palette.secondaryText)
             }
             switch model.healthAccess {
             case .unavailable:
-                Text("Health is not available on this device.").foregroundStyle(.secondary)
+                Text("Health is not available on this device.").foregroundStyle(Palette.secondaryText)
             case .notRequested:
                 Button("Read sleep from Health") { Task { await model.requestHealthAccess() } }
                 Text("Include sleep recorded by a watch or another app. Sleep only asks to read sleep records.")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).foregroundStyle(Palette.secondaryText)
             case .requested:
                 Text("Health access was asked for. If no Health sleep appears, check Settings › Health › Data Access & Devices › Sleep.")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).foregroundStyle(Palette.secondaryText)
             }
             if model.requestingAccess { ProgressView("Updating sleep data") }
         }
@@ -225,12 +229,12 @@ struct SleepSourceControls: View {
 
     @ViewBuilder private var motionStatus: some View {
         if !model.motionAvailable {
-            Text("Phone motion history is not available on this device.").foregroundStyle(.secondary)
+            Text("Phone motion history is not available on this device.").foregroundStyle(Palette.secondaryText)
         } else {
             switch model.motionAuthorization {
             case .denied, .restricted:
                 Text("Motion & Fitness is off for Sleep, so nights are not detected. Turn it on in Settings › Privacy & Security › Motion & Fitness.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.secondaryText)
             case .notDetermined:
                 Button("Set up Motion & Fitness", systemImage: "iphone.gen3") {
                     Task { await model.requestMotionAccess() }
@@ -240,7 +244,7 @@ struct SleepSourceControls: View {
                 if let run = model.lastDetectionRun {
                     LabeledContent("Detection last ran", value: Formatting.time(run))
                 } else {
-                    Text("Detection has not run yet.").foregroundStyle(.secondary)
+                    Text("Detection has not run yet.").foregroundStyle(Palette.secondaryText)
                 }
             }
         }
