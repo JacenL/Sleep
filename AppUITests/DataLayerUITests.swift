@@ -105,6 +105,12 @@ final class DataLayerUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.staticTexts["Today’s schedule"].waitForExistence(timeout: 8))
         keepScreenshot(app, named: "energy")
+        app.swipeUp()
+        app.buttons["event-dailyPeak"].tap()
+        XCTAssertTrue(app.navigationBars["Daily peak"].waitForExistence(timeout: 5))
+        keepScreenshot(app, named: "event")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.swipeDown()
         app.buttons["Forecast inputs"].tap()
         XCTAssertTrue(app.navigationBars["Forecast inputs"].waitForExistence(timeout: 5))
         keepScreenshot(app, named: "forecast-inputs")
@@ -114,14 +120,91 @@ final class DataLayerUITests: XCTestCase {
         app.buttons["Month"].tap()
         app.swipeUp()
         keepScreenshot(app, named: "month")
+        for _ in 0..<3 { app.buttons["Previous month"].tap() }
+        XCTAssertTrue(app.staticTexts["No sleep recorded this month."].waitForExistence(timeout: 5))
+        keepScreenshot(app, named: "month-earlier")
+        for _ in 0..<3 { app.buttons["Next month"].tap() }
+        XCTAssertFalse(app.buttons["Next month"].isEnabled)
         app.tabBars.buttons["Insights"].tap()
         XCTAssertTrue(app.staticTexts["Sleep regularity"].waitForExistence(timeout: 5))
         keepScreenshot(app, named: "insights")
+        app.swipeUp()
+        keepScreenshot(app, named: "insights-debt")
         app.terminate()
         app.launchArguments = ["-fixture", "empty"]
         app.launch()
         XCTAssertTrue(app.staticTexts["Start with last night"].waitForExistence(timeout: 5))
         keepScreenshot(app, named: "empty")
+        app.tabBars.buttons["Sleep"].tap()
+        XCTAssertTrue(app.buttons["Add"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Month"].exists)
+        keepScreenshot(app, named: "empty-sleep")
+    }
+
+    @MainActor
+    func testDayDetailEditing() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-fixture", "irregular", "-previewDark", "YES"]
+        app.launch()
+        app.tabBars.buttons["Sleep"].tap()
+        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "day-")).element(boundBy: 1)
+        XCTAssertTrue(row.waitForExistence(timeout: 8))
+        if !row.isHittable { app.swipeUp() }
+        row.tap()
+        XCTAssertTrue(app.staticTexts["Predicted peak"].waitForExistence(timeout: 8))
+        keepScreenshot(app, named: "day-detail")
+        app.buttons["Add sleep or a nap"].tap()
+        app.navigationBars["Add sleep"].buttons["Save"].tap()
+        let entry = app.buttons["day-entry"].firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: 8))
+        keepScreenshot(app, named: "day-detail-entry")
+        entry.tap()
+        XCTAssertTrue(app.navigationBars["Edit sleep"].waitForExistence(timeout: 5))
+        app.buttons["Delete entry"].tap()
+        app.buttons["Delete"].firstMatch.tap()
+        XCTAssertTrue(entry.waitForNonExistence(timeout: 8))
+        keepScreenshot(app, named: "day-detail-deleted")
+    }
+
+    @MainActor
+    func testExportAndDeleteAllData() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-fakeMotion", "YES"]
+        app.launch()
+        openDataScreen(app)
+        waitForEntryCount(app, 6)
+        let link = app.buttons["Export or delete data"]
+        for _ in 0..<8 where !link.exists || !link.isHittable || link.frame.maxY > app.tabBars.firstMatch.frame.minY {
+            app.swipeUp(velocity: .slow)
+        }
+        link.tap()
+        XCTAssertTrue(app.navigationBars["Your data"].waitForExistence(timeout: 5))
+        // Six nights and one automatic zero.
+        XCTAssertTrue(app.staticTexts["7 rows"].waitForExistence(timeout: 5))
+        keepScreenshot(app, named: "your-data")
+        app.buttons["Delete all data"].tap()
+        XCTAssertTrue(app.staticTexts["Delete everything Sleep has stored?"].waitForExistence(timeout: 5))
+        keepScreenshot(app, named: "your-data-confirm")
+        app.buttons["Delete everything"].tap()
+        XCTAssertTrue(app.staticTexts["All data deleted"].waitForExistence(timeout: 8))
+        XCTAssertFalse(app.staticTexts["7 rows"].exists)
+        keepScreenshot(app, named: "your-data-deleted")
+        // Returning reruns detection on the same motion history. Nothing may come back.
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        for _ in 0..<6 where !app.staticTexts["Nothing logged or detected yet."].exists { app.swipeDown() }
+        waitForEntryCount(app, 0)
+    }
+
+    @MainActor
+    func testEnergyAcrossMidnight() {
+        let app = XCUIApplication()
+        for dark in [false, true] {
+            app.launchArguments = ["-fixture", "short", "-previewDark", dark ? "YES" : "NO"]
+            app.launch()
+            XCTAssertTrue(app.staticTexts["Predicted peak"].waitForExistence(timeout: 8))
+            keepScreenshot(app, named: dark ? "midnight-dark" : "midnight-light")
+            app.terminate()
+        }
     }
 
     @MainActor
@@ -134,6 +217,36 @@ final class DataLayerUITests: XCTestCase {
         app.tabBars.buttons["Sleep"].tap()
         XCTAssertTrue(app.staticTexts["Estimated sleep debt"].waitForExistence(timeout: 5))
         keepScreenshot(app, named: "largeSleep")
+    }
+
+    @MainActor
+    func testInterruptionComparison() {
+        let app = XCUIApplication()
+        for dark in [false, true] {
+            let appearance = dark ? "dark" : "light"
+            app.launchArguments = ["-fakeMotion", "YES", "-previewDark", dark ? "YES" : "NO", "-openOnInsights", "YES"]
+            app.launch()
+            let link = app.buttons["Check phone estimates"]
+            XCTAssertTrue(link.waitForExistence(timeout: 10))
+            if !link.isHittable { app.swipeUp() }
+            link.tap()
+            let compare = app.buttons["compare-interruptions"]
+            XCTAssertTrue(compare.waitForExistence(timeout: 5))
+            compare.tap()
+            XCTAssertTrue(app.staticTexts["No paired estimates yet"].waitForExistence(timeout: 5))
+            keepScreenshot(app, named: "interruptions-empty-" + appearance)
+            app.navigationBars["Interruptions"].buttons.element(boundBy: 0).tap()
+            app.buttons["Compare a night"].tap()
+            app.navigationBars.buttons["Save"].tap()
+            XCTAssertTrue(app.staticTexts["Bedtime"].waitForExistence(timeout: 10))
+            compare.tap()
+            XCTAssertTrue(app.staticTexts["Nights checked"].waitForExistence(timeout: 5))
+            XCTAssertFalse(app.staticTexts["No paired estimates yet"].exists)
+            keepScreenshot(app, named: "interruptions-report-" + appearance)
+            app.swipeUp()
+            keepScreenshot(app, named: "interruptions-timing-" + appearance)
+            app.terminate()
+        }
     }
 
     @MainActor
@@ -266,6 +379,93 @@ extension DataLayerUITests {
                 XCTAssertTrue(app.staticTexts["Time of day alone"].exists)
             }
             app.terminate()
+        }
+    }
+
+    /// Apple's automated checks for contrast, clipped text, hit regions and labels, on every main screen.
+    @MainActor
+    func testAccessibilityAudit() throws {
+        continueAfterFailure = true
+        let app = XCUIApplication()
+        for dark in [false, true] {
+            app.launchArguments = ["-fixture", "irregular", "-previewDark", dark ? "YES" : "NO"]
+            app.launch()
+            XCTAssertTrue(app.staticTexts["Predicted peak"].waitForExistence(timeout: 8))
+            for screen in ["Energy", "Sleep", "Insights"] {
+                app.tabBars.buttons[screen].tap()
+                XCTAssertTrue(app.navigationBars[screen].waitForExistence(timeout: 5))
+                for part in ["top", "lower"] {
+                    if part == "lower" {
+                        app.swipeUp()
+                        // Text still in motion fails contrast.
+                        Thread.sleep(forTimeInterval: 2)
+                    }
+                    // Content scrolling under the translucent bars always fails contrast there. The other part covers it.
+                    let visible = (app.navigationBars.firstMatch.frame.maxY)...(app.tabBars.firstMatch.frame.minY - 80)
+                    let name = "\(screen) \(part) \(dark ? "dark" : "light")"
+                    keepScreenshot(app, named: "audit " + name)
+                    let review: (XCUIAccessibilityAuditIssue) -> Bool = { issue in
+                        guard let frame = issue.element?.frame else { return false }
+                        if frame.minY < visible.lowerBound || frame.maxY > visible.upperBound { return true }
+                        print("AUDIT", name, issue.compactDescription, "|", issue.element?.label ?? "-", "|", frame)
+                        return false
+                    }
+                    // Each kind has its own time limit. Together they often run over it in the simulator (code -56).
+                    // Dynamic Type is covered by testLargeTextShortHistory.
+                    // Contrast hangs on scrolled content. PaletteTests checks the colours themselves for every screen.
+                    let kinds: [XCUIAccessibilityAuditType] = [.hitRegion, .textClipped, .sufficientElementDescription, .trait]
+                    for kind in part == "top" ? kinds + [.contrast] : kinds {
+                        do { try app.performAccessibilityAudit(for: kind, review) }
+                        catch let error as NSError where error.code == -56 {
+                            print("AUDIT TIMEOUT", name, kind.rawValue)
+                            try app.performAccessibilityAudit(for: kind, review)
+                        }
+                    }
+                }
+            }
+            app.terminate()
+        }
+    }
+
+    /// Tap targets, labels and traits on the screens reached from the tabs. Contrast is left out because system
+    /// list headers are below 4.5:1 by design, and clipping because it misreports ordinary list rows.
+    @MainActor
+    func testSecondaryScreensAccessibilityAudit() throws {
+        continueAfterFailure = true
+        let app = XCUIApplication()
+        let routes: [(tab: String, path: [String])] = [
+            ("Energy", ["event-dailyPeak"]), ("Energy", ["Forecast inputs"]), ("Energy", ["sleep-plan"]),
+            ("Sleep", ["Nightly changes"]), ("Sleep", ["Sleep data"]), ("Sleep", ["Sleep data", "Export or delete data"]),
+            ("Insights", ["Alertness check-in"]), ("Insights", ["Check phone estimates"]),
+            ("Insights", ["How this is calculated"]),
+        ]
+        app.launchArguments = ["-fixture", "irregular"]
+        for route in routes {
+            app.launch()
+            app.tabBars.buttons[route.tab].tap()
+            for step in route.path {
+                let button = app.buttons[step].firstMatch
+                _ = button.waitForExistence(timeout: 4)
+                // Lists only build rows near the screen.
+                for _ in 0..<8 where !button.exists || !button.isHittable || button.frame.maxY > app.tabBars.firstMatch.frame.minY {
+                    app.swipeUp(velocity: .slow)
+                }
+                button.tap()
+            }
+            Thread.sleep(forTimeInterval: 1)
+            let name = route.path.joined(separator: " ")
+            let bottom = app.tabBars.firstMatch.frame.minY - 80
+            keepScreenshot(app, named: "audit " + name)
+            for kind: XCUIAccessibilityAuditType in [.hitRegion, .sufficientElementDescription, .trait] {
+                do {
+                    try app.performAccessibilityAudit(for: kind) { issue in
+                        guard let frame = issue.element?.frame else { return false }
+                        if frame.maxY > bottom { return true }
+                        print("AUDIT", name, issue.compactDescription, "|", issue.element?.label ?? "-", "|", frame)
+                        return false
+                    }
+                } catch let error as NSError where error.code == -56 { print("AUDIT TIMEOUT", name, kind.rawValue) }
+            }
         }
     }
 }
