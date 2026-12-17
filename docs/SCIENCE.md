@@ -102,7 +102,10 @@ HealthKit `sleepAnalysis` samples arrive from several sources and overlap.
 6. An episode belongs to the calendar day (user's current time zone) in
    which it **ends**. Episodes shorter than 3 h that end between 10:00 and
    20:00 are naps: they count toward that day's total and feed the model
-   normally.
+   normally. Key every date by its own local start of day. If a clock
+   change skips midnight, the first valid time on that date can be 01:00.
+   Use the next date's actual start for the following key. See the
+   [Santiago regression](RESEARCH.md#local-dates-and-input-checks).
 7. **"I didn't sleep"** (decided 2026-11-13). The user can mark the night
    ending on day D as not slept. This is a hand entry under rule 5: any
    main-sleep episode ending on D from another source is dropped, and naps
@@ -193,19 +196,31 @@ no night data from a higher-ranked source and no hand entry.
   5-minute slices. A complete group of 12 slices with zero steps can be
   resolved from a single query. Active or incomplete groups use individual
   queries. A slice with at least one step is movement (agreed with
-  the user 2026-11-13, a convention). Steps and motion share the one Motion
-  & Fitness permission, and iOS keeps about seven days of each.
-- **Timing.** A night is logged once its still stretch has ended and been
-  followed by at least 15 min of movement. "No sleep detected" is
-  provisional from two hours after habitual wake time, so the day's curve
-  reflects it, and is replaced if a candidate later appears before the
-  window closes at 14:00.
+  the user 2026-11-13, a convention). An unavailable slice contributes
+  no step evidence. Only the activity history supplies coverage. Steps and
+  motion share the Motion & Fitness permission, and iOS keeps up to
+  seven days of each.
+- **Timing.** Choose the longest candidate before checking whether it
+  has ended. Until 14:00 it needs a subsequent continuous 15 min of
+  movement. Step-positive slices can supply movement. Discarded brief
+  still blocks and unknown time alone cannot. At 14:00 use the longest
+  candidate even without a confirmed wake. "No sleep detected" is
+  provisional from two hours after habitual wake time. A later candidate
+  replaces it before the window closes at 14:00.
 - **Back-fill.** On first run and after any gap in use, every undecided
-  night in the available history is resolved by this rule in one pass.
-  There is no queue of nights awaiting the user.
+  night in the available history is evaluated in one pass. Resolve closed
+  windows first. Use prior nights in the 28 loaded dates, including newly
+  resolved nights, for the section 2 median that sets today's provisional
+  deadline. Today's unfinished night cannot set its own deadline.
 - **Corrections.** The user can edit or delete any detected night or
-  remove a detected "no sleep" marker. The result is a hand entry (rule 5)
-  and detection never overwrites it.
+  remove a detected "no sleep" marker. Suppress the original detection
+  even if the user moves it to a different day or turns it into a nap.
+  Saving a new typed or automation main interval supersedes the motion
+  estimate for that night even after permission is revoked. Logging a
+  separate nap preserves the night. Only a hand correction can override
+  a hand-set zero. Deleting all data closes the seven wake dates ending
+  today to detection, because iOS still holds their motion history.
+  Detection resumes with the next wake date.
 - **Fall-asleep allowance.** An optional setting, default 0 min, that
   trims the start of automation-logged and motion-detected episodes. It is
   the user's own statement about themselves, not an estimate by the app;
@@ -238,6 +253,11 @@ unweighted average fraction over one hour off. This table cannot establish
 the lowest mean absolute error or rank settings for a specific user. Weak spots: a phone disturbed often in bed, and more
 than 15 min up in the night (only the longer part is kept). Real nights
 compared with the owner's own record should replace this table.
+
+The [single-interruption check](RESEARCH.md#single-interruption-check)
+enumerates positions of one disturbance in a specified interval. It
+reproduces the consequences of the rule, including false zeros against
+short diary intervals. It cannot recover these historical percentages.
 
 Staples 2017 estimated sleep from phone accelerometers: duration correlated
 with self-report (r = 0.69) but was overestimated, with no polysomnography
@@ -364,10 +384,16 @@ reproduce these: a model limitation, not evidence that they are absent. The
 timing of the evening high relative to bedtime varies by hours between
 people (Shekleton 2013).
 
-**Initial condition.** Start the simulation 14 days before the first day
-displayed, with S at the model's steady-state wake value for a regular
-`N`-hour schedule. With less than 14 days of history, fill missing earlier
-nights with the habitual schedule and mark output `lowConfidence`.
+**Initial condition.** The forecast includes the display date and the
+14 previous dates. Start at the steady state of a regular `N`-hour
+schedule. For a recorded or filled first night, use the steady-state
+onset value at its start. If the first night is explicitly or automatically
+marked zero, use the steady-state waking value at the previous date's
+habitual wake. Count elapsed time from there, including across clock
+changes, until an actual or filled sleep begins. This boundary assumption
+adds no sleep to the history. It keeps the same starting point for the
+curve, live point and check-ins even when no sleep intervals follow.
+See [the numerical check](RESEARCH.md#leading-zero-sleep-nights).
 
 **Nights with no data** (decided 2026-11-13). A day inside the simulated
 range whose night is unknown (no main sleep and no "I didn't sleep" marker,
@@ -436,8 +462,9 @@ open. No SAFTE predictions are shown in the app.
 - Circadian term with a 24 h and a 12 h cosine,
   `c = cos(2π(T − p)/24) + β·cos(4π(T − p − p′)/24)`, with `p` about 18:00,
   `p′` about 3 h and `β` about 0.5. The 12 h weight relative to the 24 h
-  term is far larger than in the three-process model, which is why a
-  visible afternoon dip is expected.
+  term is larger than in the three-process model. With the original
+  fixed phase, a dip can arise from the interaction with wake depletion.
+  See the [restricted waking calculation](RESEARCH.md#a-check-that-avoids-guessing-the-sleep-rules).
 - Effectiveness `E = 100·(R/Rc) + C + I`, where the circadian amplitude
   grows with reservoir deficit and `I` is a sleep-inertia term decaying
   over roughly the first hours after waking.
@@ -526,9 +553,11 @@ habitual bedtime), sampled every 5 minutes:
 | Evening peak | highest local maximum after the dip (conditional) |
 | Wind-down | 90 min before planned bedtime for the next wake date. Use habitual onset when the night has no plan. This is a habit prompt. |
 
-A local extremum counts only if it differs from its neighbours by at least
-0.3 scale units (prominence), to avoid notifying on flat stretches. If no
-dip or second peak qualifies, emit none: do not fabricate events. With v1
+A local extremum counts only at a prominence of at least 0.3 scale units.
+For a peak, the curve must fall by that much on both sides before
+reaching a higher point or the end of the window. Reverse the test for
+a dip. A morning peak may stand alone. Show a dip and evening peak only
+when both qualify after the morning peak. With v1
 on a regular schedule none of the three conditional events qualify (section
 4), so in practice the daily peak, low energy and wind-down are the events
 users see. When a morning peak qualifies, the daily peak is still emitted
@@ -583,10 +612,13 @@ Neither scheduling precision nor delivery verifies personal prediction accuracy.
   Report dates actually compared and the number of minute pairs. This
   adaptation assumes unrecorded minutes on eligible dates are awake, so
   missing naps and missing sleep before midnight can still bias the index.
-- **Social jetlag** (Wittmann 2006): absolute difference between mid-sleep
-  on work days and free days (`UNVERIFIED`: concept confirmed from the
-  abstract; formula not checked in the full text). Needs the user to mark
-  which days are free; ship only if that setting exists.
+- **Social jetlag** (deferred). [Wittmann et al. (2006), “Concept of
+  Social Jetlag”](https://www.researchgate.net/publication/7094579_Social_Jetlag_Misalignment_of_Biological_and_Social_Time)
+  define the magnitude as `|MSF − MSW|`, where MSF and MSW are mid-sleep
+  on free days and workdays. [Roenneberg et al. (2019), equation 3](https://www.mdpi.com/2079-7737/8/3/54)
+  distinguish this original measure from a signed difference and a
+  sleep-corrected variant. The app does not collect actual free-day
+  labels. Do not infer them from weekday wake preferences or weekends.
 - **Insights** show mean daily duration including naps over the last 14
   dates with unknown nights excluded from the denominator. Bed and rise
   times use the schedule medians in section 2. The schedule uses the
@@ -613,6 +645,19 @@ Without interval pairs timing error is unavailable. These descriptive
 statistics cannot demonstrate physiological sleep or predict individual
 alertness. The app never uses them to automatically adjust the model.
 
+**Paired interruption comparison.** For new diary checks only, use the
+same closed search window, activity and step slices twice. Run section
+3.1 as usual and repeat with a single substitution. Join kept blocks
+across gaps strictly shorter than 60 minutes, as in
+[van Hees 2018, step 8](https://discovery.ucl.ac.uk/id/eprint/10055119/1/s41598-018-31266-z.pdf#page=3).
+This is a phone sensitivity check. The paper used wrist accelerometry.
+Count missing results and zero disagreements on every night replayed
+by both rules. Compare endpoint and duration errors only on the common
+subset with a diary interval and two phone intervals. Keep older single
+replays in the main report only. No new sensor history is requested or
+stored. The alternative never supplies a night to automatic tracking,
+debt, forecasts, planning or reminders.
+
 ### 8.2 Optional alertness check-ins
 
 The nine ordered response positions and five-minute recall period follow
@@ -627,11 +672,15 @@ At submission evaluate the current forecast inputs at that instant,
 in the same time zone. Save raw A, the reference-relative fraction, the
 waking date and the fixed-phase C component (Ingre eq. 1.7, p = 16.8 h).
 The latter is a clock-only comparator. Preserve limited-history flags.
-The report describes five minutes and the prediction describes a point
-in time. The snapshot must have been created during those five minutes.
+The limited-history flag follows the whole forecast input list on
+Energy. It includes any filled night or a default schedule even after
+the latest sample regains normal confidence. The report describes five
+minutes and the prediction describes a point in time. The snapshot must
+have been created during those five minutes.
 This freshness check is an app rule. A failed refresh, missing forecast,
-a logged sleep interval or a time outside the modeled waking day leaves
-the rating without a prediction. Never backfill the prediction.
+a logged sleep interval, an open bedtime or a time outside the modeled
+waking day leaves the rating without a prediction. Never backfill the
+prediction.
 
 Compare successive eligible ratings in chronological order within one
 waking date, zone, model version, target and fall-asleep allowance.
@@ -738,4 +787,5 @@ their abstracts.
 - van Hees VT, et al. Estimating sleep parameters using an accelerometer without sleep diary. Sci Rep. 2018;8:12975. (Read 2026-12-15 from PMC6113241: algorithm description only.)
 - Watson NF, et al. Recommended amount of sleep for a healthy adult. Sleep. 2015;38(6):843–844.
 - Windred DP, et al. Sleep regularity is a stronger predictor of mortality risk than sleep duration. Sleep. 2024;47(1):zsad253.
-- Wittmann M, Dinich J, Merrow M, Roenneberg T. Social jetlag: misalignment of biological and social time. Chronobiol Int. 2006;23(1-2):497–509.
+- Wittmann M, Dinich J, Merrow M, Roenneberg T. [Social jetlag: misalignment of biological and social time](https://doi.org/10.1080/07420520500545979). Chronobiol Int. 2006;23(1-2):497–509.
+- Roenneberg T, Pilz LK, Zerbini G, Winnebeck EC. [Chronotype and Social Jetlag: A (Self-) Critical Review](https://doi.org/10.3390/biology8030054). Biology. 2019;8(3):54.

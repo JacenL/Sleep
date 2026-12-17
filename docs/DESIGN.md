@@ -24,8 +24,15 @@
   - **Energy**: warm amber at high alertness shading to a cool desaturated
     blue at low alertness. This one gradient is reused everywhere energy
     appears (curve fill, ring, calendar tint) so the mapping is learned once.
-- Text: primary, secondary, tertiary from system label colours. Check 4.5:1
-  contrast for all text and 3:1 for chart marks against their surface.
+- Text: primary from the system label colour. Secondary text uses
+  `Palette.secondaryText`, because the system secondary label measures
+  about 3.4:1 on a light surface. Check 4.5:1 contrast for all text and
+  3:1 for chart marks against their surface (`PaletteTests`). One
+  exception: section headers and footers in system lists keep the system
+  grey, which darkens with the Increase Contrast setting.
+- Controls and links use the violet accent, set at the root.
+- App icon: a night bar and the energy curve that follows it, with dark and
+  tinted versions. `swift Tools/make_icon.swift` redraws all three.
 - Type: SF Pro. Large numerals use the rounded design with monospaced
   digits so values do not jitter as they update.
 - Spacing on a 4 pt grid; 16 pt screen margins; 12 pt between cards.
@@ -116,18 +123,25 @@ sleep anywhere in the app.
    start to end, origin, against sleep need, with Edit.
 3. **Segmented control**: Timeline | Month.
 4. **Timeline** (default): one row per day, newest first. Each row is a
-   24-hour horizontal axis running noon to noon, so a night is one unbroken
-   bar; sleep episodes drawn as rounded bars in the sleep hue, naps
-   included. Duration at the row's right edge. A faint vertical guide marks
+   horizontal axis running from local noon to local noon. Scale bars and
+   the midnight guide by elapsed time, including on short and long days.
+   Draw sleep episodes as rounded bars in the sleep hue, naps included.
+   Duration at the row's right edge. A faint vertical guide marks
    habitual onset and wake so irregularity is visible at a glance. This is
    the "daily map". A detected no-sleep night is an explicit "No sleep"
    row, visually distinct from a night with no data.
 5. **Month**: calendar grid. Each day cell holds a filled circle whose fill
    level is sleep relative to need (full at or above need), with the
-   duration beneath. Days with no data are an empty outline, never zero.
+   duration beneath. Go back through any past month, loaded when shown.
+   Month and Timeline round to the same nearest minute.
+   Days with no data are an empty outline, never zero.
 6. Tapping a day opens **Day detail**: that night's episodes (with stages
    if HealthKit supplied them, attributed to the source), its origin line,
-   that day's energy schedule as it was predicted, and edit/add/delete.
+   an estimated energy curve for that day, and edit/add/delete. The app
+   doesn't store past forecasts. The curve is recalculated from the
+   current log and settings using nothing later than that day, and the
+   screen says so. Leave out wind-down, because the plan in force on a past
+   day isn't stored either.
 7. A "+" toolbar button adds a night or nap by hand. A secondary "Going to
    sleep" / "I'm awake" control lives here for users who want to log
    explicitly; it shares its logic with the Shortcuts actions.
@@ -171,12 +185,25 @@ comparisons local and separate from the sleep log. Editing the diary
 leaves the original comparison result intact. Deleting a comparison
 requires confirmation and leaves sleep entries unchanged.
 
+**Compare interruptions** shows the usual under-15-minute and
+experimental under-60-minute gap rules side by side for new checks.
+Explain the tradeoff and show missing and zero disagreements before
+timing. Timing differences use identical matched dates. Older single
+replays stay in the main report. The comparison offers no control to
+change the active detector.
+
 ### Settings
 
 Sleep need (stepper, 15-minute steps, with the guidance ranges shown),
 notification toggles per event type plus quiet hours, data sources
 (HealthKit status, link to the Health app's permissions), **Automatic
 tracking** (see below), export data as CSV, delete all data.
+
+**Your data** opens from Sleep data. Share the sleep log, check-ins and
+phone comparisons as separate CSV files. Only what the app stores is
+included. Health has its own export. Deleting everything needs a second,
+differently worded button. It also resets settings, the plan and reminders,
+and says that past nights stay empty and Health is untouched.
 
 **Reminders** opens from Insights or Sleep data. Every event starts off.
 Only saving an enabled event can open the notification prompt. The three

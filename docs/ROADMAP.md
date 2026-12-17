@@ -1,12 +1,13 @@
 # Roadmap
 
-## Status and handoff (2026-12-15)
+## Status and handoff (2026-12-16)
 
 The owner authorized simulator work while device testing is deferred. M0
 and M1 are on `main`. The earlier M2 implementation was pushed on
-`m2-data-layer`. The dashboards and accuracy work are committed on the
-same branch. M2 still awaits the owner's device check. Later screens
-are previews and the production alertness model is unchanged.
+`m2-data-layer`. The December 16 tracking and forecast corrections are
+local on that branch. M2 still awaits the owner's device check. Later
+screens are previews. The three-process equations and parameters remain
+unchanged.
 
 ### Working now
 
@@ -15,22 +16,39 @@ are previews and the production alertness model is unchanged.
 | M0 · App | Native iOS 26 tabs, SwiftData, Swift Charts, iPhone-only target, dark and light layouts | Signed installation and physical-device performance |
 | M1 · Calculations | Three-process forecast, debt ledger, event times, regularity, sensitivity report and local diary comparison tool | Personal prediction accuracy, especially after repeated short nights |
 | M2 · Tracking | Motion and step logic with invented histories, automatic zeros, corrections, entry persistence, merging, permission fallback, Shortcuts actions and HealthKit read integration | Live sensor history, authorization, Shortcuts execution, HealthKit sync and background delivery |
-| M2b · Model choice | Compared 40 combinations of schedule and model assumptions. No distinct dip and evening peak pair emerged | Verify the alternative model and compare it before choosing |
-| M3 · Energy | Interactive predicted curve, actual model events, rested comparison, Forecast inputs and a seven-day sleep plan with weekday wake preferences | Better event explanations, time ranges only if justified, broader accessibility review |
-| M4 · Sleep | Debt contributions, timeline, current and previous month, day details, add/edit and clearing false automatic zeros | Longer history, richer day editing and historical forecasts |
+| M2b · Model choice | Compared 40 three-process scenarios. A restricted SAFTE calculation shows how a dip can emerge during continuous wake | Resolve the model version, phase adjustment and sleep rules before a full comparison |
+| M3 · Energy | Interactive predicted curve, actual model events with explanations, rested comparison, Forecast inputs and a seven-day sleep plan with weekday wake preferences | Time ranges only if justified |
+| M4 · Sleep | Debt contributions, timeline with usual times, any past month, day details with add, edit, delete and "I didn't sleep", a recalculated energy curve for past days | HealthKit stages, if a wearable is added |
 | M5 · Notifications | Optional local reminders, extra quiet hours, 48-hour schedule, rescheduling and a simulator delivery check | Physical-device delivery, multi-day renewal, Focus and travel |
-| M6 · Insights and settings | Daily average, median timing, regularity, optional phone comparison, alertness check-ins and clock-only comparison, three-step setup, target and allowance controls | Live permission checks, export and deletion controls, icon and final accessibility pass |
+| M6 · Insights and settings | Daily average, median timing, regularity, optional phone comparison, alertness check-ins and clock-only comparison, nightly debt changes, three-step setup, target and allowance controls, CSV export and delete all, app icon | Live permission checks, VoiceOver on a real iPhone |
 
 ### What was verified
 
-- The full iPhone 17 Pro simulator suite passed on 2026-12-15: 54 app tests,
-  11 UI tests and 97 science tests. An earlier run had 12 launch failures
-  when SpringBoard returned Busy. They did not recur. Reminder tests cover
+- New regressions cover consecutive movement after the longest stretch,
+  the first-run provisional deadline, permission changes during a read,
+  nap logging and hand corrections. The [interruption sweep](RESEARCH.md#single-interruption-check)
+  checked 1,565 positions through both activity and step inputs. A 15-minute
+  gap can shorten an eight-hour estimate by 245 minutes. Test these cases
+  on real nights before changing any threshold. New diary checks replay
+  an under-60-minute rule on the same data for comparison. The automatic
+  rule still uses under 15 minutes. An on-disk migration test retained
+  old single replays without inventing a second estimate.
+- A leading zero in the forecast history now preserves elapsed wake time.
+  [Boundary tests](RESEARCH.md#leading-zero-sleep-nights) check the curve,
+  live percentage, check-in and daylight saving transitions. Existing
+  check-ins retain their original version.
+- All 213 tests passed on the iPhone 17 Pro simulator on 2026-12-16,
+  including 86 app tests, 17 UI tests and 110 science tests. None were
+  skipped. The package tests also passed in Debug and Release. Reminder tests cover
   travel, stale reads and both appearances, and a silent test notification
   reached the foreground delivery callback.
-- Energy and Insights were viewed in the simulator with invented and empty
-  histories. The midnight label on the Energy chart's time axis is clipped
-  when the curve ends soon after midnight. This is still to fix.
+- Energy, Sleep and Insights were viewed with invented and empty histories.
+  Verified the midnight chart label in light and dark appearances. A
+  recorded nap hides the live percentage and an open bedtime blocks
+  pairing a new check-in with a forecast. The Sleep timeline scales to
+  local noon boundaries. Regressions cover half-hour changes, repeated
+  hours and a missing midnight that previously dropped later nights
+  from the ledger and forecast.
 - An on-disk SwiftData test upgraded a database with the prior schema
   and preserved its existing sleep entry and sleep need. Reopening it
   retained both the diary comparison and the new wake preference. UI
@@ -46,18 +64,31 @@ are previews and the production alertness model is unchanged.
   Simulator checks covered submission, history with and without a
   forecast, and deletion. The five comparisons in the synthetic example
   were independently reproduced. No personal observations were used.
+- Day detail edits, the export format and deletion are covered by app and
+  UI tests. Changing later nights leaves an earlier day's curve
+  unchanged, and today's curve equals Energy's. Deleting everything stays
+  deleted when detection reruns on the same week of motion history. The
+  share sheet itself was not exercised.
+- Text and chart colours are checked against WCAG contrast ratios in both
+  appearances. Apple's accessibility audit passes on the main screens for
+  tap targets, clipped text, labels and traits. Its contrast check runs
+  only on unscrolled screens, because it times out after scrolling. The
+  chart audio descriptions are unit tested but haven't been heard.
 - Unsigned Debug and Release iPhone builds passed. The Release bundle
   lists only iPhone in `UIDeviceFamily` and declares the refresh identifier.
   The project file is generated from `project.yml`.
-- The independent numerical checks covered 1,152 samples and reproduced
-  40 peak times across four synthetic schedules. Synthetic
-  timing errors and automatic zero scenarios are quantified in
-  [RESEARCH.md](RESEARCH.md). Numerical agreement does not bound error
-  for an individual person.
+- Independent checks covered 10,944 samples, 40 peak times, 120 optional
+  event fields and [81 interruption histories](RESEARCH.md#how-timing-errors-reach-the-forecast).
+  Debug and Release returned identical sensitivity, interruption and
+  variant reports. [Input checks](RESEARCH.md#local-dates-and-input-checks)
+  reject malformed histories and impossible dates. Numerical agreement
+  does not bound error for an individual person.
 
 ### Remaining work in priority order
 
-1. **Collect independent observations when ready.** Use
+1. **Collect independent observations when ready.** The optional
+   [observation plan](RESEARCH.md#proposed-observation-plan) defines how
+   to record missed observations and separate first estimates from replays. Use
    [Alertness check-in](RESEARCH.md#optional-alertness-check-ins) in
    Insights to rate sleepiness before viewing the forecast. Turn on
    Open on Insights for future launches. Changes are compared on the
@@ -92,8 +123,8 @@ are previews and the production alertness model is unchanged.
    time and check that the old prompt disappears. Check an open bedtime,
    a quiet interval, Focus, a time-zone change and a Health update. Leave
    the app closed beyond 48 hours to check whether iOS renews the schedule.
-6. **Finish the app.** Complete day editing, dated histories, accessibility,
-   data export and deletion controls, and the app icon.
+6. **Finish the app.** Listen to the charts and main screens with
+   VoiceOver on the iPhone, and accept or change the app icon.
 
 For every future change to a displayed number, record the evidence,
 assumptions, test cases, tradeoffs and remaining uncertainty. Commercial

@@ -1,4 +1,4 @@
-# Sleep research and product decisions · December 15, 2026
+# Sleep research and product decisions · December 16, 2026
 
 ## What the checks establish
 
@@ -15,8 +15,16 @@ Runge–Kutta. Production code uses closed forms. The test warms up separately,
 uses an equivalent trough-based representation of the 12-hour component
 and checks all 288 five-minute points per day across four synthetic
 schedules. All 1,152 alertness values agreed within 0.00001 model units.
-This tests the default eight-hour equations with fixed phases. It does not
-test whether a person's true phase, sleep need or alertness is known.
+
+The second check covers every quarter-hour target from 6 to 10 hours,
+with a long initial wake, naps and a broken night. It tests the two
+limits of the phase shift on the 2026 New York clock changes. The
+independent calculation advances recovery and decay in elapsed minutes
+and changes the clock for the rhythms at a specified minute. Each target
+has 276 spring and 300 autumn samples. All 9,792 points agreed within
+0.00001 units for both the homeostatic term and total.
+The 10,944 points check the implementation. A person's actual phase,
+sleep need and alertness remain unknown.
 
 [Ingre et al. (2014), equations 1.1–1.8 and Discussion](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0108679)
 support the default constants and the choice to omit the published inertia
@@ -24,6 +32,74 @@ term at the default phase. The study found better fits with adjusted phase
 and questioned the 12-hour component in that setting. Our heuristic shift
 from habitual mid-sleep while retaining that component needs separate
 testing. The user-facing percentage is an app convention.
+
+### Local dates and input checks
+
+A date can start at 01:00. In Santiago on September 6, 2026, adding one
+calendar day to that start carried 01:00 into September 7. Sleep records
+for September 7 were keyed to 00:00. The old lookup missed every later
+night in a September 1–14 fixture. Fourteen seven-hour nights with an
+eight-hour target yielded six hours of debt. On September 7 the forecast
+used September 6's wake time. The regression now checks the transition,
+the next day and the complete 14-hour balance. The app also tests
+updating an evening estimate, marking zero and saving a diary check
+across this boundary.
+
+For the raw model export, use one of the built-in histories or pass
+`--history` a CSV with columns `start,end`, optionally followed by
+`kind` and then `origin`. Use ISO 8601 timestamps with seconds and an
+explicit offset or Z. If present, the header must match the columns.
+Omitting kind means `asleep`. The other kinds are `awake` and `inBed`.
+The default origin is `healthKit`. A `manual` row must specify `asleep`.
+The raw curve treats gaps as wake. Use the sensitivity and interruption
+reports to check dashboard gap filling.
+
+The [command-line tests](../Packages/SleepScience/Verification/check_cli.py)
+use temporary invented histories. They check invalid dates, missing
+fields, reversed intervals, ambiguous options, offset conversions, short
+and long days, and preservation of quarter-hour targets. The export
+prints seconds, so each step must resolve to a whole number of seconds.
+
+```sh
+swift build --package-path Packages/SleepScience --product sleep-curve
+python3 -B Packages/SleepScience/Verification/check_cli.py \
+  "$(swift build --package-path Packages/SleepScience --show-bin-path)/sleep-curve" --transitions
+```
+
+The optional `--transitions` check uses Python 3.9+ and its local
+time-zone database. It scans every date in 2026 and tests the exported
+15-minute timestamps on days shorter or longer than 24 hours. In this
+run 597 zone identifiers, including aliases, yielded 393 such dates from
+22 to 26 hours long. All 37,692 timestamps matched, including offsets.
+The counts depend on the installed time-zone data. A mismatch can also
+mean Python and Foundation on the Mac have different rules for that zone.
+
+### Leading zero-sleep nights
+
+An explicit or detected zero has no interval to tell the simulator when
+to start. The previous implementation started at the first sleep interval
+or the requested sample time, whichever came earlier. It could skip the
+wake preceding a nap. In a boundary test with all 15 dates marked zero,
+the 16:00 chart point was 68.52% of reference and the live point was
+83.91% for the same input and instant. This extreme case is a software
+test only.
+
+[Ingre et al., equation 1.1 and Data selection](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0108679)
+describe decay with time awake and limitations of the initial state.
+Their analysis required at least two sleeps. The app's steady-state
+initialization is a separate assumption. When the first night is a zero,
+use the prior date's habitual wake as the beginning of continuous wake.
+No entry is added to the user's log. The actual prior wake is unknown
+and may differ from that assumption.
+
+[ModelGoldenTests](../Packages/SleepScience/Tests/SleepScienceTests/ModelGoldenTests.swift)
+check equivalence to an explicit regular baseline night before the
+skipped night, both before and after an afternoon nap. They also check
+23 and 25 elapsed waking hours across the New York clock changes and
+agreement among the curve, live reading and check-in. New check-ins
+use the implementation identifier `tpm-v1.1`. Saved `tpm-v1` values
+are preserved and a comparison cannot span the two versions.
+The parameters, equations and six sensitivity cases below are unchanged.
 
 ### Sensitivity to the input
 
@@ -99,6 +175,138 @@ Long enclosed gaps can still overstate time in bed. Compare the rule
 against always bridging and never bridging on the same held-out nights
 before calling one approach more accurate.
 
+### Single-interruption check
+
+How much can one period of phone movement shorten a time-in-bed estimate?
+[TrackingAuditTests](../Packages/SleepScience/Tests/SleepScienceTests/TrackingAuditTests.swift)
+enumerate every five-minute position of one 5, 10, 15, 20 or 30 minute
+disturbance, including positions touching either endpoint. The invented
+diary interval always ends at 07:00 in New York. It starts at 06:00,
+05:00 or 23:00 on an ordinary night, or 23:00 before the March and
+November clock changes. The phone moves outside the interval and is
+otherwise still. Motion coverage is complete and the search closes at
+14:00. Reproduce the full 25-row table with
+
+```sh
+swift test --package-path Packages/SleepScience --filter TrackingAuditTests
+```
+
+Each of the 1,565 positions runs twice, once with movement records and
+once with positive step slices over stationary activity. Both paths agreed
+with a direct calculation of the retained endpoints for all 3,130 cases.
+The table below counts each position once. Duration errors exclude zeros
+and missing outcomes. No estimates were missing in this sweep.
+
+| Diary | Movement | Positions | Exact | Automatic zeros | More than 1 h short | Largest shortfall among intervals |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 h | 5 min | 12 | 0 | 12 | 0 | — |
+| 2 h | 15 min | 22 | 0 | 2 | 0 | 60 min |
+| 7 h, spring | 15 min | 82 | 0 | 0 | 62 | 215 min |
+| 8 h | 5 min | 96 | 82 | 0 | 0 | 35 min |
+| 8 h | 10 min | 95 | 81 | 0 | 0 | 40 min |
+| 8 h | 15 min | 94 | 0 | 0 | 74 | 245 min |
+| 8 h | 30 min | 91 | 0 | 0 | 77 | 255 min |
+| 9 h, fall | 15 min | 106 | 0 | 0 | 86 | 275 min |
+
+At 15 minutes the two pieces no longer join. For example, movement from
+02:50 to 03:05 splits 23:00–07:00 into 230 and 235 minutes. The detector
+keeps the latter, losing 245 minutes. A short disturbance near an edge
+can also discard a block of 30 minutes or less. A one-hour interval
+cannot lose even five minutes and still meet the minimum.
+
+These counts describe a grid of deliberately chosen cases. They do
+not estimate the frequency of real interruptions or the probability of
+error. Longer bridging could also include evening stillness before bed.
+Keep the thresholds fixed for independent testing. Record phone use in
+bed and overnight interruptions in private notes before seeing the
+estimate, including nights with no usable estimate.
+
+### Comparing interruptions on the same nights
+
+In **Insights → Check phone estimates → Compare interruptions**, each
+new diary check supplies two estimates. Both use the same completed
+window and sensor read. The first joins qualifying still blocks across
+interruptions under 15 minutes. The second changes only that limit to
+under 60 minutes. [Van Hees et al. (2018), steps 7–9](https://discovery.ucl.ac.uk/id/eprint/10055119/1/s41598-018-31266-z.pdf#page=3)
+used the longer gap with wrist accelerometry. This replay borrows the
+gap length only. Their results cannot establish accuracy on a phone.
+
+- Different results include any change of endpoint or outcome. Missing
+  estimates, false zeros and missed all-nighters use all paired checks.
+  A missing result never counts as a zero.
+- Mean absolute differences for both rules use exactly the same nights
+  with three intervals (diary and two estimates). If one rule misses
+  a hard night, neither receives timing credit for it. Inspect coverage
+  and zero errors alongside timing. The main report still covers all
+  usual-rule comparisons, so its denominator may be larger.
+- Only the reconstructed outcomes are added to the local comparison.
+  Older entries remain single replays. A diary edit changes neither
+  estimate. Deleting a comparison removes both. There is no automatic
+  selection of a rule or change to the sleep log.
+
+#### How timing errors reach the forecast
+
+The [replay command](../Packages/SleepScience/Sources/SleepCurve/Interruptions.swift)
+runs the two rules, merging, day assignment, ledger, phase heuristic
+and forecast. The diary arm treats the stated interval as sleep solely
+to show the effect of replacing an input. All examples are invented.
+Use an eight-hour target, no allowance, New York time and a final wake date
+of May 2, 2026. Start with regular 23:00–07:00 nights and replace the last
+1, 7 or 14 with the stated pattern. The CLI prints 81 rows.
+
+```sh
+swift run --package-path Packages/SleepScience sleep-curve --interruptions
+swift run --package-path Packages/SleepScience sleep-curve --interruptions |
+  python3 -B Packages/SleepScience/Verification/check_interruptions.py
+```
+
+| Final pattern | Repeats | Estimate under 15 min | Estimate under 60 min | Debt under 15 / 60 | Peak time under 15 / 60 |
+| --- | ---: | --- | --- | --- | --- |
+| Steps from 02:50 to 03:05 | 1 | 03:05–07:00 | 23:00–07:00 | 4 h 05 / 0 | 17:05 / 16:40 |
+| Same steps | 7 | 03:05–07:00 | 23:00–07:00 | 28 h 35 / 0 | 18:25 / 16:40 |
+| Same steps | 14 | 03:05–07:00 | 23:00–07:00 | 56 h / 0 | 19:30 / 16:40 |
+| Phone on desk 20:45–22:40 | 14 | 23:00–07:00 | 20:45–07:00 | 0 / 0 | 16:40 / 15:20 |
+| Phone on desk 07:25–09:00 | 14 | 23:00–07:00 | 23:00–09:00 | 0 / 0 | 16:40 / 17:30 |
+| 05:00–07:00 with movement 05:50–06:05 | 1 | Zero | 05:00–07:00 | 8 h / 6 h | 17:30 / 17:20 |
+
+The 02:50 trace can represent a brief walk during a longer night
+(`interruption`) or a phone left still before a late bedtime (`lateBed`).
+Both yield identical sensor predictions. Which prediction agrees with
+the diary reverses. The 14-night debt reaches the ledger cap. In the
+desk examples the debt stays at zero but the phase and peak shift.
+The other scenarios include ordinary nights, continuous motion paired
+with either a normal diary or an all-nighter, and unknown activity.
+Fourteen unknown nights leave the dashboard empty.
+
+The [independent check](../Packages/SleepScience/Verification/check_interruptions.py)
+starts from hand-worked interval outcomes, reconstructs the medians and
+balance, and integrates the model minute by minute. It reproduced all
+81 histories including 79 five-minute peak times and two empty forecasts.
+The largest discrepancy in peak percentage was 0.000454 percentage
+points after rounding the CLI values to three decimals. These figures
+describe numerical agreement. The paired diary check is needed to study
+errors on actual nights.
+
+### Automatic tracking checks
+
+[Apple's activity query](https://developer.apple.com/documentation/coremotion/cmmotionactivitymanager/queryactivitystarting%28from%3Ato%3Ato%3Awithhandler%3A%29)
+can report activities several minutes late and can return `CMErrorUnknown`
+when the queried range has no samples. A successful authorization can
+therefore coincide with an error from the one-minute setup probe. Check
+the actual permission and attempt the full history. Failed reads do not
+advance the last-run time. Both activity and [step history](https://developer.apple.com/documentation/coremotion/cmpedometer/querypedometerdata%28from%3Ato%3Awithhandler%3A%29)
+are limited to seven days at most. Step queries without a usable count
+leave the slice absent. The detector can still rely on activity alone,
+so missing steps can hide a walk.
+
+Simulator regressions use invented histories. With six prior 08:00
+wakes, the first pass used to mark a zero at 09:05 and remove it on the
+next refresh. Both now wait until 10:00. A typed 01:00–06:00 correction
+to a 23:00–08:00 estimate now counts five hours even with motion access
+off. Logging a separate nap retains the overnight estimate or zero and
+adds the nap to the daily total. These checks exercise app logic. Actual
+callback timing, sensor coverage and authorization still need an iPhone.
+
 ### How to validate on device
 
 When real observations become available, compare the first automatic estimate with independently noted bed and rise times before editing. Track signed and absolute timing errors separately for both endpoints, number of unknown nights, and false zero-sleep nights. Two or three nights can reveal obvious problems but cannot validate the detector. Keep observations off the public repository.
@@ -150,13 +358,39 @@ whether a person saw a forecast before rating. These counts are a way
 to inspect changes within a day. They do not establish absolute accuracy,
 the impact of sleep loss across days or fitness for a safety-critical task.
 
-**Future validation.** Preselect times across different parts of the
-waking day, including ordinary and unusually short nights. Record ratings
-before viewing predictions. Preserve missed prompts as missing and record
-whether earlier forecasts were visible. Keep later whole days aside if
-any candidate model is tuned. Compare on the same unseen days and show
-results by day and by history quality so frequent raters or missing
-nights cannot silently drive a conclusion.
+#### Proposed observation plan
+
+This optional plan has not been run. Its purpose is to learn whether
+collecting independent comparisons is practical. Four weeks is a convenient
+way to include each weekday four times. It carries no claim of statistical
+power. No prompts, tracking settings or personal files have been created.
+
+1. Before starting, record the build, time zone, nightly target, allowance,
+   start date and three feasible local rating times spread across the
+   usual waking day. Use 28 consecutive wake dates. Keep ordinary routines
+   and include naturally occurring interruptions, short nights and days
+   off. Do not replace missed dates with extra observations.
+2. Note bed and rise times before looking at Sleep. For the first displayed
+   estimate, record the observation time, source and unedited interval,
+   zero or missing status. A manual, automation or Health entry is not a
+   phone motion estimate. Count these separately. Use a separate series
+   for the after-14:00 replay. Do not substitute a replay for a missed
+   first observation. Keep all private records outside version control.
+3. At each chosen time, record sleepiness before viewing the prediction.
+   Note missed ratings, earlier exposure to the forecast, travel and
+   changes to settings or build. Preserve the original timestamps. The app
+   cannot determine these circumstances from the rating alone.
+4. Account for every date. Report missing diaries, unavailable estimates
+   and false zeros alongside the endpoint and duration errors described
+   below. For alertness, compare directions on the same eligible within-day
+   pairs against the clock-only comparator. Report ties, missing predictions,
+   distinct days and limited-history pairs. Inspect each day separately
+   so one day with many ratings cannot dominate the interpretation.
+5. If using the results to choose settings, treat the entire period as
+   exploratory. Freeze the choice before repeating on later whole days.
+   Compare the same dates, including failures, and keep the original
+   settings as a baseline. The app reports descriptive totals only.
+   Day-level exclusions and missed slots require the separate private notes.
 
 #### Reproducible check-in example
 
@@ -195,8 +429,8 @@ placeholders. There is no scheduled prompt. This feature is optional.
   seven days and whose 14:00 cutoff has passed. Use notes from before you
   viewed the app’s estimate. For travel, use a night in the current time
   zone. The saved pair keeps the zone used at entry.
-- Saving reruns the current detector on the phone’s remaining motion and
-  step history. It does not read the sleep log, apply the fall-asleep
+- Saving runs the current and longer-gap rules on the phone’s remaining
+  motion and step history. It does not read the sleep log, apply the fall-asleep
   allowance or include naps. This tests a fresh reconstruction. It cannot
   establish exactly what the first run displayed. Use the command below
   with independent first-run observations for that question.
@@ -205,7 +439,7 @@ placeholders. There is no scheduled prompt. This feature is optional.
   Automatic zeros remain a separate outcome. The timing statistics
   include only pairs with intervals on both sides.
 - The saved local record contains the date, time zone, diary times or
-  explicit zero, and reconstructed interval, zero or missing result.
+  explicit zero, and each rule's reconstructed interval, zero or missing result.
   No raw sensor stream is saved here. Tap a saved comparison to edit
   only the diary. Swipe to delete it. The regular sleep log and forecast
   never consume these records. No validation data is sent to Health.
@@ -384,8 +618,12 @@ swift run --package-path Packages/SleepScience sleep-curve --variants |
   python3 Packages/SleepScience/Verification/check_peaks.py
 ```
 
-All 40 peak times matched on the five-minute grid. Using one-minute
-sampling shifted them by at most two minutes in these examples.
+All 40 peak times matched on the five-minute grid. The independent check
+also asks whether the score falls by 0.3 on both sides before exceeding
+the candidate peak. It reverses the sign to check dips. All 120 optional
+event fields matched, including eight morning peaks, no dips and no evening
+peaks. A one-minute grid preserved the classifications and shifted the
+daily peak times by at most two minutes in these examples.
 Across the 80 values taken 30 minutes before and after those five-minute
 peaks, the modeled decreases were only 0.01357 to 0.03230 raw units.
 The ±30-minute check illustrates local flatness. It is not a confidence
@@ -399,6 +637,65 @@ assumptions matters more than displaying additional clock precision.
 
 - Confirmed for the original model. Capacity 2880, depletion 0.5 units per waking minute, sleep feedback 0.0026564 per minute, sleep propensity weight 0.55. Initial 24-hour phase 18:00, relative shift 3 hours and second harmonic weight 0.5. Effectiveness modulation uses 7 and 5 percentage points. Inertia starts at a maximum penalty of 5 points, with decay parameter 0.04 and a two-hour window.
 - Clarification. The original sleep intensity cap is 4.4 units per minute. The paper specifies five minutes of zero restoration after each arousal or awakening and a running average of awake time for phase adjustment. Equation 10 describes a revised capacity model with different feedback. Mixing versions would change the output.
-- Still unresolved for implementation. Reproduce phase adaptation and the exact treatment of interrupted sleep and very low sleep intensity from an unambiguous source. Check the published example curves. SAFTE effectiveness and v1 alertness have different units, so reusing the raw v1 threshold of 7 or its prominence cutoff would be misleading.
 
-No change to the production model. A comparison and owner choice remain open.
+### Which phase algorithm?
+
+The [earlier patent, Table 1 and Figure 15](https://patents.google.com/patent/US6579233B2/en)
+describes an example based on the midpoints of the three most recent
+eligible wake periods. Equation 1b weights the latest midpoint by the
+duration in minutes divided by 120, with a minimum weight of one. The two
+earlier weights are 0.67 and 0.33. Adding three hours gives the target.
+The phase moves toward it at up to one hour per 1,440 minutes for a
+delay or 2,160 minutes for an advance, tapering inside one hour.
+
+| Quantity | Patent example | [2004 paper, equations 3 and 6](https://www.saftefast.com/_files/ugd/c8faa9_f15f93c5a92b4038af0a047e0d9098df.pdf#page=3) |
+| --- | ---: | ---: |
+| Initial 24-hour phase | 17:00 | 18:00 |
+| Feedback per minute | 0.0026243 | 0.0026564 |
+
+The [2004 phase discussion](https://www.saftefast.com/_files/ugd/c8faa9_f15f93c5a92b4038af0a047e0d9098df.pdf#page=5)
+describes different adaptation speeds for travel and shift work. There
+is no basis here for transferring every patent setting to that version.
+
+### A check that avoids guessing the sleep rules
+
+For a fixed phase of 18:00, write `x = 2π(T − 18)/24` with local hour
+`T`. Equation 6 reduces to `c = cos(x) + 0.5 sin(2x)`. Its derivative
+with respect to x factors as `(1 + sin(x))(1 − 2 sin(x))`. The maximum
+is at 20:00, as described in the paper, and the minimum is at 04:00.
+At noon the slope is zero without reversing. The oscillator alone
+does not produce two peaks.
+
+One can check the interaction with continuous wake without assuming how
+the preceding sleep was scored. Start with a full reservoir at 07:00,
+hold phase fixed, and restrict the calculation to after the two-hour
+inertia window. For `m` minutes awake, substitute `d = 0.5m/2880` and
+`T = 7 + m/60` in [equations 1, 6–8](https://www.saftefast.com/_files/ugd/c8faa9_f15f93c5a92b4038af0a047e0d9098df.pdf#page=5).
+Compare each interior value of `100(1 − d) + (7 + 5d)c` to its neighbors
+through minute 960.
+
+| Grid | First maximum | Minimum between peaks | Second maximum |
+| --- | --- | --- | --- |
+| One minute | 09:25 | 14:30 | 19:13 |
+| Five minutes | 09:25 | 14:30 | 19:15 |
+
+This illustrates how declining reserves can turn a flat part of the
+oscillator into an afternoon dip. These are local extrema in one
+constructed waking interval. The [authors' Figure 5](https://www.saftefast.com/_files/ugd/c8faa9_5015f3e812154cd4a7afcb667ea4b449.pdf#page=11)
+shows the same ordering. The exercise does not reproduce their starting
+conditions, establish personal event times or apply the app's threshold.
+
+### Still open
+
+- Verify handling of zero or negative intensity. At full capacity and
+  20:00 under the fixed phase above, equations 3 and 4 give about
+  −0.7145 units per minute before any lower bound. Equation 5 divides
+  by intensity. An upper cap alone cannot resolve this edge case.
+- Verify the timing of restoration after interruptions and the phase
+  behavior of the selected version. Then check its full example curves.
+  A useful independent target is the [reported minimum near 64% on
+  day seven with four hours of sleep](https://www.saftefast.com/_files/ugd/c8faa9_f15f93c5a92b4038af0a047e0d9098df.pdf#page=6).
+- Keep effectiveness separate from v1 alertness. A threshold of 7
+  and a prominence of 0.3 on the v1 scale have no established equivalent
+  in effectiveness points. The production model and settings are
+  unchanged. A full comparison and owner choice remain open.
