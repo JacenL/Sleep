@@ -19,6 +19,9 @@ public struct DayForecast: Sendable {
     /// Exact pre-fill history behind this waking day, including the warm-up period.
     /// Keep assumed nights distinguishable from automatic zeros and time in bed.
     public var inputDays: [SleepDay]
+    /// The whole input history can contain assumptions even when the latest
+    /// sample has regained normal confidence after a recorded night.
+    public var filledNightCount: Int { inputDays.count { !$0.hasNightData } }
     public var sleepNeedHours: Double
     public var schedule: HabitualSchedule
     /// Low if any part of the waking day rests on assumed sleep or the default schedule.
@@ -44,7 +47,7 @@ public struct EnergyForecaster: Sendable {
     public func forecast(episodes: [SleepEpisode], noSleepDays: Set<Date> = [], detectedNoSleepDays: Set<Date> = [],
                          for day: Date, now: Date? = nil) -> DayForecast {
         let today = calendar.startOfDay(for: day)
-        let simulationStart = calendar.date(byAdding: .day, value: -DisplayConventions.warmUpDays, to: today)!
+        let simulationStart = calendar.startOfDay(offsetBy: -DisplayConventions.warmUpDays, from: today)
         let earliest = episodes.map { calendar.startOfDay(for: $0.end) }.min().map { min($0, simulationStart) }
             ?? simulationStart
         let days = DayAssigner.days(from: episodes, noSleepDays: noSleepDays,
@@ -69,7 +72,8 @@ public struct EnergyForecaster: Sendable {
 
         let todayPeak = curve.filter { !$0.isAsleep }.map(\.alertness).max() ?? parameters.scaleMinimum
         var nowPercent: Double?
-        if let now, now >= wake, now <= bedtime, let sample = model.predict(input, from: now, to: now, step: step).first {
+        if let now, now >= wake, now <= bedtime,
+           let sample = model.predict(input, from: now, to: now, step: step).first, !sample.isAsleep {
             nowPercent = RestedPeak.percent(sample.alertness, referencePeak: referencePeak, parameters: parameters)
         }
         let confidence = min(curve.map(\.confidence).min() ?? .low, schedule.confidence)

@@ -17,7 +17,7 @@ public enum SleepRegularity {
     /// evening of a day sees the night that starts in it.
     public static func index(days: [SleepDay], through: Date, calendar: Calendar) -> Result? {
         let lastDay = calendar.startOfDay(for: through)
-        let firstDay = calendar.date(byAdding: .day, value: -(DisplayConventions.regularityWindowDays - 1), to: lastDay)!
+        let firstDay = calendar.startOfDay(offsetBy: 1 - DisplayConventions.regularityWindowDays, from: lastDay)
         let window = days.filter { $0.day >= firstDay && $0.day <= lastDay }
         let withData = Set(window.filter(\.hasNightData).map(\.day))
         guard withData.count >= DisplayConventions.regularityMinimumDays else { return nil }

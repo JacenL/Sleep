@@ -68,7 +68,7 @@ public struct SleepReminder: Sendable, Equatable, Hashable {
             let explicit = Set(days.filter { $0.noSleepMarked && !$0.noSleepDetected }.map(\.day))
             let detected = Set(days.filter(\.noSleepDetected).map(\.day))
             // Include yesterday for a waking day that extends past midnight.
-            var day = calendar.date(byAdding: .day, value: -1, to: today)!
+            var day = calendar.startOfDay(offsetBy: -1, from: today)
             while day <= end {
                 let forecast = forecaster.forecast(episodes: episodes, noSleepDays: explicit,
                                                    detectedNoSleepDays: detected, for: day)
@@ -76,7 +76,7 @@ public struct SleepReminder: Sendable, Equatable, Hashable {
                 for event in forecast.displayedEvents(for: night) {
                     consider(event.kind, at: event.time)
                 }
-                day = calendar.date(byAdding: .day, value: 1, to: day)!
+                day = calendar.startOfDay(offsetBy: 1, from: day)
             }
         }
         return result.sorted { $0.date == $1.date ? $0.kind.rawValue < $1.kind.rawValue : $0.date < $1.date }

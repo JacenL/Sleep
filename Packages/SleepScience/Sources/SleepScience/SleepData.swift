@@ -1,5 +1,19 @@
 import Foundation
 
+public extension Calendar {
+    /// The start of another local day in a sleep history. Midnight can be
+    /// skipped. Adding one day to a 01:00 day start would carry that hour
+    /// into later dates and miss records keyed by their own day starts.
+    func startOfDay(offsetBy days: Int, from date: Date) -> Date {
+        var day = startOfDay(for: date)
+        for _ in 0..<days.magnitude {
+            day = days > 0 ? dateInterval(of: .day, for: day)!.end
+                           : startOfDay(for: day.addingTimeInterval(-1))
+        }
+        return day
+    }
+}
+
 /// One raw sleep-analysis record as the data layer receives it, before merging (SCIENCE.md section 3).
 /// HealthKit's asleepUnspecified/Core/Deep/REM all map to `.asleep`.
 public struct SleepSample: Sendable, Hashable {

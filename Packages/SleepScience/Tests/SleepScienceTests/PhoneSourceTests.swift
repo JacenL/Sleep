@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import SleepScience
 
-/// SCIENCE.md section 3 rules 5a, 7 and 8, and the motion-suggestion convention of section 3.1.
+/// SCIENCE.md section 3 rules 5a, 7 and 8, and the automatic tracking convention of section 3.1.
 struct PhoneSourceTests {
     let clock = TestClock()
 
@@ -294,6 +294,42 @@ struct PhoneSourceTests {
         // Still asleep: the stretch is ongoing, so no conclusion yet, and certainly not "no sleep".
         #expect(detect(records([(clock.date(2026, 5, 1, 17), false), (clock.date(2026, 5, 1, 23), true)]),
                        now: clock.date(2026, 5, 2, 9, 30)) == .undecided)
+    }
+
+    @Test func discardedStillBlocksAreNotWakeEvidence() {
+        let start = clock.date(2026, 5, 1, 23)
+        let end = clock.date(2026, 5, 2, 7)
+        let history = records([(start, true), (end, false), (clock.date(2026, 5, 2, 7, 5), true),
+                               (clock.date(2026, 5, 2, 7, 25), false)])
+        // The 20-minute still block is too short to keep. The two walks on
+        // either side of it do not form 15 consecutive minutes of movement.
+        #expect(detect(history, now: clock.date(2026, 5, 2, 7, 39)) == .undecided)
+        #expect(detect(history, now: clock.date(2026, 5, 2, 7, 40)) == .night(DateInterval(start: start, end: end)))
+    }
+
+    @Test func aLongerUnfinishedNightCannotBeReplacedByAnEarlierShorterStretch() {
+        let start = clock.date(2026, 5, 2, 1)
+        let end = clock.date(2026, 5, 2, 7)
+        let history = records([(clock.date(2026, 5, 1, 22), true), (clock.date(2026, 5, 2, 0), false),
+                               (start, true), (end, false)])
+        #expect(detect(history, now: clock.date(2026, 5, 2, 6)) == .undecided)
+        #expect(detect(history, now: clock.date(2026, 5, 2, 7, 14)) == .undecided)
+        #expect(detect(history, now: clock.date(2026, 5, 2, 7, 15)) == .night(DateInterval(start: start, end: end)))
+    }
+
+    @Test func stepsCanConfirmMovementDuringUnknownButCannotSupplyCoverage() {
+        let start = clock.date(2026, 5, 1, 23)
+        let end = clock.date(2026, 5, 2, 7)
+        let history = [MotionRecord(start: start, state: .still), MotionRecord(start: end, state: .unknown)]
+        let walk = (0..<3).map { i in
+            StepSlice(interval: DateInterval(start: end.addingTimeInterval(Double(i) * 300), duration: 300), steps: 1)
+        }
+        #expect(detect(history, steps: walk, now: clock.date(2026, 5, 2, 7, 14)) == .undecided)
+        #expect(detect(history, steps: walk, now: clock.date(2026, 5, 2, 7, 15)) == .night(DateInterval(start: start, end: end)))
+        let gap = [MotionRecord(start: clock.date(2026, 5, 1, 18), state: .moving),
+                   MotionRecord(start: end, state: .unknown),
+                   MotionRecord(start: clock.date(2026, 5, 2, 9, 5), state: .moving)]
+        #expect(detect(gap, steps: walk) == .undecided)
     }
 
     @Test func provisionalNoSleepIsReplacedByALateStretch() {

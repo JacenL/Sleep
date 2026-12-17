@@ -26,7 +26,14 @@ public enum SleepHistory {
             let nextRecorded = recordedNights.first { $0.start >= night.end }?.start ?? rangeEnd
             return DateInterval(start: night.start, end: max(night.end, nextRecorded))
         }
-        return AlertnessInput(sleep: IntervalMath.union(recorded + filled), sleepNeedHours: sleepNeedHours,
-                              acrophaseHours: acrophaseHours, calendar: calendar, lowConfidence: lowConfidence)
+        var input = AlertnessInput(sleep: IntervalMath.union(recorded + filled), sleepNeedHours: sleepNeedHours,
+                                   acrophaseHours: acrophaseHours, calendar: calendar, lowConfidence: lowConfidence)
+        // When the first night was skipped, the first sleep might be a nap
+        // days later, or absent. Preserve the wake before the skipped night.
+        if let first = days.first, first.noSleepMarked,
+           let previous = calendar.date(byAdding: .day, value: -1, to: first.day) {
+            input.initialWake = schedule.wake.on(day: previous, in: calendar)
+        }
+        return input
     }
 }

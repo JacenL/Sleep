@@ -12,6 +12,9 @@ public struct AlertnessInput: Sendable {
     public var calendar: Calendar
     /// Stretches whose prediction rests on assumed rather than recorded sleep.
     public var lowConfidence: [DateInterval]
+    /// Start of the waking interval preceding a leading "no sleep" night.
+    /// This initializes the simulation only. It never adds a sleep interval.
+    var initialWake: Date?
 
     public init(sleep: [DateInterval], sleepNeedHours: Double, acrophaseHours: Double, calendar: Calendar,
                 lowConfidence: [DateInterval] = []) {
@@ -51,7 +54,7 @@ public struct AlertnessSample: Sendable, Hashable {
 
 /// A replaceable alertness model (CLAUDE.md rule 3). The UI depends only on this protocol.
 public protocol AlertnessModel: Sendable {
-    /// Samples at `start`, `start + step`, … up to and including `end`. The simulation runs from the first
-    /// sleep interval, so callers supply a warm-up history (SCIENCE.md section 4, "Initial condition").
+    /// Samples at `start`, `start + step`, … up to and including `end`. The simulation uses the warm-up
+    /// history, including any leading wake time (SCIENCE.md section 4, "Initial condition").
     func predict(_ input: AlertnessInput, from start: Date, to end: Date, step: TimeInterval) -> [AlertnessSample]
 }

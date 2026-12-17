@@ -6,6 +6,30 @@ import Testing
 struct DataHandlingTests {
     let clock = TestClock()
 
+    @Test func missingMidnightDoesNotDropLaterNights() throws {
+        let local = TestClock(timeZone: "America/Santiago")
+        let calendar = local.calendar
+        let first = local.day(2026, 9, 1)
+        let skipped = local.day(2026, 9, 6)
+        try #require(calendar.component(.hour, from: skipped) == 1)
+        let episodes = local.nightlyEpisodes(firstWakeDay: first, nights: 14, hours: 7)
+        for last in [6, 7, 14] {
+            let today = local.day(2026, 9, last)
+            let days = DayAssigner.days(from: episodes, firstDay: first, lastDay: today, calendar: calendar)
+            #expect(days.map(\.day) == (1...last).map { local.day(2026, 9, $0) })
+            #expect(days.allSatisfy { $0.hasNightData })
+            let ledger = DebtLedger.compute(days: days, today: today, sleepNeedHours: 8, calendar: calendar)
+            #expect(ledger.entries.count == 14)
+            #expect(ledger.entries.last?.day == today)
+            #expect(ledger.balanceHours == Double(last))
+            let forecast = EnergyForecaster(calendar: calendar).forecast(episodes: episodes, for: today)
+            #expect(forecast.inputDays.count == 15)
+            #expect(forecast.inputDays.last?.day == today)
+            #expect(forecast.filledNightCount == 15 - last)
+            #expect(forecast.wake == episodes[last - 1].end)
+        }
+    }
+
     @Test func overlappingSourcesUnionIntoOneEpisode() {
         let samples = [
             SleepSample(start: clock.date(2026, 5, 1, 23), end: clock.date(2026, 5, 2, 7), kind: .asleep, source: "watch"),

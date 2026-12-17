@@ -3,7 +3,7 @@ import Foundation
 /// Paired agreement with an independent diary. Missing predictions and explicit
 /// zeros are counted separately, never converted to interval endpoints.
 public struct NightComparison: Sendable {
-    public enum Outcome: Sendable {
+    public enum Outcome: Sendable, Equatable {
         case interval(DateInterval)
         case zero
         case missing
@@ -58,5 +58,34 @@ public struct NightComparison: Sendable {
             rise.append(estimate.end.timeIntervalSince(reference.end))
             length.append(estimate.duration - reference.duration)
         }
+    }
+}
+
+/// SCIENCE.md 8.1. Coverage and zero disagreements use every dual replay.
+/// Timing uses the intersection, so a missed night cannot make either rule
+/// look more precise by giving it an easier set of reference intervals.
+public struct InterruptionComparison: Sendable {
+    public private(set) var standard = NightComparison()
+    public private(set) var longerGap = NightComparison()
+    public private(set) var matchedStandard = NightComparison()
+    public private(set) var matchedLongerGap = NightComparison()
+    public private(set) var differingResults = 0
+    public private(set) var singleReplays = 0
+    public var nights: Int { standard.nights }
+    public var pairs: Int { matchedStandard.pairs }
+
+    public init() {}
+
+    /// A nil longerGap means the check predates this experiment. An actual
+    /// replay that did not return an estimate is explicitly .missing.
+    public mutating func add(diary: DateInterval?, standard a: NightComparison.Outcome,
+                             longerGap b: NightComparison.Outcome?) {
+        guard let b else { singleReplays += 1; return }
+        standard.add(diary: diary, phone: a)
+        longerGap.add(diary: diary, phone: b)
+        if a != b { differingResults += 1 }
+        guard let diary, case .interval = a, case .interval = b else { return }
+        matchedStandard.add(diary: diary, phone: a)
+        matchedLongerGap.add(diary: diary, phone: b)
     }
 }

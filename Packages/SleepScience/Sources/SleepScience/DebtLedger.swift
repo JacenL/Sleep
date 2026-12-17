@@ -35,7 +35,7 @@ public struct DebtLedger: Sendable, Hashable {
                                calendar: Calendar) -> DebtLedger {
         let window = DisplayConventions.debtWindowDays
         let lastDay = calendar.startOfDay(for: today)
-        let firstDay = calendar.date(byAdding: .day, value: -(window - 1), to: lastDay)!
+        let firstDay = calendar.startOfDay(offsetBy: 1 - window, from: lastDay)
         let byDay = Dictionary(days.map { ($0.day, $0) }, uniquingKeysWith: { first, _ in first })
         let cap = DisplayConventions.debtCapHours(sleepNeedHours: sleepNeedHours)
 
@@ -54,8 +54,7 @@ public struct DebtLedger: Sendable, Hashable {
                 entries.append(Entry(day: day, sleepHours: nil, change: 0, balanceHours: balance,
                                      containsEstimatedSleep: false))
             }
-            guard let next = calendar.date(byAdding: .day, value: 1, to: day) else { break }
-            day = next
+            day = calendar.startOfDay(offsetBy: 1, from: day)
         }
         return DebtLedger(entries: entries, sleepNeedHours: sleepNeedHours)
     }

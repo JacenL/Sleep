@@ -60,15 +60,35 @@ public enum NightDetector {
     /// any slices; those with steps count as movement. `habitualWake` sets when "no sleep" becomes provisional.
     public static func detect(nightEndingOn day: Date, activity: [MotionRecord], steps: [StepSlice],
                               habitualWake: ClockTime, now: Date, calendar: Calendar) -> NightDetection {
+        evaluate(day, activity, steps, habitualWake, now, calendar, bridgeGap: DisplayConventions.detectionBridgeGap)
+    }
+
+    /// Run a paired diary check only on completed windows. The public automatic
+    /// detector has no parameter that could switch it to the comparison rule.
+    public static func replay(nightEndingOn day: Date, activity: [MotionRecord], steps: [StepSlice],
+                              now: Date, calendar: Calendar) -> (standard: NightDetection, longerGap: NightDetection)? {
+        guard let window = window(forNightEndingOn: day, calendar: calendar), now >= window.end else { return nil }
+        // The wake preference matters only to provisional zeros, never a closed window.
+        let wake = DisplayConventions.defaultHabitualWake
+        let standard = detect(nightEndingOn: day, activity: activity, steps: steps, habitualWake: wake,
+                              now: now, calendar: calendar)
+        let longerGap = evaluate(day, activity, steps, wake, now, calendar,
+                                 bridgeGap: DisplayConventions.comparisonBridgeGap)
+        return (standard, longerGap)
+    }
+
+    private static func evaluate(_ day: Date, _ activity: [MotionRecord], _ steps: [StepSlice],
+                                 _ habitualWake: ClockTime, _ now: Date, _ calendar: Calendar,
+                                 bridgeGap: TimeInterval) -> NightDetection {
         guard let window = window(forNightEndingOn: day, calendar: calendar), now > window.start else {
             return .undecided
         }
         let searchEnd = min(window.end, now)
         let closed = now >= window.end
-        let gap = DisplayConventions.detectionBridgeGap
 
         let walking = steps.filter { $0.steps > 0 }.map(\.interval)
         var stationary: [DateInterval] = []
+        var moving: [DateInterval] = []
         var unknown: [DateInterval] = []
         var covered: TimeInterval = 0
         for (index, record) in activity.enumerated() {
@@ -82,6 +102,7 @@ public enum NightDetector {
             } else {
                 covered += period.duration
                 if record.state == .still { stationary.append(period) }
+                else { moving.append(period) }
             }
         }
         // Unknown can maintain continuity between stationary observations, but cannot
@@ -100,7 +121,7 @@ public enum NightDetector {
             // Short still spells are dropped before joining. One still under way may yet grow, so it is kept.
             let isOngoing = !closed && interval.end >= searchEnd
             guard isOngoing || interval.duration > DisplayConventions.detectionMinimumBlock else { continue }
-            if let last = stretches.last, interval.start.timeIntervalSince(last.end) < gap {
+            if let last = stretches.last, interval.start.timeIntervalSince(last.end) < bridgeGap {
                 stretches[stretches.count - 1] = DateInterval(start: last.start, end: interval.end)
             } else {
                 stretches.append(interval)
@@ -112,16 +133,17 @@ public enum NightDetector {
             let observed = $0.duration - IntervalMath.overlapDuration($0, gaps)
             return observed >= DisplayConventions.detectionMinimumDuration && isOvernight(midpoint(of: $0), calendar)
         }
-        // A stretch counts once it has ended and been followed by enough movement, or once the window has closed.
-        let finished = candidates.filter { candidate in
-            if closed { return true }
-            // An unknown tail is not evidence that the user has picked up the phone.
-            let after = DateInterval(start: candidate.end, end: searchEnd)
-            return IntervalMath.subtract([after], gaps).contains { $0.duration >= gap }
+        // Select before checking wake evidence. An earlier short stretch must not
+        // stand in for a longer one that is still in progress.
+        if let night = candidates.max(by: { $0.duration < $1.duration }) {
+            if closed { return .night(night) }
+            // A discarded still block or unknown tail cannot confirm waking.
+            // Positive step slices count as movement, only up to the time of the query.
+            let hasMovement = IntervalMath.union(moving + walking).contains {
+                min($0.end, searchEnd).timeIntervalSince(max($0.start, night.end)) >= DisplayConventions.detectionBridgeGap
+            }
+            return hasMovement ? .night(night) : .undecided
         }
-        if let night = finished.max(by: { $0.duration < $1.duration }) { return .night(night) }
-        // Still lying still in a qualifying stretch: the night is not over yet.
-        if candidates.count > finished.count { return .undecided }
 
         let coverage = covered / searchEnd.timeIntervalSince(window.start)
         guard coverage >= DisplayConventions.detectionCoverageThreshold else { return .undecided }

@@ -40,4 +40,28 @@ struct NightComparisonTests {
         #expect(report.pairs == 0)
         #expect(report.duration == nil)
     }
+
+    @Test func ruleComparisonsShareTheSameDenominators() {
+        let night = DateInterval(start: clock.date(2026, 4, 1, 23), end: clock.date(2026, 4, 2, 7))
+        let early = DateInterval(start: night.start.addingTimeInterval(-1200), end: night.end)
+        let late = DateInterval(start: night.start.addingTimeInterval(600), end: night.end)
+        var report = InterruptionComparison()
+        report.add(diary: night, standard: .interval(night), longerGap: nil)
+        report.add(diary: night, standard: .interval(late), longerGap: .interval(early))
+        report.add(diary: night, standard: .interval(night), longerGap: .zero)
+        report.add(diary: night, standard: .missing, longerGap: .interval(night))
+        report.add(diary: nil, standard: .interval(night), longerGap: .zero)
+        report.add(diary: nil, standard: .missing, longerGap: .missing)
+        #expect(report.singleReplays == 1)
+        #expect(report.nights == 5)
+        #expect(report.differingResults == 4)
+        #expect(report.standard.missing == 2)
+        #expect(report.standard.falseIntervals == 1)
+        #expect(report.longerGap.matchingZeros == 1)
+        #expect(report.longerGap.falseZeros == 1)
+        #expect(report.standard.pairs == 2 && report.longerGap.pairs == 2)
+        #expect(report.pairs == 1 && report.matchedLongerGap.pairs == 1)
+        #expect(report.matchedStandard.duration?.meanSignedMinutes == -10)
+        #expect(report.matchedLongerGap.duration?.meanSignedMinutes == 20)
+    }
 }

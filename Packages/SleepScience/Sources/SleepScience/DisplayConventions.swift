@@ -36,6 +36,9 @@ public enum DisplayConventions {
     /// Movement shorter than this between two still stretches is bridged (the phone picked up briefly). A stretch
     /// also counts as ended only once it has been followed by this much movement.
     public static let detectionBridgeGap: TimeInterval = 15 * 60
+    /// Diary replay only. van Hees et al. (2018), HDCZA step 8, joins gaps
+    /// shorter than 60 minutes on wrist data. Unvalidated on phones.
+    static let comparisonBridgeGap: TimeInterval = 60 * 60
     /// Only still blocks longer than this are joined into a stretch, so a phone lying on a table between evening
     /// pickups does not run on into the night. The 30 min block is from van Hees 2018 (HDCZA, step 7), a wrist
     /// method; its use on phone motion is this app's convention. Their 60 min gap is not used: see SCIENCE.md 3.1.

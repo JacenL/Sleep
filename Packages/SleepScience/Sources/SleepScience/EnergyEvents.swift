@@ -64,7 +64,8 @@ public enum EventDetector {
     }
 
     /// Morning peak, afternoon dip and evening peak, each only if its prominence reaches
-    /// `DisplayConventions.eventProminence`. Without a qualifying morning peak, dip and evening peak, none is emitted.
+    /// `DisplayConventions.eventProminence`. A morning peak may stand alone.
+    /// A dip is only shown between two qualifying peaks.
     package static func conditionalPeaks(_ curve: [AlertnessSample], calendar: Calendar) -> [EnergyEvent] {
         let values = curve.map(\.alertness)
         let threshold = DisplayConventions.eventProminence

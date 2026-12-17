@@ -35,8 +35,9 @@ extension DayForecast {
                                     acrophase: model.parameters.defaultAcrophaseHours)
         let fraction = RestedPeak.percent(sample.alertness, referencePeak: referencePeak)
         guard sample.alertness.isFinite, clock.isFinite, fraction.isFinite else { return nil }
+        let limited = filledNightCount > 0 || confidence == .low || sample.confidence == .low
         return AlertnessReading(wakingDay: day, predicted: sample.alertness, clockOnly: clock,
-                                restedFraction: fraction, limitedHistory: confidence == .low || sample.confidence == .low)
+                                restedFraction: fraction, limitedHistory: limited)
     }
 }
 

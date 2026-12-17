@@ -17,9 +17,15 @@ public struct ThreeProcessModel: AlertnessModel {
         let sleep = IntervalMath.union(input.sleep)
         let lowConfidence = IntervalMath.union(input.lowConfidence)
 
-        // State at the first sleep onset: the steady state of a regular N-hour sleeper.
+        // Use the same steady-state cycle whether the history begins with
+        // sleep or explicit wake. A later query must not restart wake decay.
+        let steady = steadyState(sleepNeedHours: input.sleepNeedHours)
         var time = sleep.first.map { min($0.start, start) } ?? start
-        var s = steadyState(sleepNeedHours: input.sleepNeedHours).atOnset
+        var s = steady.atOnset
+        if let wake = input.initialWake, wake <= time {
+            time = wake
+            s = steady.atWake
+        }
         var lastWake: Date?
         var nextSleepIndex = 0
 

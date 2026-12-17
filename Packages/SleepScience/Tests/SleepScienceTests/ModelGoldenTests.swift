@@ -139,4 +139,55 @@ struct ModelGoldenTests {
         let fine = model.predict(history, from: t.addingTimeInterval(-3600), to: t, step: 60).last!
         #expect(abs(coarse.alertness - fine.alertness) < 1e-9)
     }
+
+    @Test func leadingZeroRetainsTimeAwakeUntilTheFirstNap() throws {
+        let day = clock.day(2026, 4, 1)
+        let nap = DateInterval(start: clock.date(2026, 4, 1, 14), duration: 1800)
+        let entry = SleepEpisode(fragments: [nap], quality: .manual, origins: [.typed])
+        let history = SleepHistory.modelInput(days: [SleepDay(day: day, naps: [entry], noSleepMarked: true)],
+                                              schedule: .default, sleepNeedHours: 8, acrophaseHours: 16.8,
+                                              calendar: clock.calendar)
+        #expect(history.sleep == [nap])
+        // The same history prefixed with a regular baseline night. The next
+        // 31 hours are all wake, including the explicitly skipped night.
+        let baseline = DateInterval(start: clock.date(2026, 3, 30, 23), end: clock.date(2026, 3, 31, 7))
+        let control = AlertnessInput(sleep: [baseline, nap], sleepNeedHours: 8, acrophaseHours: 16.8,
+                                     calendar: clock.calendar)
+        for time in [clock.date(2026, 4, 1, 7), nap.start, nap.end, clock.date(2026, 4, 1, 21)] {
+            let expected = try #require(curve(control, time, time).first)
+            let actual = try #require(curve(history, time, time).first)
+            #expect(abs(actual.homeostatic - expected.homeostatic) < 1e-9)
+            #expect(actual.isAsleep == expected.isAsleep)
+        }
+    }
+
+    @Test func allZeroHistoryHasOneTimeBaseForChartLiveValueAndCheckIn() throws {
+        // Stress the boundary where there is no first sleep interval at all.
+        let first = clock.day(2026, 4, 1)
+        let zeros = Set((0...14).map { clock.adding(days: $0, to: first) })
+        let now = clock.date(2026, 4, 15, 16)
+        let forecast = EnergyForecaster(calendar: clock.calendar)
+            .forecast(episodes: [], detectedNoSleepDays: zeros, for: now, now: now)
+        let point = try #require(forecast.curve.first { $0.time == now })
+        let reading = try #require(forecast.checkInReading(at: now, calendar: clock.calendar))
+        #expect(abs(point.alertness - reading.predicted) < 1e-9)
+        #expect(RestedPeak.percent(point.alertness, referencePeak: forecast.referencePeak) == forecast.nowPercent)
+        #expect(forecast.inputDays.allSatisfy { $0.noSleepDetected && $0.episodes.isEmpty })
+        let sinceWake = now.timeIntervalSince(clock.date(2026, 3, 31, 7)) / 3600
+        let expected = model.wake(from: model.steadyState(sleepNeedHours: 8).atWake, hours: sinceWake)
+        #expect(abs(point.homeostatic - expected) < 1e-9)
+    }
+
+    @Test func initialWakeUsesElapsedTimeAcrossClockChanges() throws {
+        for (month, day, hours) in [(3, 8, 23.0), (11, 1, 25.0)] {
+            let date = clock.day(2026, month, day)
+            let instant = clock.date(2026, month, day, 7)
+            let history = SleepHistory.modelInput(days: [SleepDay(day: date, noSleepDetected: true)],
+                                                  schedule: .default, sleepNeedHours: 8, acrophaseHours: 16.8,
+                                                  calendar: clock.calendar)
+            let sample = try #require(curve(history, instant, instant).first)
+            let expected = model.wake(from: model.steadyState(sleepNeedHours: 8).atWake, hours: hours)
+            #expect(abs(sample.homeostatic - expected) < 1e-9)
+        }
+    }
 }

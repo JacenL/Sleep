@@ -42,7 +42,7 @@ public struct SleepPlan: Sendable {
         self.allowanceMinutes = allowanceMinutes
         let today = calendar.startOfDay(for: now)
         // Unlike the phase heuristic, planning must not silently carry an old routine forward.
-        let first = calendar.date(byAdding: .day, value: 1 - DisplayConventions.habitualWindowDays, to: today)!
+        let first = calendar.startOfDay(offsetBy: 1 - DisplayConventions.habitualWindowDays, from: today)
         let recent = days.filter { day in
             day.day >= first && day.day <= today && !day.mainSleep.isEmpty && day.mainSleep.allSatisfy { $0.end <= now }
         }

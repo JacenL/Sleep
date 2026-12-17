@@ -9,9 +9,9 @@ struct NumericalAuditTests {
 
     // Rather than reuse the production closed forms, integrate dS/dt by fourth-order
     // Runge–Kutta in one-minute steps. The recovery slope is capped at its value at 12.2.
-    private func minute(_ s: Double, asleep: Bool) -> Double {
+    private func minute(_ s: Double, asleep: Bool, need: Double = 8) -> Double {
         func slope(_ level: Double) -> Double {
-            if asleep { return log(6.34 / 0.3) / 8 * min(14.3 - level, 2.1) }
+            if asleep { return log(6.34 / 0.3) / need * min(14.3 - level, 2.1) }
             return -0.0353 * (level - 2.4)
         }
         let h = 1.0 / 60
@@ -20,6 +20,52 @@ struct NumericalAuditTests {
         let c = slope(s + h * b / 2)
         let d = slope(s + h * c)
         return s + h * (a + 2 * b + 2 * c + d) / 6
+    }
+
+    /// Check all 17 selectable targets. Minutes below are elapsed from local
+    /// midnight, with independently specified changes of wall time at 02:00.
+    @Test(arguments: 24...40)
+    func fragmentedSleepAcrossClockChanges(quarterHours: Int) throws {
+        let need = Double(quarterHours) / 4
+        let local = TestClock(timeZone: "America/New_York")
+        var atWake = 10.0
+        for _ in 0..<30 {
+            for m in 0..<1440 {
+                atWake = minute(atWake, asleep: m >= 1440 - 15 * quarterHours, need: need)
+            }
+        }
+        let cases = [(local.day(2026, 3, 8), 60, 12.8), (local.day(2026, 11, 1), -60, 20.8)]
+        for (midnight, jump, phase) in cases {
+            func instant(_ m: Int) -> Date { midnight.addingTimeInterval(Double(m * 60)) }
+            // Long initial wake, a nap, a broken night, then an afternoon nap.
+            // Transitions off the sample grid must still take effect exactly.
+            let fragments = [-540 ..< -517, -41..<78, 102..<327, 783..<804]
+            let intervals = fragments.map { DateInterval(start: instant($0.lowerBound), end: instant($0.upperBound)) }
+            let previousWake = -41 * 60
+            var input = AlertnessInput(sleep: intervals.reversed(), sleepNeedHours: need,
+                                       acrophaseHours: phase, calendar: local.calendar)
+            input.initialWake = instant(previousWake)
+            let length = 1440 - jump
+            let samples = ThreeProcessModel().predict(input, from: midnight, to: instant(length - 1), step: 300)
+            try #require(samples.count == length / 5)
+            var s = atWake
+            var maxError = 0.0
+            for m in previousWake..<length {
+                let asleep = fragments.contains { $0.contains(m) }
+                if m >= 0, m.isMultiple(of: 5) {
+                    let sample = samples[m / 5]
+                    let hour = Double(m < 120 ? m : m + jump) / 60
+                    let c = 2.5 * cos(.pi * (hour - phase) / 12)
+                    let u = -0.5 - 0.5 * cos(.pi * (hour - (phase - 3)) / 6)
+                    try #require(sample.time == instant(m))
+                    try #require(sample.isAsleep == asleep)
+                    try #require(sample.alertness.isFinite)
+                    maxError = max(maxError, abs(sample.homeostatic - s), abs(sample.alertness - (s + c + u)))
+                }
+                s = minute(s, asleep: asleep, need: need)
+            }
+            #expect(maxError < 0.00001)
+        }
     }
 
     @Test(arguments: ["regular", "short", "deprived", "shifted"])

@@ -73,12 +73,28 @@ struct AlertnessComparisonTests {
         #expect(forecast.checkInReading(at: late, calendar: clock.calendar)?.wakingDay == forecast.day)
     }
 
+    @Test func missingWarmUpNightRemainsVisibleInTheCheckInAfterRecordedSleep() throws {
+        let instant = clock.date(2026, 4, 17, 14, 20)
+        let episodes = clock.nightlyEpisodes(firstWakeDay: clock.day(2026, 4, 1), nights: 17, hours: 8, skipping: [10])
+        let forecast = EnergyForecaster(calendar: clock.calendar).forecast(episodes: episodes, for: instant)
+        // Local confidence resumes at the next main sleep. The forecast still
+        // used an assumed night, as indicated on the Energy screen.
+        #expect(forecast.confidence == .normal)
+        let reading = try #require(forecast.checkInReading(at: instant, calendar: clock.calendar))
+        #expect(reading.limitedHistory)
+    }
+
     @Test func noComparisonWhileAsleep() {
         let instant = clock.date(2026, 4, 17, 14, 20)
         let nap = SleepEpisode(fragments: [DateInterval(start: instant, duration: 1800)],
                                quality: .recorded, origins: [.healthKit])
         let episodes = clock.nightlyEpisodes(firstWakeDay: clock.day(2026, 4, 1), nights: 17, hours: 8)
-        let forecast = EnergyForecaster(calendar: clock.calendar).forecast(episodes: episodes + [nap], for: instant)
+        let forecaster = EnergyForecaster(calendar: clock.calendar)
+        let forecast = forecaster.forecast(episodes: episodes + [nap], for: instant, now: instant)
         #expect(forecast.checkInReading(at: instant, calendar: clock.calendar) == nil)
+        #expect(forecast.nowPercent == nil)
+        let end = forecaster.forecast(episodes: episodes + [nap], for: instant, now: nap.end)
+        #expect(end.nowPercent != nil)
+        #expect(end.nowPercent == end.checkInReading(at: nap.end, calendar: clock.calendar)?.restedFraction)
     }
 }

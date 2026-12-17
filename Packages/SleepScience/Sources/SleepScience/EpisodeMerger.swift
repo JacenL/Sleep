@@ -124,8 +124,7 @@ public enum DayAssigner {
         let last = calendar.startOfDay(for: lastDay)
         while day <= last {
             result.append(byDay[day] ?? SleepDay(day: day))
-            guard let next = calendar.date(byAdding: .day, value: 1, to: day) else { break }
-            day = next
+            day = calendar.startOfDay(offsetBy: 1, from: day)
         }
         return result
     }
