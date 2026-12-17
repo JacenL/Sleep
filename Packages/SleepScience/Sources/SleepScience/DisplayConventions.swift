@@ -43,6 +43,13 @@ public enum DisplayConventions {
     /// pickups does not run on into the night. The 30 min block is from van Hees 2018 (HDCZA, step 7), a wrist
     /// method; its use on phone motion is this app's convention. Their 60 min gap is not used: see SCIENCE.md 3.1.
     public static let detectionMinimumBlock: TimeInterval = 30 * 60
+    /// The phone counts as still where it was still for more than half of a centred window this long, so a nudge
+    /// lasting seconds no longer cuts a night into pieces. van Hees 2018 (HDCZA, steps 3–5) takes a 5 min rolling
+    /// median of wrist-angle change. Using that window on phone motion states is this app's convention.
+    public static let detectionSmoothingWindow: TimeInterval = 5 * 60
+    /// A record with no activity flag counts as still for any step-free stretch at least this long. Apple describes
+    /// such records as movement, so this is an assumption of ours, from the owner's own nights (SCIENCE.md 3.1).
+    public static let detectionUnclassifiedHold: TimeInterval = 15 * 60
     /// A still stretch must last at least this long to be taken as a night.
     public static let detectionMinimumDuration: TimeInterval = 1 * 3600
     /// The stretch's midpoint must fall from `detectionMidpointFrom` through midnight to before

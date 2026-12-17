@@ -254,6 +254,74 @@ struct PhoneSourceTests {
                                                               end: clock.date(2026, 5, 2, 7))))
     }
 
+    @Test func briefNudgesDoNotCutANightIntoPieces() {
+        // Moved for 20 s every 25 min. No still piece reaches 30 min, so the first rule found no night.
+        var pairs: [(Date, Bool)] = [(clock.date(2026, 5, 1, 17), false), (clock.date(2026, 5, 1, 23), true)]
+        var t = clock.date(2026, 5, 1, 23, 25)
+        while t < clock.date(2026, 5, 2, 7) {
+            pairs += [(t, false), (t.addingTimeInterval(20), true)]
+            t = t.addingTimeInterval(.minutes(25))
+        }
+        pairs.append((clock.date(2026, 5, 2, 7), false))
+        #expect(detect(records(pairs)) == .night(DateInterval(start: clock.date(2026, 5, 1, 23), end: clock.date(2026, 5, 2, 7))))
+    }
+
+    /// Core Motion records with no flag at all (SCIENCE.md 3.1).
+    @Test func onlyLongUnclassifiedRecordsWithoutStepsCountAsStill() {
+        let slept = DateInterval(start: clock.date(2026, 5, 1, 23), end: clock.date(2026, 5, 2, 7))
+        func history(minutes: Double) -> [MotionRecord] {
+            [MotionRecord(start: clock.date(2026, 5, 1, 17), state: .moving), MotionRecord(start: slept.start, state: .still),
+             MotionRecord(start: clock.date(2026, 5, 2, 2), state: .unclassified),
+             MotionRecord(start: clock.date(2026, 5, 2, 2).addingTimeInterval(.minutes(minutes)), state: .still),
+             MotionRecord(start: slept.end, state: .moving)]
+        }
+        #expect(detect(history(minutes: 120)) == .night(slept))
+        let walk = [StepSlice(interval: DateInterval(start: clock.date(2026, 5, 2, 3), duration: .minutes(5)), steps: 30)]
+        // One walk inside the record is movement, and no more than that. Here it is short enough to bridge.
+        #expect(detect(history(minutes: 120), steps: walk) == .night(slept))
+        // Steps all through it leave no quiet stretch, so it is two hours of movement and the longer side is kept.
+        let pacing = (0..<12).map { i in
+            StepSlice(interval: DateInterval(start: clock.date(2026, 5, 2, 2).addingTimeInterval(.minutes(10 * Double(i))),
+                                             duration: .minutes(5)), steps: 30)
+        }
+        let shorter = history(minutes: 115)
+        #expect(detect(shorter, steps: pacing) == .night(DateInterval(start: clock.date(2026, 5, 2, 3, 55), end: slept.end)))
+
+        // In the hand all night: unclassified records that keep changing are movement, and still mean no sleep.
+        var held = [MotionRecord(start: clock.date(2026, 5, 1, 17), state: .moving)]
+        var t = clock.date(2026, 5, 1, 18)
+        while t < clock.date(2026, 5, 2, 14) {
+            held += [MotionRecord(start: t, state: .unclassified), MotionRecord(start: t.addingTimeInterval(.minutes(9)), state: .still)]
+            t = t.addingTimeInterval(.minutes(10))
+        }
+        #expect(detect(held) == .noSleep(provisional: false))
+    }
+
+    /// The exact solution against counting every second.
+    @Test func smoothingMatchesADirectCount() {
+        let bounds = DateInterval(start: clock.date(2026, 5, 1, 23), duration: 3600)
+        func span(_ from: Double, _ to: Double) -> DateInterval {
+            DateInterval(start: bounds.start.addingTimeInterval(from), end: bounds.start.addingTimeInterval(to))
+        }
+        let spans = [span(0, 90), span(200, 700), span(720, 1300), span(1500, 1600), span(1700, 1790), span(1810, 2400), span(3000, 3600)]
+        let result = IntervalMath.majority(of: spans, within: bounds, window: 300)
+        func inside(_ t: Double, _ set: [DateInterval]) -> Bool {
+            let date = bounds.start.addingTimeInterval(t)
+            return set.contains { $0.start <= date && date < $0.end }
+        }
+        var wrong = 0
+        for second in 0..<3600 {
+            let t = Double(second) + 0.5
+            let window = stride(from: max(0, t - 150) + 0.5, to: min(3600, t + 150), by: 1)
+            let share = Double(window.filter { inside($0, spans) }.count) / Double(Array(window).count)
+            // Skip ties, where counting whole seconds cannot decide.
+            if abs(share - 0.5) > 0.01, (share > 0.5) != inside(t, result) { wrong += 1 }
+        }
+        #expect(wrong == 0)
+        // A long run keeps its exact edges.
+        #expect(IntervalMath.majority(of: [span(600, 2400)], within: bounds, window: 300) == [span(600, 2400)])
+    }
+
     @Test func aStillSpellUnderWayKeepsTheNightOpen() {
         // Picked up 06:50–07:00, then put down again: at 07:20 the user may have gone back to sleep.
         let history = records([(clock.date(2026, 5, 1, 17), false), (clock.date(2026, 5, 1, 23), true),

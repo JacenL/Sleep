@@ -2,7 +2,9 @@ import Foundation
 
 /// One record of the phone's motion history: a state that holds from `start` until the next record.
 public struct MotionRecord: Sendable, Hashable {
-    public enum State: Sendable, Hashable { case still, moving, unknown }
+    /// `unclassified` is a Core Motion record with no flag set at all. Apple describes it as movement of no known
+    /// type. On the owner's phone, long ones without steps were a phone lying in bed.
+    public enum State: Sendable, Hashable { case still, moving, unclassified, unknown }
     public var start: Date
     public var state: State
 
@@ -40,6 +42,10 @@ public enum NightDetection: Sendable, Hashable {
 /// Automatic night detection from phone motion and steps (SCIENCE.md section 3.1). A **display convention**, not a
 /// validated sleep-detection method: results are labelled "detected from phone motion · time in bed".
 public enum NightDetector {
+    /// Raised whenever the rule changes, so the app can decide recent nights again.
+    /// 2: five-minute smoothing, and long step-free unclassified stretches count as still.
+    public static let ruleVersion = 2
+
     /// The search window for the night ending on `day`.
     public static func window(forNightEndingOn day: Date, calendar: Calendar) -> DateInterval? {
         let dayStart = calendar.startOfDay(for: day)
@@ -88,7 +94,6 @@ public enum NightDetector {
 
         let walking = steps.filter { $0.steps > 0 }.map(\.interval)
         var stationary: [DateInterval] = []
-        var moving: [DateInterval] = []
         var unknown: [DateInterval] = []
         var covered: TimeInterval = 0
         for (index, record) in activity.enumerated() {
@@ -99,10 +104,16 @@ public enum NightDetector {
             let period = DateInterval(start: start, end: end)
             if record.state == .unknown {
                 unknown.append(period)
-            } else {
-                covered += period.duration
-                if record.state == .still { stationary.append(period) }
-                else { moving.append(period) }
+                continue
+            }
+            covered += period.duration
+            if record.state == .still {
+                stationary.append(period)
+            } else if record.state == .unclassified {
+                // Measured over the whole record, even where it starts before the window.
+                let quiet = IntervalMath.subtract([DateInterval(start: record.start, end: recordEnd)], walking)
+                    .filter { $0.duration >= DisplayConventions.detectionUnclassifiedHold }
+                stationary += quiet.compactMap { $0.intersection(with: period) }
             }
         }
         // Unknown can maintain continuity between stationary observations, but cannot
@@ -114,7 +125,10 @@ public enum NightDetector {
         let interior = gaps.filter {
             ends.contains($0.start) && starts.contains($0.end) && !IntervalMath.overlapsAny($0, walking)
         }
-        let still = IntervalMath.union(confirmed + interior)
+        let search = DateInterval(start: window.start, end: searchEnd)
+        // A nudge lasting seconds must not cut a block below the minimum length.
+        let still = IntervalMath.majority(of: confirmed + interior, within: search,
+                                          window: DisplayConventions.detectionSmoothingWindow)
 
         var stretches: [DateInterval] = []
         for interval in still {
@@ -139,6 +153,7 @@ public enum NightDetector {
             if closed { return .night(night) }
             // A discarded still block or unknown tail cannot confirm waking.
             // Positive step slices count as movement, only up to the time of the query.
+            let moving = IntervalMath.subtract([search], still + gaps)
             let hasMovement = IntervalMath.union(moving + walking).contains {
                 min($0.end, searchEnd).timeIntervalSince(max($0.start, night.end)) >= DisplayConventions.detectionBridgeGap
             }
