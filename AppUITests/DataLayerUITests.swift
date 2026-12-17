@@ -26,6 +26,8 @@ final class DataLayerUITests: XCTestCase {
     @MainActor
     func testManualEntryPersistsAcrossRelaunch() {
         let app = XCUIApplication()
+        // The real store offers setup once. testFirstLaunchOffersSetupOnce covers that.
+        app.launchArguments = ["-setupOffered", "YES"]
         app.launch()
         openDataScreen(app)
         let before = entryCount(app)
@@ -306,14 +308,21 @@ extension DataLayerUITests {
             XCTAssertTrue(app.staticTexts["When do you wake up?"].waitForExistence(timeout: 5))
             keepScreenshot(app, named: "morning-" + choice)
             app.navigationBars.buttons["Next"].tap()
+            XCTAssertTrue(app.staticTexts["Are you a morning or evening person?"].waitForExistence(timeout: 5))
+            app.buttons["Evening person"].tap()
+            XCTAssertTrue(app.buttons["Evening person"].isSelected)
+            keepScreenshot(app, named: "rhythm-" + choice)
+            app.navigationBars.buttons["Next"].tap()
             XCTAssertTrue(app.staticTexts["How much sleep do you want?"].waitForExistence(timeout: 5))
             keepScreenshot(app, named: "target-" + choice)
             if choice == "deny" {
+                app.navigationBars.buttons["Back"].tap()
                 app.navigationBars.buttons["Back"].tap()
                 app.navigationBars.buttons["Cancel"].tap()
                 XCTAssertTrue(app.buttons["sleep-plan"].waitForExistence(timeout: 5))
                 XCTAssertTrue(app.buttons["sleep-plan"].label.contains("Choose a wake time"))
                 setup.tap()
+                app.navigationBars.buttons["Next"].tap()
                 app.navigationBars.buttons["Next"].tap()
             }
             app.navigationBars.buttons["Save"].tap()
@@ -467,5 +476,20 @@ extension DataLayerUITests {
                 } catch let error as NSError where error.code == -56 { print("AUDIT TIMEOUT", name, kind.rawValue) }
             }
         }
+    }
+
+    @MainActor
+    func testFirstLaunchOffersSetupOnce() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-setupOffered", "NO"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["When do you wake up?"].waitForExistence(timeout: 8))
+        app.navigationBars.buttons["Cancel"].tap()
+        XCTAssertTrue(app.staticTexts["When do you wake up?"].waitForNonExistence(timeout: 5))
+        // The answer is remembered without the launch argument.
+        app.launchArguments = []
+        app.launch()
+        XCTAssertTrue(app.tabBars.buttons["Sleep"].waitForExistence(timeout: 8))
+        XCTAssertFalse(app.staticTexts["When do you wake up?"].waitForExistence(timeout: 3))
     }
 }
