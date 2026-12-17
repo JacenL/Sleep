@@ -5,23 +5,26 @@ import SleepScience
 // Sleep is used exactly as given: nights with no data are NOT filled, so a skipped night is a night awake.
 
 let usage = """
-usage: sleep-curve [--preset regular|short|deprived|shifted] [--history FILE.csv] [--day YYYY-MM-DD]
+usage: sleep-curve [--preset NAME | --history FILE.csv] [--day YYYY-MM-DD]
                    [--need HOURS] [--tz IDENTIFIER] [--step MINUTES] [--inertia] [--no-brake]
 
   --compare      read paired diary and phone nights from standard input (see docs/RESEARCH.md)
   --sensitivity  run the fixed dashboard sensitivity report by itself
+  --interruptions  replay invented phone histories through the debt ledger and forecast
   --variants     compare forecast timing across all four synthetic histories by itself
   --preset    built-in 21-night history ending on --day (default: regular)
-                regular   23:00–07:00 every night
-                short     14 nights of 01:00–07:00 after 7 regular nights
+                regular   8 hours from 23:00 every night
+                short     14 nights of 6 hours from 01:00 after 7 regular nights
                 deprived  regular, but no sleep the night before --day
-                shifted   7 regular nights, then 14 nights of 01:00–09:00
-  --history   CSV of asleep intervals: start,end as ISO 8601 with offset (header optional);
-              an optional third column inBed|asleep|awake and fourth column manual
+                shifted   7 regular nights, then 14 nights of 8 hours from 01:00
+  --history   CSV of intervals (instead of --preset), optional header start,end[,kind[,origin]]
+              ISO 8601 timestamps with seconds and offset, e.g. 2026-04-21T07:00:00-04:00
+              kind inBed|asleep|awake (default asleep), origin manual|healthKit (default healthKit)
+              manual requires asleep. Missing nights stay awake in this raw model export.
   --day       the day to print, in --tz (default: 2026-04-21)
   --need      sleep need N in hours (default: 8)
   --tz        time zone identifier (default: the machine's)
-  --step      minutes between rows (default: 5)
+  --step      minutes between rows, in whole seconds (default: 5)
   --inertia   add sleep inertia W (off in v1)
   --no-brake  use the original exponential sleep recovery
 """
@@ -41,6 +44,11 @@ if CommandLine.arguments.dropFirst().elementsEqual(["--sensitivity"]) {
     exit(0)
 }
 
+if CommandLine.arguments.dropFirst().elementsEqual(["--interruptions"]) {
+    printInterruptionReport()
+    exit(0)
+}
+
 var options: [String: String] = [:]
 var flags: Set<String> = []
 var arguments = CommandLine.arguments.dropFirst()
@@ -55,6 +63,7 @@ while let argument = arguments.popFirst() {
     case "-h", "--help": print(usage); exit(0)
     case "--preset", "--history", "--day", "--need", "--tz", "--step":
         guard let value = arguments.popFirst() else { fail("missing value for \(argument)") }
+        guard options[argument] == nil else { fail("duplicate option \(argument)") }
         options[argument] = value
     default: fail("unknown argument \(argument)")
     }
@@ -66,13 +75,23 @@ if let identifier = options["--tz"] {
     calendar.timeZone = zone
 }
 
-let dayParts = (options["--day"] ?? "2026-04-21").split(separator: "-").compactMap { Int($0) }
-guard dayParts.count == 3,
-      let target = calendar.date(from: DateComponents(year: dayParts[0], month: dayParts[1], day: dayParts[2]))
-else { fail("--day must be YYYY-MM-DD") }
+guard options["--history"] == nil || options["--preset"] == nil else {
+    fail("choose one of --history or --preset")
+}
+let dayText = options["--day"] ?? "2026-04-21"
+guard let parts = dayText.wholeMatch(of: /([0-9]{4})-([0-9]{2})-([0-9]{2})/),
+      let year = Int(parts.1), let month = Int(parts.2), let day = Int(parts.3),
+      year > 0,
+      let target = calendar.date(from: DateComponents(year: year, month: month, day: day)),
+      calendar.dateComponents([.year, .month, .day], from: target) == DateComponents(year: year, month: month, day: day)
+else { fail("--day must be an existing day in YYYY-MM-DD format in the selected time zone") }
 guard let need = Double(options["--need"] ?? "8"), DisplayConventions.sleepNeedRangeHours.contains(need)
 else { fail("--need must be between 6 and 10") }
-guard let stepMinutes = Double(options["--step"] ?? "5"), stepMinutes > 0 else { fail("--step must be positive") }
+let seconds = (Double(options["--step"] ?? "5") ?? .nan) * 60
+let step = seconds.rounded()
+guard step.isFinite, step >= 1, abs(step - seconds) <= seconds.ulp else {
+    fail("--step must represent a positive whole number of seconds")
+}
 
 @MainActor func presetSamples(_ name: String, target: Date, calendar: Calendar) -> [SleepSample] {
     func night(endingOn day: Date, onset: ClockTime, hours: Double) -> SleepSample {
@@ -97,22 +116,44 @@ guard let stepMinutes = Double(options["--step"] ?? "5"), stepMinutes > 0 else {
 }
 
 @MainActor func historySamples(_ path: String) -> [SleepSample] {
-    guard let text = try? String(contentsOfFile: path, encoding: .utf8) else { fail("cannot read \(path)") }
-    let parser = ISO8601DateFormatter()
-    return text.split(whereSeparator: \.isNewline).enumerated().compactMap { number, line in
-        let fields = line.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
-        guard fields.count >= 2, let start = parser.date(from: fields[0]), let end = parser.date(from: fields[1]) else {
-            if number == 0 { return nil }
-            fail("line \(number + 1): expected start,end in ISO 8601")
+    guard let text = try? String(contentsOfFile: path, encoding: .utf8) else { fail("cannot read history file") }
+    let parser = TimestampParser()
+    let columns = ["start", "end", "kind", "origin"]
+    var expectedWidth: Int?
+    var samples: [SleepSample] = []
+    for (index, line) in text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).enumerated() {
+        if line.allSatisfy(\.isWhitespace) { continue }
+        let fields = line.split(separator: ",", omittingEmptySubsequences: false)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+        let number = index + 1
+        guard (2...4).contains(fields.count), expectedWidth == nil || expectedWidth == fields.count else {
+            fail("Line \(number) needs start,end[,kind[,origin]] matching the header.")
+        }
+        if samples.isEmpty, expectedWidth == nil, fields.elementsEqual(columns.prefix(fields.count)) {
+            expectedWidth = fields.count
+            continue
+        }
+        guard let start = parser.instant(fields[0]), let end = parser.instant(fields[1]), start < end else {
+            fail("Line \(number) needs two increasing ISO 8601 timestamps with offsets.")
         }
         let kind: SleepSample.Kind = switch fields.count > 2 ? fields[2] : "asleep" {
         case "inBed": .inBed
         case "awake": .awake
-        default: .asleep
+        case "asleep": .asleep
+        default: fail("Line \(number) needs kind inBed, asleep or awake.")
         }
-        return SleepSample(start: start, end: end, kind: kind, source: "csv",
-                           origin: fields.count > 3 && fields[3] == "manual" ? .typed : .healthKit)
+        let origin = fields.count > 3 ? fields[3] : "healthKit"
+        guard origin == "manual" || origin == "healthKit" else {
+            fail("Line \(number) needs origin manual or healthKit.")
+        }
+        guard origin != "manual" || kind == .asleep else {
+            fail("Line \(number) needs asleep for a manual entry.")
+        }
+        samples.append(SleepSample(start: start, end: end, kind: kind, source: "csv",
+                                   origin: origin == "manual" ? .typed : .healthKit))
     }
+    guard !samples.isEmpty else { fail("No history intervals supplied.") }
+    return samples
 }
 
 if comparingVariants {
@@ -135,8 +176,8 @@ let input = AlertnessInput(sleep: episodes.flatMap(\.fragments), sleepNeedHours:
                            calendar: calendar)
 
 let dayStart = calendar.startOfDay(for: target)
-let dayEnd = calendar.date(byAdding: .day, value: 1, to: dayStart)!
-let curve = model.predict(input, from: dayStart, to: dayEnd.addingTimeInterval(-1), step: stepMinutes * 60)
+let dayEnd = calendar.dateInterval(of: .day, for: target)!.end
+let curve = model.predict(input, from: dayStart, to: dayEnd.addingTimeInterval(-1), step: step)
 
 let wake = days.last?.mainSleep.map(\.end).max() ?? schedule.wake.on(day: dayStart, in: calendar)!
 let bedtime = schedule.onset.nextOccurrence(atOrAfter: wake.addingTimeInterval(60), in: calendar)!
@@ -149,7 +190,7 @@ timeFormatter.formatOptions = [.withInternetDateTime]
 
 print("# schedule: onset \(schedule.onset) wake \(schedule.wake) mid-sleep \(schedule.midSleep)"
       + (schedule.isDefault ? " (default)" : " (\(schedule.daysUsed) days)")
-      + String(format: "; acrophase %.2f h; N %.1f h; brake %@; inertia %@", acrophase, need,
+      + String(format: "; acrophase %.2f h; N \(need) h; brake %@; inertia %@", acrophase,
                parameters.brakeEnabled ? "on" : "off", parameters.includeSleepInertia ? "on" : "off"))
 for event in events {
     let value = event.alertness.map { String(format: " A=%.2f", $0) } ?? ""
