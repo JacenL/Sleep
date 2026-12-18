@@ -1,8 +1,8 @@
 # Sleep research and product decisions
 
-Research as of December 16, 2026, with the phone tracking notes updated on
-December 18. [SCIENCE.md](SCIENCE.md) has the rules the app follows. This
-page has the evidence and checks behind them.
+Research as of December 16, 2026, with the phone tracking and SAFTE notes
+updated on December 18. [SCIENCE.md](SCIENCE.md) has the rules the app
+follows. This page has the evidence and checks behind them.
 
 ## What the checks establish
 
@@ -644,10 +644,57 @@ assumptions matters more than displaying additional clock precision.
 
 ## SAFTE review in progress
 
-[Hursh et al. (2004), equations 1–8](https://www.saftefast.com/_files/ugd/c8faa9_f15f93c5a92b4038af0a047e0d9098df.pdf) and the [authors’ technical overview](https://www.saftefast.com/_files/ugd/c8faa9_5015f3e812154cd4a7afcb667ea4b449.pdf) describe the following.
+**Step 1 decision (December 18). Hold implementation.** The original
+equations support some numerical checks. The rules for nonpositive sleep
+intensity and phase adjustment remain incomplete. The published week
+cannot yet serve as a golden test. Keep v1.
 
-- Confirmed for the original model. Capacity 2880, depletion 0.5 units per waking minute, sleep feedback 0.0026564 per minute, sleep propensity weight 0.55. Initial 24-hour phase 18:00, relative shift 3 hours and second harmonic weight 0.5. Effectiveness modulation uses 7 and 5 percentage points. Inertia starts at a maximum penalty of 5 points, with decay parameter 0.04 and a two-hour window.
-- Clarification. The original sleep intensity cap is 4.4 units per minute. The paper specifies five minutes of zero restoration after each arousal or awakening and a running average of awake time for phase adjustment. Equation 10 describes a revised capacity model with different feedback. Mixing versions would change the output.
+### Which equations?
+
+Checked the **original fixed-capacity** model in Hursh et al.,
+*Fatigue Models for Applied Research in Warfighting* (2004). Page numbers
+below refer to the [authors’ proof](https://www.saftefast.com/_files/ugd/c8faa9_f15f93c5a92b4038af0a047e0d9098df.pdf#page=3).
+Time `t` is in minutes, clock time `T` in hours, and `D = 2880 − R` is the
+reservoir deficit in units.
+
+| Source | Confirmed for the original model |
+| --- | --- |
+| p. 3, Eq. 1 | Capacity 2880. Wake consumes `0.5t` units, enough to empty a full reservoir in 96 hours. |
+| pp. 3–4, Eqs. 2–4 | Sleep adds `SI · t` at the current rate. Raw `SI = 0.0026564D − 0.55c` in units/min, capped above at 4.4. Recompute as the deficit changes. |
+| p. 4, Eq. 5 | For positive intensity at waking, `I = −5 exp(−0.04t / SI_wake)` for minutes 0 through 120 awake, then zero. |
+| pp. 4–5, Eq. 6 | `c = cos(2π(T − p)/24) + 0.5 cos(4π(T − p − 3)/24)`. Initial `p = 18:00`. |
+| p. 5, Eqs. 7–8 | Effectiveness in percent of baseline is `100R/2880 + (7 + 5D/2880)c + I`. |
+
+The [revision on p. 7, Eq. 10](https://www.saftefast.com/_files/ugd/c8faa9_f15f93c5a92b4038af0a047e0d9098df.pdf#page=7)
+changes capacity during sleep, increases feedback to 0.00312 and lowers
+the cap to 3.4. None of these changes enter the check below.
+
+### When does restoration resume?
+
+**Confirmed.** The [fragmentation paragraph before Eq. 5](https://www.saftefast.com/_files/ugd/c8faa9_f15f93c5a92b4038af0a047e0d9098df.pdf#page=4)
+starts the delay at the **end of wakefulness**. Each waking minute costs
+0.5 units. Each new sleep bout, including the first one and every return
+to sleep, starts with five minutes of zero restoration. On a minute grid
+the sixth minute can restore units. A long interruption cannot use up the
+delay while awake. The [earlier patent, Table 1 and the description of
+Fig. 14](https://patents.google.com/patent/US6579233B2/en) also separates
+waking depletion from this delay.
+
+**Unresolved at waking.** A bout shorter than five minutes ends during the
+delay. If its zero intensity feeds Eq. 5, that equation divides by zero.
+[Hursh and Balkin’s response, p. A58, “Sleep Inertia”](https://asma.kglmeridian.com/downloadpdf/view/journals/asem/75/3%3ASupplement/article-pA57.pdf#page=2)
+describes a constant initial penalty and intensity-dependent dissipation.
+It gives no rule for which intensity to pass in this case, or how to
+compute the subsequent decay.
+
+**Correction to the range stated beside Eq. 4.** With the printed Eq. 6
+parameters the extrema are `±3√3/4` (about ±1.299), beyond the ±1 in the
+prose. The derivative below gives both extrema. At full capacity and
+20:00 with the initial phase, raw intensity is **−0.714471 units/min**.
+Using that value would deplete the reservoir during sleep and make the
+magnitude of inertia grow with time awake. I found an upper cap only.
+The check refuses nonpositive rates outside the delay and nonpositive
+inputs to Eq. 5. It supplies no floor, substitute intensity or decay rule.
 
 ### Which phase algorithm?
 
@@ -664,9 +711,23 @@ delay or 2,160 minutes for an advance, tapering inside one hour.
 | Initial 24-hour phase | 17:00 | 18:00 |
 | Feedback per minute | 0.0026243 | 0.0026564 |
 
-The [2004 phase discussion](https://www.saftefast.com/_files/ugd/c8faa9_f15f93c5a92b4038af0a047e0d9098df.pdf#page=5)
-describes different adaptation speeds for travel and shift work. There
-is no basis here for transferring every patent setting to that version.
+The [2004 phase discussion, p. 5](https://www.saftefast.com/_files/ugd/c8faa9_f15f93c5a92b4038af0a047e0d9098df.pdf#page=5)
+confirms that a running average of when the subject is awake, relative
+to a reference zone, drives a new target. Travel takes about 1.5 days
+per hour of advance and one day per hour of delay. FAST uses location
+and sunlight to distinguish shift work, which can take up to 2.6 times
+as long. These are approximate speeds. The paper does not give the
+history initialization, eligible periods, weights, target offset or
+minute-by-minute update.
+
+There is a more specific [FAST interface patent application, Table 1 and
+¶¶0174–0178](https://patents.google.com/patent/US20030018242A1/en).
+It describes optional time multipliers of 1, 1.5, 2 and 2.67 based on
+the fraction of sleep in daylight adjusted for available darkness.
+Its defaults still match the patent column above. Neither the paper nor
+the [authors’ technical overview, p. 9](https://www.saftefast.com/_files/ugd/c8faa9_5015f3e812154cd4a7afcb667ea4b449.pdf#page=9)
+identifies that table or the earlier midpoint algorithm as the exact 2004
+rule. The script uses neither.
 
 ### A check that avoids guessing the sleep rules
 
@@ -696,17 +757,62 @@ constructed waking interval. The [authors' Figure 5](https://www.saftefast.com/_
 shows the same ordering. The exercise does not reproduce their starting
 conditions, establish personal event times or apply the app's threshold.
 
+### Can we reproduce the day-seven minimum?
+
+**No unique reproduction.** [“Equilibrium states”, p. 6](https://www.saftefast.com/_files/ugd/c8faa9_f15f93c5a92b4038af0a047e0d9098df.pdf#page=6)
+reports about 64% on day seven with four hours of sleep per day.
+[Hursh et al., SAE 2004-01-2151, pp. 6–7](https://www.saftefast.com/_files/ugd/c8faa9_268da50d76e046899749eaae105d4f7e.pdf#page=7)
+repeats the result. Neither passage specifies the four-hour window,
+initial reservoir and wake history, phase trajectory, day boundary or
+sampling of the minimum. The 19:00 acrophase and 23:00 start in Fig. 3
+of the first paper belong to total deprivation. [Patent Fig. 10](https://patents.google.com/patent/US6579233B2/en)
+uses one eight-hour night then six four-hour nights starting at midnight
+and reports about **60%**. Importing that schedule would conflate examples.
+
+Run the standalone [Python check](../Packages/SleepScience/Verification/check_safte.py)
+from the repository root. It uses only the standard library.
+
+```sh
+python3 Packages/SleepScience/Verification/check_safte.py
+```
+
+Twenty hours awake cost **600 units**. At equilibrium, a single four-hour
+bout must replace them in 235 active minutes, averaging **2.553191 units/min**.
+The 4.4 cap permits this. That balance alone cannot determine effectiveness.
+
+For a conditional check, count seven consecutive four-hour bouts each
+followed by 20 hours awake. Use the rate at each minute’s start and inspect
+waking minutes 0–1199 after bout seven. Restrict the calculation to paths
+within capacity with positive intensity after the delay and at waking.
+These conventions define the check. The authors’ exact run is unknown.
+
+| Check | Day-seven waking minimum, rounded |
+| --- | --- |
+| Allow any phase at each minute within the Eq. 6 range | Outer bounds of 32.379% to 76.252% |
+| Hold phase at 18:00 and repeat each of 1,440 possible sleep starts | Lower bounds range from 46.357% to 63.297%. Upper bounds range from 48.325% to 65.044%. |
+
+**How to read the bounds.** At the first wake, bound the reservoir below
+by restoring from empty and above by full capacity. Carry both limits
+forward. A minute of restoration preserves order in the starting level
+(slope `1 − 0.0026564` or 1 at the cap), and greater `c` reduces restoration.
+Without phase information, use opposite oscillator extremes for sleep
+and wake. Allow the full five-point penalty throughout the inertia window
+for the lower bound. Even the final waking sample bounds the minimum
+from above. The extremes need not be attainable together.
+
+For the fixed-phase check, evaluate intensity at the wake boundary and
+use Eq. 5 through minute 120. At fixed clock times a fuller reservoir
+raises effectiveness and reduces the intensity driving inertia, so the
+two initial limits also bracket each minimum. Report all starts together.
+No time, phase or parameter was selected by proximity to 64%. The number
+falls inside the outer bounds, which establishes neither the original
+inputs nor agreement with the authors’ curve.
+
 ### Still open
 
-- Verify handling of zero or negative intensity. At full capacity and
-  20:00 under the fixed phase above, equations 3 and 4 give about
-  −0.7145 units per minute before any lower bound. Equation 5 divides
-  by intensity. An upper cap alone cannot resolve this edge case.
-- Verify the timing of restoration after interruptions and the phase
-  behavior of the selected version. Then check its full example curves.
-  A useful independent target is the [reported minimum near 64% on
-  day seven with four hours of sleep](https://www.saftefast.com/_files/ugd/c8faa9_f15f93c5a92b4038af0a047e0d9098df.pdf#page=6).
-- Keep effectiveness separate from v1 alertness. A threshold of 7
-  and a prominence of 0.3 on the v1 scale have no established equivalent
-  in effectiveness points. The production model and settings are
-  unchanged. A full comparison and owner choice remain open.
+Before building, obtain a primary specification for the original model’s
+nonpositive intensity and phase updates, plus the example’s inputs and
+reference output. Recheck the week against that version. Keep effectiveness
+separate from v1 alertness. A threshold of 7 and a prominence of 0.3 on
+the v1 scale have no established equivalent in effectiveness points.
+The comparison and owner choice remain open.
