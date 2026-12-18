@@ -2,16 +2,39 @@
 
 ## Status and handoff (2026-12-18)
 
-M0 and M1 are on `main`. Work continues on `m2-data-layer`. A signed Release
-build of the redesign was installed over the existing iPhone app on
-December 18 with its data intact. The phone was locked, so it has not been
-opened there yet. The free signing profile expires on December 24.
+M0 and M1 are on `main`. Work continues on `m2-data-layer`. On December 18
+the redesign was installed on the iPhone and opened there. A signed Release
+build with the app-use change below followed the same day, with the entries
+unchanged. That build has not been opened on the phone yet. The free signing
+profile expires on December 24.
 
-**Next step:** the owner opens the redesign on the phone and reports what to
-change, then compares new nights with memory. M2 still needs the owner's
-assessment of new nights. The three-process equations
+**Next step:** the owner compares new nights with memory. M2 still needs
+that assessment. The three-process equations
 and parameters are unchanged. Answering the morning or evening question
 selects another published version of that model (SCIENCE.md section 4).
+
+### App use as a sign of being up (December 18)
+
+Approved by the owner. A detected night can't start before the last time the
+app was open that evening. SCIENCE.md section 3.1, "App use", has the rule and
+its limits, including why a check in the middle of the night is ignored.
+
+- `NightDetector.night(_:afterAppUse:…)` holds the rule. `AppEnvironment.noteUse`
+  records each time the app comes to the front or goes to the background, in a
+  new `AppUse` table. Launches that iOS makes in the background are ignored.
+- The detection rule version is unchanged, so earlier nights keep their times.
+- A private copy of the phone's database opened with the new table added, and
+  every stored night was unchanged.
+- The accessibility audit failed on the "Lower energy" label in daylight.
+  Earlier runs were at night, and the sky follows the clock. Measured contrast
+  was 9.7:1, but the guide labels are now brighter and the audit passes. It
+  always checks one day sky and one night sky. At 7:30 it still flags "Rested
+  peak", which meets 4.5:1 in `PaletteTests`.
+- The line under the sun also crossed that label after waking. It now stops
+  at the lower guide. The brighter labels are not in the build on the phone.
+- Checked on the final code: 125 science tests, 113 app tests and 5 UI tests.
+  The other 17 UI tests passed just before the two label changes.
+- Still open: whether it helps on real nights.
 
 ### Redesign of December 18
 
