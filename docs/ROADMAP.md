@@ -2,24 +2,41 @@
 
 ## Status and handoff (2026-12-18)
 
-M0 and M1 are on `main`. Work continues on `m2-data-layer`. A locally signed
-Debug build installed over the existing iPhone app and launched. M2 still
-needs the owner's assessment of new nights. The three-process equations
+M0 and M1 are on `main`. Work continues on `m2-data-layer`. A signed Release
+build of the redesign was installed over the existing iPhone app on
+December 18 with its data intact. The phone was locked, so it has not been
+opened there yet. The free signing profile expires on December 24.
+
+**Next step:** the owner opens the redesign on the phone and reports what to
+change, then compares new nights with memory. M2 still needs the owner's
+assessment of new nights. The three-process equations
 and parameters are unchanged. Answering the morning or evening question
 selects another published version of that model (SCIENCE.md section 4).
 
-### Nightly history and design update
+### Redesign of December 18
 
-- Sleep opens with the most recent night. Tap the lake scene to review
-  or edit it. Sleep history is also reachable from Insights with recent
-  data and from Your data. The Energy screen keeps the next event and
-  predicted curve together. Insights shows daily sleep including naps.
-- In Sleep → Sleep history, choose a preset or tap the dates to specify
-  any inclusive range through today. Tap a date to add or correct sleep.
-  The chart and CSV use the same records. Export CSV → Save or share CSV
-  → Save to Files opens a spreadsheet-ready file picker. Each row covers
-  a wake date. Filter on `night_status` to review estimates or gaps, and
-  average `night_hours` for overnight hours. See SCIENCE.md section 8.
+Asked for by the owner: sleeker, cosier, more personal, with better motion,
+plus a check of the history and spreadsheet export. DESIGN.md describes the
+result. No model, parameter, detection rule or stored data changed.
+
+- **Energy** opens on a sky that follows the clock, with the predicted curve
+  as a hill under it. Drag along the curve to read any moment. From wind-down
+  until waking, an optional Good night button logs bedtime and can be undone.
+- **Sleep** opens on last night under the moon at its real phase. Your nights
+  can be seen as a timeline, a month or a knitted blanket of up to a year.
+- **Sleep history** adds longest and shortest nights, and weekly or monthly
+  averages for long ranges. The old one-year view showed 30 nights at a time.
+- **Export** now defaults to eight plain columns that Numbers, Excel and
+  Google Sheets read as dates and numbers. It previews the rows, and can copy
+  them as a table to paste. Include every column gives the former file.
+- **Insights** adds the average night by day of the week.
+- **Settings** is one screen behind the gear on every tab. Sleep data was
+  split into Settings and Sleep log.
+- Debug builds accept `-tab sleep` and `-previewHour 14.5` for looking at a
+  screen or a time of day in the simulator.
+
+### Nightly history checks
+
 - Simulator checks use invented data. They cover a 1,097-date report,
   editing old entries, sleep interrupted at midnight, estimates,
   unknown nights, naps, zeros, source errors, leap day and both daylight
@@ -31,16 +48,17 @@ selects another published version of that model (SCIENCE.md section 4).
   afternoon for detection in the debug fixture. Before the synthetic
   wake time, the last night correctly remains undecided in live-clock
   tests. The detector itself uses the same rules.
-- The December 18 simulator runs covered 104 app tests, 120 science
-  tests and 20 UI tests. The first full run exposed two clock-dependent
-  failures and small chart targets. All three passed on targeted reruns
-  after fixes. The iPhone 17e run passed all 229 selected tests, including
-  chart selection, empty history, large type, the complete motion week
-  and CSV export. The iPhone 17 Pro main-screen accessibility audit passed
-  in light and dark appearances. The package tests passed separately.
-  Signed Debug and unsigned Release builds succeeded for physical iPhone.
-  Live Health sync, real sensor accuracy and spoken VoiceOver output
-  remain unverified.
+- The final December 18 code passed 122 science tests, 110 app tests and 22
+  UI tests, split between the iPhone 17 Pro and iPhone 17e simulators. After
+  that, two label positions changed. The app tests and the four UI tests
+  that cover them passed again.
+- The clipping audit flagged nearly every line on scrolled pages. It enlarges
+  the text, the page moves, and it compares old positions with new ones. The
+  test now lets the page settle with one pass and requires the next pass to be
+  clean. A planted cut-off label was still caught on the second pass.
+- Motion was checked on simulator recordings. Not checked: frame rate and
+  haptics on the phone, Reduce Motion on a recording, live Health sync,
+  opening the CSV in a spreadsheet app, and spoken VoiceOver output.
 
 ### Working now
 
@@ -51,9 +69,9 @@ selects another published version of that model (SCIENCE.md section 4).
 | M2 · Tracking | Motion and step logic with invented histories, automatic zeros, corrections, entry persistence, merging, permission fallback, Shortcuts actions and HealthKit read integration | Live sensor history, authorization, Shortcuts execution, HealthKit sync and background delivery |
 | M2b · Model choice | Compared 40 three-process scenarios. A restricted SAFTE calculation shows how a dip can emerge during continuous wake | Resolve the model version, phase adjustment and sleep rules before a full comparison |
 | M3 · Energy | Interactive predicted curve, actual model events with explanations, rested comparison, Forecast inputs and a seven-day sleep plan with weekday wake preferences | Time ranges only if justified |
-| M4 · Sleep | Nightly chart and CSV by wake date, debt contributions, timeline with usual times, any past month, day details with add, edit, delete and "I didn't sleep", a recalculated energy curve for past days | HealthKit stages, if a wearable is added |
+| M4 · Sleep | Nightly chart and CSV by wake date, debt contributions, timeline with usual times, any past month, the sleep blanket, day details with add, edit, delete and "I didn't sleep", a recalculated energy curve for past days | HealthKit stages, if a wearable is added |
 | M5 · Notifications | Optional local reminders, extra quiet hours, 48-hour schedule, rescheduling and a simulator delivery check | Physical-device delivery, multi-day renewal, Focus and travel |
-| M6 · Insights and settings | Daily average, median timing, regularity, optional phone comparison, alertness check-ins and clock-only comparison, nightly debt changes, four-step setup with the morning or evening question, target and allowance controls, CSV export and delete all, app icon | Live permission checks, VoiceOver on a real iPhone |
+| M6 · Insights and settings | Daily average, median timing, regularity, optional phone comparison, alertness check-ins and clock-only comparison, nightly debt changes, weekday averages, one Settings screen, four-step setup with the morning or evening question, target and allowance controls, CSV export and delete all, app icon | Live permission checks, VoiceOver on a real iPhone |
 
 ### Earlier verification through December 17
 

@@ -16,36 +16,49 @@
 
 ## Visual language
 
-- Mood: cosy and unhurried, like a bedroom at dusk. Warm cream in light
-  mode, deep plum in dark mode, rounded type everywhere.
-- Surfaces: one step lighter than the background, 24 pt corners, a soft warm
-  shadow in light mode and a faint top edge in dark mode. `Card` for cards,
-  `CozyList` for every list, `RowLinks` for grouped links.
-- **The sky** (`SkyScene.swift`) frames the energy curve. It follows the
-  local hour: dawn, day, dusk, night. On Energy the predicted curve is a
-  hill and the sun or moon sits on it at the current time. It is decorative
-  and always dark enough for white text. Stars stay clear of text.
-- Each tab has a soft colour wash behind its title that fades out.
+- Mood: cosy and unhurried, like a room with one lamp on. Warm paper grey
+  in light mode, blue-black in dark mode. Quiet surfaces, large figures and
+  very few colours. If a screen needs a second card style, cut content first.
+- Surfaces: flat, one step lighter than the background, 22 pt corners. A
+  hairline edge in dark mode and no shadows. `Card` for cards, `CozyList`
+  for lists, `RowLinks` for grouped links, `TabScreen` for the three tabs.
+- **The sky** (`Sky.swift`) is the app's one piece of scenery. It runs edge
+  to edge at the top of Energy and Sleep and blends continuously through
+  the day, so 18:10 and 18:40 look different. It is always dark enough for
+  white text (`PaletteTests` checks every half hour).
+- **The moon** is drawn at its real phase for the date, from Meeus's mean
+  new moon (`MoonPhase.swift` in the science package). It is scenery. The
+  app makes no claim that the moon affects sleep.
 - Two data hues only, defined once in `DesignSystem/Palette.swift` as asset
   colours with light and dark variants:
-  - **Sleep**: indigo/violet family.
-  - **Energy**: warm amber at high alertness shading to a cool desaturated
-    blue at low alertness. This one gradient is reused everywhere energy
-    appears (curve fill, ring, calendar tint) so the mapping is learned once.
+  - **Sleep**: blue.
+  - **Energy**: amber at high alertness shading to a cool blue at low
+    alertness. The curve uses the same gradient everywhere, by height.
+- The main button is ink on paper (`Palette.ink`), not the accent colour.
+  One per screen at most.
 - Text: primary from the system label colour. Secondary text uses
   `Palette.secondaryText`, because the system secondary label measures
   about 3.4:1 on a light surface. Check 4.5:1 contrast for all text and
   3:1 for chart marks against their surface (`PaletteTests`). One
   exception: section headers and footers in system lists keep the system
   grey, which darkens with the Increase Contrast setting.
-- Controls and links use the violet accent, set at the root.
-- App icon: a night bar and the energy curve that follows it, with dark and
-  tinted versions. `swift Tools/make_icon.swift` redraws all three.
-- Type: SF Pro Rounded, including navigation titles. Large numerals use
-  monospaced digits so values do not jitter as they update.
-- Spacing on a 4 pt grid; 16 pt screen margins; 16 pt between cards.
-- Motion: charts draw in once on first appearance (about 0.5 s); value
-  changes use numeric text transitions. Respect Reduce Motion.
+- Controls and links use the blue accent, set at the root.
+- App icon: the predicted curve as a hill with the moon on its peak, with
+  dark and tinted versions. `swift Tools/make_icon.swift` redraws all three.
+- Type: SF Pro for words, SF Pro Rounded for figures only. Large figures
+  use monospaced digits so values do not jitter, with small units beside
+  them (`DurationText`).
+- Spacing on a 4 pt grid; 16 pt screen margins; 12 pt between cards.
+- Motion explains something or is left out. The curve draws from waking to
+  bedtime and carries the sun along it. Bars grow from their start time. The
+  blanket knits itself from the first night up. Each plays once. Dragging
+  along the curve moves the sun, the sky and the headline together. Pressed
+  cards give slightly. Selections have a light haptic. Reduce Motion shows
+  the finished state at once and stops the stars twinkling. Check motion on a
+  recording (`simctl io recordVideo`), since stills hide most faults.
+- The bar title steps aside while a hero slides behind it, and takes the
+  page's own colours once the hero is gone. The sky is drawn from the first
+  frame, before any data has loaded.
 - Never encode meaning by colour alone: peaks and dips also get a symbol
   and a label.
 
@@ -54,12 +67,17 @@
 - Recorded sleep from manual entries or Health asleep samples uses a solid
   bar with the source available in the day detail.
 - All points on the energy curve are model predictions, including past
-  points. Use a dotted line and mark the current time separately.
+  points. They are always a line over a sky, and recorded sleep is always a
+  bar, so the two cannot be confused. The sun or moon marks the current time.
+  What is left of the day is brighter than what has passed.
 - The curve runs from the published sleepiness level to the rested peak, not
   from zero, so both ends are always labelled on the chart.
 - Forecast inputs show the exact simulated dates, estimated intervals,
   automatic zeros and assumed nights. The default schedule is labeled.
-- Estimated sleep (in-bed only, see SCIENCE.md section 3): hatched bar.
+- Estimated sleep (in-bed only, see SCIENCE.md section 3): hatched bar when
+  estimates and recordings appear together. When every bar is an estimate,
+  as on a phone-only log, hatching tells you nothing, so bars are solid and
+  one caption says they are all estimates.
 - Low-confidence output (under 14 days of data): a small "Limited data"
   caption on the card. Do not hide the chart.
 
@@ -75,45 +93,38 @@ informed the date range controls and the path from an overview to one
 night. All illustrations, layouts and wording are original. SCIENCE.md
 defines the calculations and limits on what we can claim.
 
-Tab bar: **Energy**, **Sleep**, **Insights**. Settings is reached from a
-toolbar button on Energy.
+Tab bar: **Energy**, **Sleep**, **Insights**. The gear on every tab opens
+**Settings**, the only place for options.
 
 ### Sleep plan
 
-Energy and Insights both link to a seven-day plan, including with no
-history. Label both the bed and wake dates so late nights are clear.
+Energy links to a seven-day plan, including with no history. Label both the bed and wake dates so late nights are clear.
 Ask whether to follow recent wake times or choose a recurring wake time.
 Offer optional exceptions by wake weekday. Let the owner preview the week
 before saving. The nightly target and fall-asleep allowance are shared
-with Sleep data. Keep planned times distinct from the predicted curve
+with Settings. Keep planned times distinct from the predicted curve
 and from actual sleep. The planner never writes a sleep entry.
 
 ### Energy (home)
 
 Top to bottom:
 
-1. **State line**: the current zone and what comes next, in words:
-   "Morning peak · until about 11:50" then "Afternoon dip from about
-   13:30". This is the first thing read.
-2. **Energy schedule** (the centrepiece): the predicted curve from today's
-   wake time to tonight's habitual bedtime, extended lightly into the
-   night. The curve is divided into its zones, each a labelled segment
-   with a start time on the axis. A vertical "now" rule. Last night's
-   sleep is a sleep-hued band at the left edge. Scrubbing shows time,
-   zone and value. No y-axis numbers; two faint guides, "rested peak" and
-   "low".
-3. **Zone list**: one row per zone in time order, each with a symbol, a
-   name, its time range and one plain line of meaning ("Good window for
-   demanding work"). Past zones are dimmed, the current one highlighted,
-   upcoming ones show a countdown. Tapping a row opens a short
-   explanation with its source.
-4. **Two figures**: now, and today's capacity (per SCIENCE.md section 6 or
-   its M2b replacement), each with an info button.
-5. **Last night line**: one quiet line stating what was recorded and how,
-   with an Edit link: "Last night: 23:40 to 07:10 · detected from phone
-   motion · Edit", or "No sleep detected last night · Edit", or "Last
-   night unknown, using your usual night · Add". It never asks a question
-   and never blocks the screen.
+1. **The sky** holds one answer: what comes next, when, and how long until
+   then. Before waking it says when the day starts. Under it is the
+   predicted curve from waking to bedtime, with the sun or moon at the
+   current time, then two figures: now, and today's predicted peak. Drag
+   sideways along the curve and the headline becomes that moment. Vertical
+   drags still scroll. There are no axis numbers, only two labelled guides.
+2. **Good night** appears from wind-down until waking. It is optional and
+   can be undone. It says you were still up until then (SCIENCE.md 3.1).
+3. **Today's schedule**: one row per event in time order, like a timetable.
+   Past rows step back, and the next one has a filled stop and a countdown.
+   Tapping a row opens a short explanation with its source.
+4. **Sleep plan** for the next night.
+5. **Last night**: one line with the times, which opens the night for
+   editing. If the night is unknown it says the usual one is assumed. It
+   never asks a question.
+6. **Forecast inputs** and the method.
 
 The zones shown are exactly those the chosen model emits (SCIENCE.md
 section 7). If the model produces only a daily peak and a wind-down, the
@@ -125,32 +136,32 @@ sleep anywhere in the app.
 
 ### Sleep
 
-1. **Last night** leads with overnight duration, first bedtime and last
-   wake. Identify estimates in the source line. If today has no known
-   night, date the latest available night. Tap to review or edit it.
-   The lakeside illustration is decorative and carries no sleep data.
-2. **Sleep history** opens a log by wake date and a single CSV export.
-   Keep this link available even if all entries are older than the
-   dashboard window. Offer 7, 30 and 90 days, one year, and any custom
-   range through today. Show the average overnight duration, coverage,
-   estimate count and individual nights grouped by month, newest first.
-   Each row opens the same day editor as Timeline. Allow chart selection
-   and horizontal browsing over long ranges.
-3. **Estimated sleep debt** retains its 14-day trend and target. Its
-   info button opens nightly contributions. Follow with Timeline | Month.
-4. **Timeline** (default): one row per day, newest first. Each row is a
-   horizontal axis running from local noon to local noon. Scale bars and
-   the midnight guide by elapsed time, including on short and long days.
-   Draw sleep episodes as rounded bars in the sleep hue, naps included.
-   Duration at the row's right edge. A shaded band marks the usual night
-   so irregularity is visible at a glance. This is
-   the "daily map". A detected no-sleep night is an explicit "No sleep"
-   row, visually distinct from a night with no data.
-5. **Month**: calendar grid. Each day cell holds a filled circle whose fill
-   level is sleep relative to need (full at or above need), with the
-   duration beneath. Go back through any past month, loaded when shown.
-   Month and Timeline round to the same nearest minute.
-   Days with no data are an empty outline, never zero.
+1. **Last night**, under the night sky: overnight duration, the target,
+   bedtime and wake time, and one line naming the source. If today has no
+   known night, show the latest one with its date. Tap to review or edit.
+2. **Your nights**, one card with three views. The last one used is
+   remembered.
+   - **Timeline**: one row per day, newest first, over a clock axis cut to
+     the nights shown. Scale by elapsed time, including on short and long
+     days. A shaded band marks the usual night. A detected no-sleep night
+     says so and looks different from a night with no data.
+   - **Month**: a ring per day, full at or above the target, with the
+     duration beneath. Go back through any past month. Month and Timeline
+     round to the same nearest minute. No data is an empty outline.
+   - **Blanket**: every night as one knitted row, newest at the top, for up
+     to a year. The shape is when, the yarn is how long (SCIENCE.md section
+     8). Missing nights stay as plain knitting. Tap a row to name the night
+     and open it. Share it as a picture.
+3. **Sleep history** shows the week's average and opens every night. Offer
+   7, 30 and 90 days, one year, and any custom range through today. Show the
+   average, coverage, longest and shortest nights, and the nights grouped by
+   month, newest first. Use one bar per night up to 45 nights, then one per
+   week, then one per month. Keep this link even when the log is empty.
+4. **Export** previews the last rows as they will look in a spreadsheet,
+   then offers a CSV or a copy to paste. The default has eight plain columns.
+   A switch adds the rest. Say that the file holds private data.
+5. **Estimated sleep debt** has its 14-day trend. Its info button opens
+   nightly contributions.
 6. Tapping a day opens **Day detail**: that night's episodes (with stages
    if HealthKit supplied them, attributed to the source), its origin line,
    an estimated energy curve for that day, and edit/add/delete. The app
@@ -158,12 +169,10 @@ sleep anywhere in the app.
    current log and settings using nothing later than that day, and the
    screen says so. Leave out wind-down, because the plan in force on a past
    day isn't stored either.
-7. A "+" toolbar button adds a night or nap by hand. A secondary "Going to
-   sleep" / "I'm awake" control lives here for users who want to log
-   explicitly; it shares its logic with the Shortcuts actions.
+7. A "+" toolbar button adds a night or nap by hand.
 
 Estimated nights (automation-logged or motion-detected) carry the
-"estimated" hatching and an origin line: "Detected from phone motion ·
+"estimated" treatment above and an origin line: "Detected from phone motion ·
 time in bed" or "Logged by automation · time in bed". Wording for
 detection is always "detected from phone motion", never "you slept" or
 "sleep detected" as a claim.
@@ -175,8 +184,10 @@ detection is always "detected from phone motion", never "you slept" or
   Keep the check-in above the chart if Open on Insights is enabled.
   Show the median bedtime and wake time separately, matching the habitual
   schedule calculation. Those nights may span more than 14 calendar days.
+- Regularity index with a one-sentence explanation, on a plain 0 to 100
+  ruler with no zones, because no cutoff is established.
+- Average night by day of the week, once every weekday has two nights.
 - Sleep debt over time (line), with nightly surplus/deficit bars beneath.
-- Regularity index with a one-sentence explanation.
 - **How this is calculated**: plain-language description of the model,
   the debt ledger, the percentage convention, the limitations, and the
   reference list from SCIENCE.md. Linked from every info button in the app.
@@ -196,7 +207,7 @@ limitations and sources accessible from the form and report.
 
 ### Check phone estimates
 
-Insights links to an optional diary comparison. Enter independent notes
+Settings links to an optional diary comparison. Enter independent notes
 before showing the reconstructed estimate. The report separates missing
 history and disagreements about zero sleep from timing errors. Keep
 comparisons local and separate from the sleep log. Editing the diary
@@ -212,12 +223,17 @@ change the active detector.
 
 ### Settings
 
-Sleep need (stepper, 15-minute steps, with the guidance ranges shown),
-notification toggles per event type plus quiet hours, data sources
-(HealthKit status, link to the Health app's permissions), **Automatic
-tracking** (see below), export data as CSV, delete all data.
+Sections in order: **Tracking** (Motion & Fitness and Health status, with a
+way to fix each), **Going to sleep**, **You** (target, time to fall asleep,
+Personalize sleep), **Reminders**, **Your data** (Sleep history, Sleep log,
+Export or delete data) and **How it works**. Each section has one short
+footer at most.
 
-**Your data** opens from Sleep data. Sleep history exports one row per
+**Sleep log** lists hand entries and every day as stored, with add, edit and
+"No sleep last night". It is for checking records. Sleep history is for
+reading them.
+
+**Export or delete data** opens from Settings. Sleep history exports one row per
 date using the same merged records as the screen, including available
 Health data. Show the row count and a privacy notice before opening the
 system share sheet. The separate raw CSVs for the sleep log, check-ins
@@ -226,7 +242,7 @@ Deleting everything needs a second,
 differently worded button. It also resets settings, the plan and reminders,
 and says that past nights stay empty and Health is untouched.
 
-**Reminders** opens from Insights or Sleep data. Every event starts off.
+**Reminders** opens from Settings. Every event starts off.
 Only saving an enabled event can open the notification prompt. The three
 less common events sit under Other predicted events. Optional extra quiet
 hours use the same local time controls as the weekly plan. Show the saved
@@ -246,7 +262,7 @@ bedtime and wake-up logged at the exact moment.
 ### Onboarding
 
 Personalize sleep opens by itself once, on the first launch. After that it
-opens from the empty state or Insights. It is optional and repeatable, and
+opens from the empty state or Settings. It is optional and repeatable, and
 shows which of its four steps you are on. Ask only questions that change
 the plan or the forecast and have a source (SCIENCE.md section 4). Choose a usual wake time while the planner learns, or a
 fixed wake time. Add exceptions by weekday. The second page asks whether
@@ -255,9 +271,9 @@ third asks how long you sleep when free to, and how long you take to fall
 asleep, and previews the next night. Only Save commits these choices.
 
 The fourth page offers Motion & Fitness and Health independently. Opening
-the app, skipping setup or visiting Sleep data never triggers the Motion
+the app, skipping setup or visiting Settings never triggers the Motion
 prompt. Access requests are user initiated. Logging by hand stays available
-with both sources off. The same controls remain available in Sleep data.
+with both sources off. The same controls remain available in Settings.
 Notification permission is separate, in Reminders.
 
 ## Copy rules
@@ -273,5 +289,6 @@ Notification permission is separate, in Reminders.
 ## Accessibility
 
 Dynamic Type to the largest accessibility sizes without truncating key
-numbers; VoiceOver labels and audio-graph descriptors on every chart;
+numbers. Labels inside a chart stop growing at XL, where they would collide,
+so every value in a chart must also appear as ordinary text nearby; VoiceOver labels and audio-graph descriptors on every chart;
 minimum 44 pt touch targets; Reduce Motion and Increase Contrast honoured.

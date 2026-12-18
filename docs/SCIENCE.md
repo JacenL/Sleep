@@ -715,6 +715,39 @@ Read through the fragment join gap before assigning wake dates.
 `source_read_status` describes read failures only. A successful Health
 query cannot distinguish absent data from denied permission.
 
+The export has two forms from the same rows. The default spreadsheet has
+eight columns: date, weekday, hours slept, bedtime, wake time, nap hours,
+night status and source. Its times are local clock times without an offset,
+because spreadsheets read those as dates. Subtracting them is therefore
+wrong by an hour on a clock-change night, while hours slept is elapsed time
+and stays right. Hours have two decimals. **Include every column** writes the
+full form described above.
+
+**Longer ranges.** The history chart shows one bar per night up to 45 nights,
+the mean night in each calendar week up to 189, and in each calendar month
+beyond that. Each is the same mean as the headline average over the known
+nights inside it. Weeks or months with no known night have no bar. These
+ranges are display choices.
+
+**By day of the week.** The mean night for each wake weekday over the loaded
+days. It is shown only when all seven weekdays have at least two known
+nights. That minimum is a convention. It prevents a single night from
+standing for a weekday and does not make the averages precise. Say nothing
+about causes or about differences being meaningful.
+
+**Sleep blanket.** A picture of the same merged main sleep. Each row spans
+first to last sleep on an elapsed-hours axis, with gaps left open, and naps
+left out. Yarn changes at 5, 6, 7 and 8 hours for everyone. The steps are a
+drawing choice (`DisplayConventions.blanketHourSteps`). They are not
+thresholds for good or bad sleep and do not depend on the target.
+
+**Moon phase.** Scenery only. The phase shown is the fraction of the way
+between successive mean new moons in Meeus, *Astronomical Algorithms*
+(2nd ed., 1998), equation 49.1, without the periodic corrections. The mean
+phase can differ from the true phase by up to about 14 hours, which is not
+visible at this size. It enters no calculation, and the app makes no claim
+about the moon and sleep.
+
 ### 8.1 Optional diary comparisons
 
 The validation unit is a user-selected night. The in-app check compares
