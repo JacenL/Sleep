@@ -11,10 +11,11 @@ struct SleepView: View {
     var body: some View {
         ScreenScaffold(title: "Sleep") {
             if let data = dashboard.snapshot {
-                if !data.recorded.isEmpty {
-                    DebtCard(ledger: data.ledger)
+                if let latest = data.days.last(where: \.hasNightData) ?? data.days.last(where: \.hasData) {
+                    SleepCover(day: latest, isToday: latest.day == data.days.last?.day)
                 } else { EmptyHistory() }
-                if let day = data.days.last, day.hasData { NightCard(day: day, need: data.ledger.sleepNeedHours) }
+                Card(padding: 16) { NightlyHistoryLink() }
+                if !data.recorded.isEmpty { DebtCard(ledger: data.ledger) }
                 if data.days.contains(where: \.hasData) {
                     Picker("History", selection: $month) {
                         Text("Timeline").tag(false)
@@ -60,6 +61,66 @@ struct SleepView: View {
         .alert("Couldn’t save", isPresented: .constant(error != nil)) {
             Button("OK") { error = nil }
         } message: { Text(error ?? "") }
+    }
+}
+
+private struct SleepCover: View {
+    @Environment(Dashboard.self) private var dashboard
+    @Environment(\.dynamicTypeSize) private var type
+    let day: SleepDay
+    let isToday: Bool
+
+    var body: some View {
+        let night = NightSummary(day: day)
+        NavigationLink {
+            DayDetailView(model: DayDetailModel(record: day, environment: dashboard.environment))
+        } label: {
+            VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        Text(isToday ? "Last night" : "Latest · " + Formatting.day(day.day)).font(.headline)
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.footnote.bold())
+                    }
+                    Spacer(minLength: 12)
+                    if let duration = night.duration {
+                        Text(Formatting.duration(duration))
+                            .font(.system(.largeTitle, design: .rounded, weight: .bold)).monospacedDigit()
+                            .contentTransition(.numericText())
+                    } else {
+                        Text("No night recorded").font(.title2.bold())
+                    }
+                    if let bed = night.firstBed, let rise = night.lastWake {
+                        Text(Formatting.time(bed) + " – " + Formatting.time(rise))
+                            .font(.subheadline.weight(.medium).monospacedDigit())
+                    }
+                    Spacer(minLength: 12)
+                }
+                .padding(.horizontal, 20).padding(.vertical, 18)
+                .frame(maxWidth: .infinity, minHeight: 180, alignment: .leading)
+                .background {
+                    MoonLake()
+                        .overlay(Color(hex: 0x121732).opacity(type > .large ? 0.62 : 0))
+                }
+                HStack(spacing: 8) {
+                    Image(systemName: day.noSleepDetected || day.mainSleep.contains { $0.origins.contains(.motionDetected) }
+                          ? "iphone" : "moon.stars")
+                    if day.mainSleep.isEmpty {
+                        Text(day.noSleepMarked ? day.nightStatus : "Add a sleep entry")
+                    } else {
+                        Text(night.estimated ? "Estimated time in bed · " + night.source : night.source)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .font(.footnote.weight(.medium)).foregroundStyle(Color(hex: 0xDFDFF9))
+                .padding(.horizontal, 20).padding(.bottom, 16).padding(.top, 6)
+                .background(Color(hex: 0x141A38))
+            }
+            .foregroundStyle(.white).multilineTextAlignment(.leading)
+            .clipShape(.rect(cornerRadius: Spacing.cardCornerRadius, style: .continuous))
+        }
+        .buttonStyle(PressableStyle())
+        .accessibilityHint("Review or edit this night")
     }
 }
 
@@ -155,10 +216,18 @@ struct DebtCard: View {
                             .frame(minWidth: 44, minHeight: 44, alignment: .trailing).contentShape(Rectangle())
                     }
                 }.padding(.vertical, -8)
-                Text(Formatting.duration(ledger.balanceHours * 3600)).font(Typography.largeNumeral)
+                let compact = !showsChanges && size <= .large
+                HStack(spacing: 14) {
+                    Text(Formatting.duration(ledger.balanceHours * 3600)).font(Typography.largeNumeral)
+                        .layoutPriority(1)
+                    if compact {
+                        Spacer(minLength: 0)
+                        trend.frame(maxWidth: 116)
+                    }
+                }
                 Text("over \(ledger.entries.count - ledger.daysWithoutData) of the last 14 nights · \(Formatting.duration(ledger.sleepNeedHours * 3600)) target")
                     .font(.subheadline).foregroundStyle(Palette.secondaryText)
-                trend.padding(.top, Spacing.s)
+                if !compact { trend.padding(.top, Spacing.s) }
                 if showsChanges { NightlyChanges(ledger: ledger) }
                 if ledger.entries.contains(where: \.noSleepDetected) {
                     Label("Includes automatic zero-sleep estimates", systemImage: "iphone").font(.footnote)
@@ -187,13 +256,17 @@ struct DebtCard: View {
         }
         .chartYAxis(.hidden)
         .chartXAxis {
-            if !size.isAccessibilitySize {
+            if !size.isAccessibilitySize && (showsChanges || size > .large) {
                 AxisMarks(values: .automatic(desiredCount: 3)) { _ in
                     AxisValueLabel(format: .dateTime.day().month(.abbreviated)).foregroundStyle(Palette.secondaryText)
                 }
             }
         }
-        .frame(height: 104)
+        .frame(height: showsChanges || size > .large ? 104 : 44)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Sleep debt trend")
+        .accessibilityValue(Formatting.duration(ledger.balanceHours * 3600))
+        .accessibilityHint("Open Nightly changes for individual nights.")
         .accessibilityChartDescriptor(DebtAudioGraph(ledger: ledger))
     }
 }

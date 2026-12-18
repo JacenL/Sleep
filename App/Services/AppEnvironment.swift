@@ -26,8 +26,17 @@ final class AppEnvironment {
             if UserDefaults.standard.bool(forKey: "sampleCheckIns") { return .previewWithCheckIns() }
             return .preview(history)
         }
-        // `-fakeMotion YES` runs a fresh, in-memory install on an invented week of phone motion, since the
-        // simulator has no motion hardware.
+        // A week that must have all seven decisions cannot end at the
+        // wall clock. At 2 am the fixture's final sleeper is still in bed.
+        if UserDefaults.standard.bool(forKey: "completedMotionWeek") {
+            let calendar = Calendar.current
+            let end = calendar.date(bySettingHour: 16, minute: 0, second: 0, of: .now)!
+            let environment = AppEnvironment(container: Persistence.inMemory(), healthKit: nil,
+                motion: FakeMotionHistoryProvider.sampleWeek(endingAt: end, calendar: calendar))
+            environment.fixtureDetectionTime = end
+            return environment
+        }
+        // Other simulator scenarios exercise detection up to the actual time.
         if UserDefaults.standard.bool(forKey: "fakeMotion") {
             return AppEnvironment(container: Persistence.inMemory(), healthKit: nil,
                                   motion: FakeMotionHistoryProvider.sampleWeek(endingAt: .now, calendar: .current))
@@ -45,6 +54,9 @@ final class AppEnvironment {
     let combined: CombinedSleepStore
     let reminders: NotificationScheduler
     private var detectionInProgress: Task<Void, Error>?
+    #if DEBUG
+    private var fixtureDetectionTime: Date?
+    #endif
 
     init(container: ModelContainer, healthKit: HealthKitSleepStore?, motion: any MotionHistoryProvider,
          extraStores: [any SleepStore] = [], reminders: NotificationScheduler = NotificationScheduler()) {
@@ -67,6 +79,9 @@ final class AppEnvironment {
 
     /// Discards stale bedtimes and resolves every recent night from motion history. Safe to call often.
     func runDetection(now: Date = .now, calendar: Calendar = .current) async throws {
+        #if DEBUG
+        let now = fixtureDetectionTime ?? now
+        #endif
         try manual.discardStaleOpenEntries(now: now)
         guard motion.mayRead else { return }
         // Dismissing a permission sheet can resume the app while setup is

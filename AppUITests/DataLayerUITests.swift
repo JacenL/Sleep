@@ -49,7 +49,7 @@ final class DataLayerUITests: XCTestCase {
     @MainActor
     func testFreshInstallResolvesThePastWeek() {
         let app = XCUIApplication()
-        app.launchArguments = ["-fakeMotion", "YES"]
+        app.launchArguments = ["-completedMotionWeek", "YES"]
         app.launch()
         openDataScreen(app)
         // Six detected nights and one detected all-nighter: the whole week resolved.
@@ -144,6 +144,90 @@ final class DataLayerUITests: XCTestCase {
     }
 
     @MainActor
+    func testNightlyHistoryAndCSV() {
+        let app = XCUIApplication()
+        for appearance in ["light", "dark"] {
+            app.launchArguments = ["-fixture", "irregular", "-previewDark", appearance == "dark" ? "YES" : "NO"]
+            app.launch()
+            XCTAssertTrue(app.staticTexts["Predicted peak"].waitForExistence(timeout: 8))
+            keepScreenshot(app, named: "home-" + appearance)
+            app.tabBars.buttons["Insights"].tap()
+            XCTAssertTrue(app.staticTexts["Average sleep"].waitForExistence(timeout: 5))
+            keepScreenshot(app, named: "trends-" + appearance)
+            app.tabBars.buttons["Sleep"].tap()
+            let link = app.buttons["Sleep history"].firstMatch
+            XCTAssertTrue(link.waitForExistence(timeout: 5))
+            keepScreenshot(app, named: "cover-" + appearance)
+            link.tap()
+            XCTAssertTrue(app.staticTexts["Average night"].waitForExistence(timeout: 6))
+            keepScreenshot(app, named: "history-" + appearance)
+            app.buttons["7D"].tap()
+            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '7 of 7 nights'")).firstMatch.waitForExistence(timeout: 6))
+            app.buttons["export-nights"].tap()
+            XCTAssertTrue(app.navigationBars["Export nights"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["Save or share CSV"].exists)
+            keepScreenshot(app, named: "csv-" + appearance)
+            if appearance == "dark" {
+                app.buttons["Save or share CSV"].tap()
+                let save = app.cells["Save to Files"].firstMatch
+                XCTAssertTrue(save.waitForExistence(timeout: 8))
+                keepScreenshot(app, named: "system-share")
+                save.tap()
+                XCTAssertTrue(app.buttons["Save"].waitForExistence(timeout: 8))
+                keepScreenshot(app, named: "system-files")
+            } else {
+                app.buttons["Done"].tap()
+                app.buttons["Custom"].tap()
+                XCTAssertTrue(app.navigationBars["Choose dates"].waitForExistence(timeout: 5))
+                app.buttons["Apply"].tap()
+                XCTAssertTrue(app.staticTexts["Average night"].waitForExistence(timeout: 5))
+                app.buttons["1Y"].tap()
+                XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'of 365 nights' OR label CONTAINS 'of 366 nights'")).firstMatch.waitForExistence(timeout: 8))
+                keepScreenshot(app, named: "year")
+            }
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func testBrowseNightsAndFillAnEmptyLog() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-fixture", "irregular"]
+        app.launch()
+        app.tabBars.buttons["Sleep"].tap()
+        app.buttons["Sleep history"].firstMatch.tap()
+        let chart = app.descendants(matching: .any).matching(identifier: "night-bars").firstMatch
+        XCTAssertTrue(chart.waitForExistence(timeout: 8))
+        chart.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.65)).tap()
+        let clear = app.buttons["Clear selection"].firstMatch
+        XCTAssertTrue(clear.waitForExistence(timeout: 5))
+        keepScreenshot(app, named: "selected-night")
+        for audit: XCUIAccessibilityAuditType in [.hitRegion, .sufficientElementDescription, .trait] {
+            try app.performAccessibilityAudit(for: audit)
+        }
+        clear.tap()
+        XCTAssertTrue(clear.waitForNonExistence(timeout: 4))
+        app.terminate()
+
+        app.launchArguments = ["-fixture", "empty"]
+        app.launch()
+        app.tabBars.buttons["Sleep"].tap()
+        app.buttons["Sleep history"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["No nights recorded"].waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["export-nights"].isEnabled)
+        keepScreenshot(app, named: "empty-archive")
+        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'day-'")).element(boundBy: 1)
+        row.tap()
+        app.buttons["Add sleep or a nap"].tap()
+        app.navigationBars["Add sleep"].buttons["Save"].tap()
+        XCTAssertTrue(app.buttons["day-entry"].firstMatch.waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Average night"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["export-nights"].isEnabled)
+        keepScreenshot(app, named: "one-night")
+    }
+
+    @MainActor
     func testDayDetailEditing() {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "irregular", "-previewDark", "YES"]
@@ -171,7 +255,7 @@ final class DataLayerUITests: XCTestCase {
     @MainActor
     func testExportAndDeleteAllData() {
         let app = XCUIApplication()
-        app.launchArguments = ["-fakeMotion", "YES"]
+        app.launchArguments = ["-completedMotionWeek", "YES"]
         app.launch()
         openDataScreen(app)
         waitForEntryCount(app, 6)
@@ -184,6 +268,10 @@ final class DataLayerUITests: XCTestCase {
         // Six nights and one automatic zero.
         XCTAssertTrue(app.staticTexts["7 rows"].waitForExistence(timeout: 5))
         keepScreenshot(app, named: "your-data")
+        app.buttons["Sleep history"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Average night"].waitForExistence(timeout: 6))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Your data"].waitForExistence(timeout: 5))
         app.buttons["Delete all data"].tap()
         XCTAssertTrue(app.staticTexts["Delete everything Sleep has stored?"].waitForExistence(timeout: 5))
         keepScreenshot(app, named: "your-data-confirm")
@@ -219,6 +307,9 @@ final class DataLayerUITests: XCTestCase {
         app.tabBars.buttons["Sleep"].tap()
         XCTAssertTrue(app.staticTexts["Estimated sleep debt"].waitForExistence(timeout: 5))
         keepScreenshot(app, named: "largeSleep")
+        app.buttons["Sleep history"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Average night"].waitForExistence(timeout: 6))
+        keepScreenshot(app, named: "large-history")
     }
 
     @MainActor

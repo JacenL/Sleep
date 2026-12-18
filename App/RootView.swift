@@ -178,7 +178,7 @@ struct EmptyHistory: View {
         } else {
             Card {
                 VStack(alignment: .leading, spacing: 16) {
-                    SkyBackground(moment: .night, keepsTextClear: false).overlay { SkyMarker(moment: .night).scaleEffect(1.8) }
+                    MoonLake()
                         .frame(height: 130).clipShape(.rect(cornerRadius: 20, style: .continuous))
                     Text("Start with last night").font(.title2.bold())
                     Text("Allow Motion & Fitness for automatic estimates, connect Health, or enter your sleep by hand. Your history stays on this iPhone.")

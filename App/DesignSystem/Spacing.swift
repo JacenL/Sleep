@@ -11,5 +11,5 @@ enum Spacing {
     static let screenMargin: CGFloat = 16
     static let cardGap: CGFloat = 16
     static let card: CGFloat = 20
-    static let cardCornerRadius: CGFloat = 28
+    static let cardCornerRadius: CGFloat = 24
 }

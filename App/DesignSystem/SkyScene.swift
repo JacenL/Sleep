@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The app's one illustration: a sky that follows the local time of day. Decorative only. It carries no data, and
+/// The sky follows the local time of day. Decorative only. It carries no data, and
 /// it stays dark enough in both appearances for white text.
 enum SkyMoment: CaseIterable {
     case dawn, day, dusk, night
@@ -57,6 +57,7 @@ enum SkyMoment: CaseIterable {
 
     static func greeting(_ date: Date, calendar: Calendar = .current) -> String {
         switch calendar.component(.hour, from: date) {
+        case 0..<5: "Good night"
         case 5..<12: "Good morning"
         case 12..<17: "Good afternoon"
         default: "Good evening"

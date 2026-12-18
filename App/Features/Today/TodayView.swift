@@ -103,14 +103,14 @@ private struct EnergyHero: View {
             AlertnessChart(forecast: forecast, moment: moment, events: events,
                            cursor: sample ?? (forecast.nowPercent == nil ? nil : nearest(evaluatedAt)))
                 .chartXSelection(value: $selected)
-                .frame(height: 215)
-            VStack(spacing: Spacing.l) {
+                .frame(height: 177)
+            VStack(spacing: 12) {
                 CurveTimes(forecast: forecast)
                 figures(sample)
-                Text("Estimated alertness, compared with a well-rested you. Drag the curve to explore.")
+                Text("Compared with your rested peak. Drag to explore.")
                     .font(.footnote).foregroundStyle(.white.opacity(0.75)).frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(Spacing.card).padding(.top, -6)
+            .padding(Spacing.card).padding(.top, -12)
             .background(moment.hill)
         }
         .foregroundStyle(.white)
@@ -123,13 +123,20 @@ private struct EnergyHero: View {
     private var headline: some View {
         let next = events.first { $0.time > evaluatedAt && $0.time <= (planned?.bed ?? forecast.bedtime) }
         let time = next?.time ?? planned?.bed ?? forecast.bedtime
-        return VStack(alignment: .leading, spacing: 4) {
-            Text(next == nil ? "Tonight" : "Up next").font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.8))
-            Text(next?.kind.title ?? (planned == nil ? "Usual bedtime" : "Planned bedtime")).font(.title.bold())
-            Text("around " + Formatting.moment(time)).font(.headline.weight(.medium)).foregroundStyle(.white.opacity(0.9))
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
+        return HStack(alignment: .center) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(next == nil ? "Tonight" : "Up next")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.85))
+                Text(next?.kind.title ?? (planned == nil ? "Usual bedtime" : "Planned bedtime"))
+                    .font(.title.bold())
+                Text("Around " + Formatting.moment(time)).font(.headline.weight(.medium)).foregroundStyle(.white.opacity(0.92))
+            }
+            Spacer(minLength: 0)
+            if !size.isAccessibilitySize && forecast.nowPercent == nil && selected == nil {
+                SkyMarker(moment: SkyMoment(evaluatedAt)).scaleEffect(1.65)
+                    .padding(.trailing, 12).accessibilityHidden(true)
+            }
+        }.accessibilityElement(children: .combine)
     }
 
     private func figures(_ sample: AlertnessSample?) -> some View {
@@ -137,8 +144,15 @@ private struct EnergyHero: View {
         return layout {
             if let sample {
                 figure(Formatting.time(sample.time), sample.isAsleep ? "In bed" : percent(RestedPeak.percent(sample.alertness, referencePeak: forecast.referencePeak)))
-            } else {
-                figure("Now", forecast.nowPercent.map(percent) ?? "—")
+            } else if let live = forecast.nowPercent {
+                figure("Now", percent(live))
+            } else if evaluatedAt < forecast.wake {
+                figure("Starts at", Formatting.time(forecast.wake))
+            } else if let peak = forecast.curve.filter({ !$0.isAsleep }).max(by: { $0.alertness < $1.alertness }) {
+                figure("Peak time", Formatting.time(peak.time))
+            }
+            if !size.isAccessibilitySize {
+                Rectangle().fill(.white.opacity(0.22)).frame(width: 1, height: 50)
             }
             figure("Predicted peak", percent(forecast.todayPercent))
         }
@@ -147,11 +161,10 @@ private struct EnergyHero: View {
     private func figure(_ title: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title).font(.subheadline).foregroundStyle(.white.opacity(0.8))
-            Text(value).font(Typography.largeNumeral).contentTransition(.numericText()).animation(.snappy(duration: 0.2), value: value)
+            Text(value).font(.title.bold().monospacedDigit()).minimumScaleFactor(0.8).contentTransition(.numericText()).animation(.snappy(duration: 0.2), value: value)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 14).padding(.vertical, 10)
-        .background(.white.opacity(0.09), in: .rect(cornerRadius: 18, style: .continuous))
+        .padding(.vertical, 4)
     }
 }
 

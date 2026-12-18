@@ -4,11 +4,14 @@ import SleepScience
 struct InsightsView: View {
     @Environment(Dashboard.self) private var dashboard
 
+    @AppStorage("openOnInsights") private var checkInFirst = false
+
     var body: some View {
         ScreenScaffold(title: "Insights") {
             if let data = dashboard.snapshot, !data.recorded.isEmpty {
-                CheckInCard()
+                if checkInFirst { CheckInCard() }
                 averages(data)
+                if !checkInFirst { CheckInCard() }
                 DebtCard(ledger: data.ledger, showsChanges: true)
                 regularity(data.regularity)
             } else {
@@ -35,8 +38,10 @@ struct InsightsView: View {
                 CardTitle("Average sleep")
                 let mean = data.recorded.reduce(0) { $0 + $1.totalSleep } / Double(data.recorded.count)
                 Text(Formatting.duration(mean)).font(Typography.largeNumeral)
-                Text("a day, naps included · \(data.recorded.count) of the last 14 days")
+                Text("Including naps · \(data.recorded.count) of the last 14 days")
                     .foregroundStyle(Palette.secondaryText).font(.subheadline)
+                NightBars(nights: data.recent.map(NightSummary.init), includesNaps: true)
+                    .padding(.vertical, 12)
                 if let schedule = data.forecast?.schedule, !schedule.isDefault {
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: Spacing.m) { typical(schedule) }
@@ -47,9 +52,12 @@ struct InsightsView: View {
                 }
                 if data.recorded.contains(where: \.noSleepDetected) {
                     Text("Includes nights the phone estimated as zero sleep.").font(.footnote).foregroundStyle(Palette.secondaryText)
-                } else if data.recorded.contains(where: \.containsEstimatedSleep) {
-                    Text("Includes estimated time in bed.").font(.footnote).foregroundStyle(Palette.secondaryText)
                 }
+                if data.recorded.contains(where: \.containsEstimatedSleep) {
+                    Text("Striped bars include estimated time in bed.").font(.footnote).foregroundStyle(Palette.secondaryText)
+                }
+                Divider().padding(.top, Spacing.m)
+                NightlyHistoryLink().padding(.top, Spacing.s)
             }
         }
     }

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Export and deletion. Both cover only what this app stores.
+/// Deletion and raw files cover local records. Sleep history can also include available Health data.
 struct YourDataView: View {
     let environment: AppEnvironment
     @State private var files: [ExportFile] = []
@@ -12,6 +12,15 @@ struct YourDataView: View {
     var body: some View {
         CozyList {
             Section {
+                NavigationLink {
+                    NightlyHistoryView(model: NightlyHistory(environment: environment))
+                } label: {
+                    Label("Sleep history", systemImage: "calendar.day.timeline.left")
+                }
+            } footer: {
+                Text("Choose dates in Sleep history to export a CSV with one row per wake date, including available Health data.")
+            }
+            Section {
                 ForEach(files) { file in
                     ShareLink(item: file, preview: SharePreview(file.name)) {
                         LabeledContent { Text("^[\(file.rows) row](inflect: true)") } label: {
@@ -19,7 +28,7 @@ struct YourDataView: View {
                         }
                     }.disabled(file.rows == 0)
                 }
-            } header: { Text("Export as CSV") } footer: {
+            } header: { Text("Raw records as CSV") } footer: {
                 Text("You choose where each file goes. Times include their offset from UTC. Sleep recorded in Health isn’t included. You can export that from the Health app.")
             }
             Section {
@@ -67,6 +76,12 @@ struct YourDataView: View {
 }
 
 #if DEBUG
-#Preview("Typical") { NavigationStack { YourDataView(environment: .previewWithCheckIns()) } }
+#Preview("Typical") {
+    let environment = AppEnvironment.previewWithCheckIns()
+    NavigationStack { YourDataView(environment: environment) }.environment(Dashboard(environment: environment))
+}
 #endif
-#Preview("No data") { NavigationStack { YourDataView(environment: .preview(.empty)) } }
+#Preview("No data") {
+    let environment = AppEnvironment.preview(.empty)
+    NavigationStack { YourDataView(environment: environment) }.environment(Dashboard(environment: environment))
+}
