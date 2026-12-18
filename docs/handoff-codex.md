@@ -3,11 +3,15 @@
 Local branch `codex/review` starts at `codex/safte-check` (`5358947`).
 No push or merge. Job 1 added the [SAFTE comparisons](RESEARCH.md#two-hour-restriction-and-daytime-sleep).
 SAFTE stays on hold. Job 2 (`66b4149`) covers tracking. Job 3 (`a6fdcf0`)
-adds seeded tests. Job 4 [checks every parameter](RESEARCH.md#parameter-audit).
+adds seeded tests. Job 4 (`7d822b3`) [checks every parameter](RESEARCH.md#parameter-audit).
 All values have primary support. The comment equating the 2004 inertia
 rate to 1.51 / ln(10) is wrong. The threshold is explicit in 2004 but
 the additional 1995 chapter was unavailable. No parameter edits.
-Next check McCauley and Rajdev, then reproduce any eligible model.
+Job 5 [reviews the 2013 candidates](RESEARCH.md#2013-candidates-for-sustained-restriction).
+Rajdev stays on hold pending a consistent example and timing specification.
+McCauley supplies a full system with a periodic start and graphical targets.
+Next reproduce McCauley Figs. 1 and 6 in Verification. Keep the printed
+coefficients and report discrepancies, without converting lapses to energy.
 
 ## Package fixes in job 2
 

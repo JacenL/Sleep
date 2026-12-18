@@ -910,3 +910,99 @@ Keep the I14 values together. No parameter or code changed.
 **Could not check** the additional Åkerstedt & Folkard 1995 chapter
 citation for the threshold. The [publisher's book listing](https://pul.univ-lyon2.fr/product/show/9782729705138/vigilance-et-transports)
 does not establish the value. A04 independently specifies it.
+
+## 2013 candidates for sustained restriction
+
+The test here is whether a reader can compute a specified schedule and
+compare it to an independently published **prediction**. Raw observations,
+fit statistics and a claim that one schedule is worse are different tests.
+Both papers predict group performance in lapses on a psychomotor vigilance
+task (PVT). Higher means worse. Neither gives a conversion to v1 alertness,
+its threshold or an energy percentage.
+
+### McCauley 2013
+
+**Complete for a numerical check against figures.** Use [McCauley et al.,
+Sleep 36, 1987–1997, including the supplement](https://www.cceb.upenn.edu/uep/assets/user-content/documents/McCaulyetal.2013.pdf)
+([DOI](https://doi.org/10.5665/sleep.3246)). The input is scheduled time
+in bed (TIB), in hours on a fixed clock. The response is expected lapses
+(reactions over 500 ms) on a 10-minute PVT during wakefulness.
+
+- [Table 1, Eqs. 2–7](https://www.cceb.upenn.edu/uep/assets/user-content/documents/McCaulyetal.2013.pdf#page=2) gives continuous states p (lapses),
+  u (slow modulation) and κ (circadian amplitude). With the appropriate
+  wake or sleep coefficients, p′ = α(p + βu) + g. The wake and sleep
+  branches have u′ = ηu and u′ = ηu + 1 respectively. Use
+  g = κ[sin(2π(t − φ)/24) + μ] with the extra **+ αs βs / ηs** during
+  sleep. κ grows logistically while awake and decays exponentially in bed.
+  Eq. 1 and its five harmonics belong to the earlier model.
+- [Table 2](https://www.cceb.upenn.edu/uep/assets/user-content/documents/McCaulyetal.2013.pdf#page=4) gives all nine estimates. In wake/sleep order
+  α = (−0.028, −0.26), β = −0.26 for both, ηw = 0.0074,
+  μ = (0.33, −1.5), φ = 21.2 h, λ = (0.49, −0.49), ξ = 1.09.
+  Eq. 4 and the specified fraction Ac = 0.84 give ηs = −0.03885/h.
+  The corresponding threshold is 20.16 h awake per 24 h (about 20.2 h).
+- [Supplement §3, S10–S13](https://www.cceb.upenn.edu/uep/assets/user-content/documents/McCaulyetal.2013.pdf#page=12) starts at the repeating
+  baseline's scheduled awakening. S13 fixes the positive κ solution.
+  Over that cycle p and u follow an affine map. Solving for its fixed
+  point is equivalent to S10. No arbitrary number of baseline days is
+  required.
+- [Study A1](https://www.cceb.upenn.edu/uep/assets/user-content/documents/McCaulyetal.2013.pdf#page=3) and [Fig. 1, lower left](https://www.cceb.upenn.edu/uep/assets/user-content/documents/McCaulyetal.2013.pdf#page=5)
+  give 88 h awake starting at 07:30 after 8 h nightly TIB. Use the
+  prediction series, tested every two hours with the first two bouts
+  omitted. [Fig. 6](https://www.cceb.upenn.edu/uep/assets/user-content/documents/McCaulyetal.2013.pdf#page=9) has the same 23:30–07:30 baseline,
+  then repeated 03:30–07:30 or 15:30–19:30 TIB. Its first two sleep bars
+  start on day 1, after 20 or 32 h awake respectively. Use the colored
+  waking curves separately from the averaging dots. The fixed phase
+  assumption is explicit.
+
+These are plot-level checks. The rounded coefficients and plots do not
+supply machine-precision predictions or the underlying calibration data.
+The authors discuss TIB versus measured sleep on p. 1993 and explicitly
+exclude travel with circadian shifts on p. 1995. Passing a laboratory
+schedule check would leave both problems open for phone tracking.
+
+### Rajdev 2013
+
+**Equations available, reproduction on hold.** [Rajdev et al., J Theor
+Biol 331, 66–77](https://bhsai.org/pubs/Rajdev_2013_A_Unified_Mathematical_Model.pdf) ([DOI](https://doi.org/10.1016/j.jtbi.2013.04.013)).
+There is a full fitted row for Study A, but I could not establish a
+consistent worked prediction from the printed inputs.
+
+- [Eqs. 1a, 2, 3 and 5–6, pp. 68–69](https://bhsai.org/pubs/Rajdev_2013_A_Unified_Mathematical_Model.pdf#page=3) specify the
+  unified model. Debt tends towards 1 while awake and −2 in bed with
+  time constant τLA. L = U × Debt. S approaches U while awake and follows
+  the moving L during sleep. The lapse count is S + κC, where C sums five
+  sines using t **plus** φ and amplitudes (0.97, 0.22, 0.07, 0.03, 0.001).
+  Eq. 4 is a different model. This debt is dimensionless and distinct
+  from the app's ledger.
+- [Fig. 1 and §2.3](https://bhsai.org/pubs/Rajdev_2013_A_Unified_Mathematical_Model.pdf#page=4) give L/U of 55.7% for restriction
+  and 45.2% after 64 h awake. They do not specify the simulation's
+  time constants. The nearby 120 h is an illustration for an 8 h sleep
+  schedule. Even using that illustration from L(0) = 0 would yield
+  1 − exp(−64/120) = 41.3%. The later Study A fit gives 48.1%.
+  Neither identifies Fig. 1's inputs. Do not invert the target to set τLA.
+- [Study A and Fig. 2](https://bhsai.org/pubs/Rajdev_2013_A_Unified_Mathematical_Model.pdf#page=5), [Table 1](https://bhsai.org/pubs/Rajdev_2013_A_Unified_Mathematical_Model.pdf#page=6).
+  The unified row gives τs = 1 h, τw = 40 h, τLA = 4.06 days,
+  S(0) = L(0) = 0, U = 24.12, φ = 2.02 h and κ = 4.13.
+  Waking is at 07:00. The first 3 h TIB starts 21 h later. The paper
+  calls the period approximately 24 h and does not explicitly anchor
+  Eq. 2's clock to the plotted start. For a 24 h cycle the first wake
+  branch alone gives S = 24.12(1 − exp(−21/40)) = 9.852. Evaluating
+  S + 4.13 C(t) at elapsed t = 21 gives 8.08 lapses, or at clock
+  t = 28 gives 13.57. The purple line at the leading edge of the first
+  narrow sleep bar is about 12.5. These are diagnostic substitutions,
+  not a choice of origin. No sleep update, fit or phase search is
+  involved. The 233 observations needed to check the reported RMSE
+  are not tabulated.
+- [Study B, Table 2](https://bhsai.org/pubs/Rajdev_2013_A_Unified_Mathematical_Model.pdf#page=8) lists homeostatic parameters
+  without all of S(0), κ and φ. [Study C, p. 74](https://bhsai.org/pubs/Rajdev_2013_A_Unified_Mathematical_Model.pdf#page=9)
+  gives U = 10.98 in the prose versus 15.73 in Table 3 for both groups.
+  Also 0.81 / 10.98 ≈ 0.074 and 0.81 / 15.73 ≈ 0.051 differ from
+  the stated initial debt of 0.06. The two groups' common forcing
+  cancels in Eq. 5b. Exactly seven days with τLA = 9.90 days would
+  reduce their difference to 3.31 exp(−7/9.90) = 1.63 lapses. The paper
+  gives 1.55 after restriction, so the precise endpoint matters too.
+
+A primary clarification of the phase origin and sampling, with a matched
+parameter set and time-stamped predictions for one protocol, would let
+us retry. I found no correction resolving the discrepancies. No constants
+were imported from later versions.
