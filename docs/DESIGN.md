@@ -25,7 +25,9 @@
 - **The sky** (`Sky.swift`) is the app's one piece of scenery. It runs edge
   to edge at the top of Energy and Sleep and blends continuously through
   the day, so 18:10 and 18:40 look different. It is always dark enough for
-  white text (`PaletteTests` checks every half hour).
+  white text (`PaletteTests` checks every half hour). The curve's two guide
+  labels are 90% white, because Apple's contrast audit fails dimmer ones
+  over a day sky. That audit always checks one day sky and one night sky.
 - **The moon** is drawn at its real phase for the date, from Meeus's mean
   new moon (`MoonPhase.swift` in the science package). It is scenery. The
   app makes no claim that the moon affects sleep.
@@ -115,8 +117,11 @@ Top to bottom:
    current time, then two figures: now, and today's predicted peak. Drag
    sideways along the curve and the headline becomes that moment. Vertical
    drags still scroll. There are no axis numbers, only two labelled guides.
+   The line under the sun stops at the lower guide, clear of its label.
 2. **Good night** appears from wind-down until waking. It is optional and
    can be undone. It says you were still up until then (SCIENCE.md 3.1).
+   Having the app open in the evening says the same without a tap, so never
+   present the button as needed.
 3. **Today's schedule**: one row per event in time order, like a timetable.
    Past rows step back, and the next one has a filled stop and a countdown.
    Tapping a row opens a short explanation with its source.
@@ -251,13 +256,16 @@ reminders are paused, blocked by iOS, missing data or awaiting a refresh.
 Offer a link to iOS notification settings when blocked. Turning off all
 reminders clears the queue and keeps the quiet hours preference.
 
-**Automatic tracking** shows how nights are being recorded: Motion &
-Fitness permission state with a link to fix it, when detection last ran,
-the optional fall-asleep allowance, and the known failure cases from
-SCIENCE.md section 3.1 in plain words (phone in another room, lying awake,
-sleeping in a vehicle). Below that, an optional short guide to adding
-Shortcuts automations for Sleep Focus and the alarm, for users who want
-bedtime and wake-up logged at the exact moment.
+**Tracking** shows how nights are being recorded: the Motion & Fitness
+state, where to turn it on if it is off, and when detection last ran. Its
+footer says that nights are estimated time in bed, and that having the app
+open in the evening counts as being up. The known failure cases from
+SCIENCE.md section 3.1 (phone in another room, lying awake, sleeping in a
+vehicle) are in plain words under How this is calculated.
+
+Not built: an optional short guide to Shortcuts automations for Sleep Focus
+and the alarm. The "Log bedtime" and "Log wake-up" actions exist and appear
+in the Shortcuts app.
 
 ### Onboarding
 

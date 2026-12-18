@@ -1,11 +1,16 @@
-# Sleep research and product decisions · December 16, 2026
+# Sleep research and product decisions
+
+Research as of December 16, 2026, with the phone tracking notes updated on
+December 18. [SCIENCE.md](SCIENCE.md) has the rules the app follows. This
+page has the evidence and checks behind them.
 
 ## What the checks establish
 
 The app can reproduce an equation even when the input is wrong. The
 checks below separate numerical correctness, sensitivity to input error
 and evidence from independent observations. We have not measured this
-app’s accuracy on the owner’s iPhone.
+app’s accuracy on the owner’s iPhone. A few nights there have been compared
+with the owner’s memory and another app. That is a smoke test.
 
 ### Independent numerical check
 
@@ -150,7 +155,9 @@ that study was applied here.
 describes combining motion, steps and screen activity. [Sleep Cycle](https://support.sleepcycle.com/hc/en-us/articles/10977968179100-How-our-motion-detection-works)
 describes microphone tracking and an in-bed accelerometer mode. Neither
 page specifies how to handle a Core Motion unknown state. Sleep uses
-motion and steps without recording audio or reading screen activity.
+motion, steps and the times it was itself open. It records no audio and
+can’t see when other apps or the screen are in use ([SCIENCE.md, section
+3.1](SCIENCE.md#31-phone-only-sources), "Signals considered and not used").
 
 [Apple](https://developer.apple.com/documentation/coremotion/cmmotionactivity/unknown)
 says unknown means the motion type cannot be estimated. [Activity flags
@@ -159,7 +166,8 @@ The owner prefers continuity through unknown periods. The implemented
 compromise treats an unknown stretch as still only when stationary
 observations bound it and steps do not contradict it. Unknown time cannot
 satisfy the required hour or increase coverage for an automatic zero.
-Movement flags take priority. Previously finalized nights stay intact.
+Movement flags take priority. Finalized nights are decided again only after
+a rule change, and never once edited by hand.
 
 | Synthetic observation | Current result |
 | --- | --- |
@@ -223,7 +231,7 @@ estimate, including nights with no usable estimate.
 
 ### Comparing interruptions on the same nights
 
-In **Insights → Check phone estimates → Compare interruptions**, each
+In **Settings → Check phone estimates → Compare interruptions**, each
 new diary check supplies two estimates. Both use the same completed
 window and sensor read. The first joins qualifying still blocks across
 interruptions under 15 minutes. The second changes only that limit to
@@ -304,8 +312,9 @@ wakes, the first pass used to mark a zero at 09:05 and remove it on the
 next refresh. Both now wait until 10:00. A typed 01:00–06:00 correction
 to a 23:00–08:00 estimate now counts five hours even with motion access
 off. Logging a separate nap retains the overnight estimate or zero and
-adds the nap to the daily total. These checks exercise app logic. Actual
-callback timing, sensor coverage and authorization still need an iPhone.
+adds the nap to the daily total. These checks exercise app logic. Access,
+activity and step history have worked on the owner’s iPhone since
+December 17. Callback timing there has not been measured.
 
 ### How to validate on device
 
@@ -420,7 +429,7 @@ on a third waking date supplies no new pair by itself.
 
 ### Optional comparison on iPhone
 
-In **Insights → Check phone estimates → Compare a night**, select the
+In **Settings → Check phone estimates → Compare a night**, select the
 morning and enter independently recorded times for the main night, or
 explicitly indicate an all-nighter. The times offered by the form are
 placeholders. There is no scheduled prompt. This feature is optional.
@@ -604,7 +613,9 @@ app after shifting sleep reflects the app's midpoint rule. The app holds
 its 12-hour component while shifting phase. To test that choice, collect
 time-stamped alertness reports independently of the displayed curve and
 compare held-out days with a time-of-day baseline. Keep the current model
-pending that evidence.
+pending that evidence. The one exception is the owner's choice: answering the
+morning or evening question in setup selects 6d with that group's phase
+([SCIENCE.md, section 4](SCIENCE.md#4-alertness-model-v1-three-process-model)).
 
 ### Cross-checking peak times
 

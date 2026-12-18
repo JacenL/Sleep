@@ -6,7 +6,8 @@ This file defines what the app computes and why. Code in
 Values tagged `UNVERIFIED` were written from memory when this spec was
 drafted. Check each against the cited primary source before shipping, then
 replace the tag with the table/equation reference. Do not remove a tag
-without having read the source.
+without having read the source. No value carries the tag now (checked
+2026-12-18).
 
 ## 1. What is and is not real
 
@@ -173,7 +174,6 @@ no night data from a higher-ranked source and no hand entry.
   contribute to the 90% coverage requirement for automatic zero. The
   existing brief movement rule below still applies to short interruptions.
   This is a product convention to test. See [research notes](RESEARCH.md).
-  Previously finalized entries are preserved.
 - The still signal is smoothed first: the phone is still where it was still
   for more than half of a centred **5 min** window. Shorter nudges vanish
   and longer spells keep their exact edges.
@@ -514,8 +514,8 @@ and why the model sits behind a protocol.
 McCauley 2013, both designed to reproduce chronic restriction and total
 deprivation together. Also SAFTE (Hursh 2004), revised for "the unexpected
 persistence of performance effects following chronic sleep restriction"; to
-evaluate, from published equations only (not yet read). Implement any of
-these only from the papers' published equations and parameters, as a second
+evaluate, from published equations only (section 4.1 says what has been
+checked). Implement any of these only from the papers' published equations and parameters, as a second
 `AlertnessModel`, and compare against v1 with the golden tests before
 switching.
 
