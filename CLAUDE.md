@@ -222,7 +222,7 @@ There is no second account and no API budget.
 - **Near or at a limit, finish up, then restart after it refreshes.** This
   applies to any agent working here (Claude, Codex, Gemini). When you know the
   limit is close, start nothing new. Finish the step in hand, leave the build
-  and tests passing, and write the handoff at the top of `docs/ROADMAP.md`:
+  and tests passing, and write your handoff (see "Working across agents"):
   what is done, what is uncommitted, what is left, and the exact next step.
   If you can schedule your own continuation, set it for just after the reset
   and carry on from that handoff. If you can't, tell the owner when the limit
@@ -232,32 +232,68 @@ There is no second account and no API budget.
 
 ## Working across agents
 
-Claude, Codex, Gemini and others take turns in this one folder. Git carries
-the code, the docs carry the reasoning, and the handoff says where things
-stand. Nothing needed to continue may live only in one agent's own memory
-or chat.
+Claude, Codex and Gemini can work at the same time, each in its own git
+worktree. Git carries the code, the docs carry the reasoning, and the handoff
+says where things stand. Nothing needed to continue may live only in one
+agent's own memory or chat.
+
+| Agent | Folder | Branch | Simulator |
+| --- | --- | --- | --- |
+| Gemini | `sleep` (the main folder) | `m2-data-layer` | iPhone 17 Pro |
+| Claude | `sleep-claude` | `claude/<task>` | iPhone 17 |
+| Codex | `sleep-codex` | `codex/<task>` | iPhone Air |
+
+The three folders sit side by side and share one repository, so a commit made
+in one is visible in all. Uncommitted changes are not.
+
+- **Stay in your own folder.** Read another agent's work through git
+  (`git log --all`, `git show <branch>:<file>`). Never edit, switch or clean
+  its folder.
+- **Claim an area first.** The owner gives each agent a task. Two agents don't
+  edit the same files at once. If your task needs a file that another branch
+  has changed, stop and ask.
+- **Name your simulator.** Use its name in place of `booted` in the commands
+  above, and in `-destination`. All three builds share one app identifier, so
+  on a shared simulator each install replaces the last.
+- **Combine one branch at a time,** when the owner asks. First merge
+  `m2-data-layer` into your branch, fix conflicts there, and run the science
+  tests and a build. Then merge your branch into `m2-data-layer` from the
+  folder that has it checked out, only while that folder is clean.
+- **Keep your handoff in `docs/handoff-<agent>.md`** while you work on your own
+  branch, or every merge conflicts in `docs/ROADMAP.md`. When the branch is
+  combined, move what still matters into "Status and handoff" there and delete
+  the file.
+- **Never use a bare `git stash`.** The stash is shared by all three folders.
+- **The iPhone takes one build at a time.** Install only from `m2-data-layer`
+  or `main`, so a half-finished branch never replaces the owner's app.
+- `private-sleep` in the two extra folders is a link to the one real copy in
+  `sleep`. A change there changes it for everyone. A new worktree needs the
+  link and its own `xcodegen` run.
 
 **Picking up:**
 
-1. Read this file, then "Status and handoff" at the top of `docs/ROADMAP.md`.
+1. Read this file, then "Status and handoff" at the top of `docs/ROADMAP.md`,
+   then your own `docs/handoff-<agent>.md` if there is one.
 2. Run `git status` and `git log --oneline -10`. Treat uncommitted changes as
    work in progress. Continue them. Never discard or overwrite them.
 3. If `private-sleep/` exists, read `private-sleep/analysis/NOTES.md` before
    any work on night detection. It holds the owner's real nights and the test
    results. It is git-ignored and must stay that way.
 4. Run the science tests and a simulator build before changing anything, so
-   you know what was already broken.
+   you know what was already broken. After switching branches or merging, run
+   `xcodegen` again first.
 
 **Handing over** (at the end of a session, and near a usage limit):
 
 1. Leave the build and tests passing, or say exactly what fails.
-2. Update "Status and handoff": what changed, what is uncommitted or
-   unpushed, what was checked and how, what was not, and the next step.
-   Replace what is out of date. Don't append a diary.
+2. Update your handoff: what changed, what is uncommitted or unpushed, what was
+   checked and how, what was not, and the next step. Replace what is out of
+   date. Don't append a diary.
 3. Put decisions where the next agent will look: science in
    `docs/SCIENCE.md`, design in `docs/DESIGN.md`, and the owner's standing
    preferences in this file.
-4. Only one agent edits at a time. If files change under you, stop and ask.
+4. Only one agent edits in a folder at a time. If files change under you, stop
+   and ask.
 
 Credit the agent that wrote a commit with its own `Co-Authored-By` line.
 
@@ -279,7 +315,9 @@ required.
 - **Branching:** do each milestone on a branch named `m<n>-<short-name>`
   (for example `m2-data-layer`). When the user accepts the milestone,
   fast-forward `main` to it, push `main`, and delete the branch. Keep `main`
-  always building with tests passing.
+  always building with tests passing. Agents working side by side use
+  `<agent>/<task>` branches off the milestone branch, as described in
+  "Working across agents".
 - **Commits:** small, one concern each, in the order the work makes sense to
   read. Subject line in the imperative, under about 70 characters ("Add debt
   ledger"), with a body only when the why is not obvious. Run the science
