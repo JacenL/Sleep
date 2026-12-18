@@ -9,10 +9,7 @@ struct LogBedtimeIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        let result = try AppEnvironment.shared.manual.logBedtime(at: .now)
-        await AppEnvironment.shared.refreshReminders()
-        NotificationCenter.default.post(name: .sleepDataChanged, object: nil)
-        switch result {
+        switch try await AppEnvironment.shared.logBedtime() {
         case .started: return .result(dialog: "Bedtime logged.")
         case .replacedOpenBedtime: return .result(dialog: "Bedtime updated.")
         }
@@ -27,15 +24,32 @@ struct LogWakeUpIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        let result = try AppEnvironment.shared.manual.logWakeUp(at: .now)
-        await AppEnvironment.shared.refreshReminders()
-        NotificationCenter.default.post(name: .sleepDataChanged, object: nil)
-        switch result {
+        switch try await AppEnvironment.shared.logWakeUp() {
         case .logged: return .result(dialog: "Wake-up logged.")
         case .discardedTooLong:
             return .result(dialog: "That bedtime was too long ago, so it was dropped and phone motion will be used.")
         case .ignoredNoOpenBedtime: return .result(dialog: "No bedtime was logged, so nothing was recorded.")
         }
+    }
+}
+
+/// What the two actions do, apart from the sentence they answer with.
+extension AppEnvironment {
+    func logBedtime(at time: Date = .now) async throws -> ManualSleepStore.BedtimeResult {
+        let result = try manual.logBedtime(at: time)
+        await recordsChanged()
+        return result
+    }
+
+    func logWakeUp(at time: Date = .now) async throws -> ManualSleepStore.WakeResult {
+        let result = try manual.logWakeUp(at: time)
+        await recordsChanged()
+        return result
+    }
+
+    private func recordsChanged() async {
+        await refreshReminders()
+        NotificationCenter.default.post(name: .sleepDataChanged, object: nil)
     }
 }
 
