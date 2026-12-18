@@ -60,7 +60,40 @@ installed on a phone.
 its end is that date's latest wake time. Until midnight the Energy screen counts
 the day from it, and history shows it as the wake time. This was so before.
 
+## Review of Gemini's redesign
+
+Reviewed on December 18, in a copy that also held this branch and
+`codex/review`. The redesign is 36 uncommitted files in the `sleep` folder, and
+none of them is changed by Claude or Codex. The combined copy builds. 131
+science tests, 153 app tests and 21 of 22 UI tests pass. The accessibility audit
+fails on the iPhone 17 Pro Max over text contrast, with and without the
+redesign, though the text it names is clearly above 4.5:1. It passes on the
+iPhone 17e. No figure on screen changed its meaning.
+
+To fix. The first three were tried in the copy on both simulators and work:
+
+1. `HistoryCard`, `WeekBars`: the dashed target line is measured from the foot
+   of the weekday letters, not of the bars. It sits about 16 pt low, so with an
+   8 h target a 5 h 30 min night looks like it meets it. Put the line behind the
+   bars alone, offset up from their foot.
+2. `MonthView`: on the Pro Max the last week of December is drawn over "A full
+   ring meets your target." `LazyVGrid` reserves too little height when rows
+   differ. A plain `Grid` with one `GridRow` per week fixes it.
+3. `SegmentedPillPicker`: at large text sizes words break ("Cu/sto/m"). Keep
+   labels on one line and stop them growing at `xxLarge`. It also dropped the
+   spoken names "View" and "Time range" that the old pickers had.
+4. `DayDetailView`: estimated nights are now always striped there. DESIGN.md
+   says bars are solid when every bar is an estimate.
+5. `AlertnessCheckView`: the ratings are coloured by how alert they are. The
+   form is meant not to sway the answer, so use one colour.
+6. DESIGN.md describes a pulsing beacon, a countdown pill and a source pill. The
+   app has a still dot and plain text.
+7. `TodayView`: `scrubbed.map { _ in nil } ?? nil` is always nil. Remove it.
+
 ## Next step
+
+Gemini commits its redesign on `m2-data-layer`. Then merge that into this branch
+and make the fixes above.
 
 Codex ran out of its usage limit on December 18 with job 6 unfinished. Its five
 commits on `codex/review` are complete. `check_mccauley.py` in its folder is not
