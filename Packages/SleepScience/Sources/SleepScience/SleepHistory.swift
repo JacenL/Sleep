@@ -17,14 +17,16 @@ public enum SleepHistory {
     public static func modelInput(days: [SleepDay], schedule: HabitualSchedule, sleepNeedHours: Double,
                                   acrophaseHours: Double, calendar: Calendar) -> AlertnessInput {
         let recorded = IntervalMath.union(days.flatMap { $0.episodes.flatMap(\.fragments) })
-        let recordedNights = IntervalMath.union(days.flatMap { $0.mainSleep.flatMap(\.fragments) })
+        let recordedNights = days.flatMap(\.mainSleep).sorted { $0.start < $1.start }
         let filled = days.filter { !$0.hasNightData }.compactMap {
             habitualNight(on: $0.day, schedule: schedule, sleepNeedHours: sleepNeedHours, calendar: calendar)
         }
         let rangeEnd = days.last.flatMap { calendar.date(byAdding: .day, value: 2, to: $0.day) } ?? .distantFuture
         let lowConfidence = filled.map { night -> DateInterval in
-            let nextRecorded = recordedNights.first { $0.start >= night.end }?.start ?? rangeEnd
-            return DateInterval(start: night.start, end: max(night.end, nextRecorded))
+            // The next wake date's main sleep can start before the assumed wake.
+            // Its first onset ends the warning even when the intervals overlap.
+            let nextRecorded = recordedNights.first { $0.end > night.end }?.start ?? rangeEnd
+            return DateInterval(start: night.start, end: max(night.start, nextRecorded))
         }
         var input = AlertnessInput(sleep: IntervalMath.union(recorded + filled), sleepNeedHours: sleepNeedHours,
                                    acrophaseHours: acrophaseHours, calendar: calendar, lowConfidence: lowConfidence)

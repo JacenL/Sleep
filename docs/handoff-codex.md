@@ -1,25 +1,88 @@
 # Codex handoff · December 18, 2026
 
-Job 1 of 6 on `codex/safte-check` extends `e6acbfe`. Local commits only.
-The [additional checks](RESEARCH.md#two-hour-restriction-and-daytime-sleep)
-give 69.2% at 04:51 for noon sleep and 83.4% or 87.4% overnight. The noon
-and 23:00 examples cross unresolved boundaries. Two-hour sleep gives a
-wide range. None of these comparisons fully verifies the published result.
+Local branch `codex/review` starts at `codex/safte-check` (`5358947`).
+No push or merge. Job 1 added the [SAFTE comparisons](RESEARCH.md#two-hour-restriction-and-daytime-sleep).
+SAFTE stays on hold. Job 2 covers tracking. Next are seeded tests,
+parameter verification, then McCauley and Rajdev and any eligible reproduction.
 
-**Hold implementation.** The five-minute restoration delay starts again
-when sleep resumes. The original 2004 intensity and inertia equations
-leave nonpositive intensity unresolved. The exact phase algorithm and
-the inputs behind the day-seven 64% claim could not be verified. The
-script gives conditional bounds only. No patent settings or revised
-capacity equations enter it.
+## Package fixes in job 2
 
-**Checked.** After switching branches, ran `xcodegen`. Before and after
-the work, all 125 tests passed with `swift test --package-path Packages/SleepScience`
-and the Sleep scheme built for iPhone Air in the simulator. Ran
-`python3 Packages/SleepScience/Verification/check_safte.py`. A separate
-calculation in deficit units agreed on all 2,880 fixed-phase bounds to
-within 1e-12 percentage points. No app or UI tests or device install.
+Both regressions failed before the fixes and passed afterwards.
 
-**Next step.** Create `codex/review` from this branch. Review tracking,
-add seeded tests, audit parameter citations and evaluate McCauley and
-Rajdev. Reproduce only fully specified models in Python. No push or merge.
+- Section 3.1 forbids extending either edge with unknown activity. A still
+  search window with one unknown minute at each edge previously gained two
+  minutes after smoothing. `NightDetector` now trims those edges while
+  retaining enclosed gaps. The documented rule, thresholds and version
+  are unchanged. See `smoothingCannotExtendSleepIntoUnknownWindowEdges`.
+- Section 4 ends low confidence when the next recorded main sleep starts.
+  When a 14:00–22:00 fill overlapped a 20:00–04:00 recording, the warning
+  lasted until the end of the simulation. `SleepHistory` now finds the
+  overlapping episode's onset. The sleep intervals and the model are
+  unchanged. See `overlappingMainSleepEndsLowConfidenceAtItsFirstFragment`.
+
+## App/Services findings for Claude
+
+Report only, with line numbers at `5358947`. Reproduced with invented
+dates in a temporary host Swift harness using in-memory SwiftData, the
+actual ManualSleepStore and SleepStore files, the relevant persistent
+types, fake motion provider and NightDetectionService from this revision.
+No live HealthKit, device, UI or Shortcuts run. The harness ran the store
+calls behind the intents. No App or AppTests files changed.
+
+1. **Travel can delete another date's final night.**
+   `ManualSleepStore.swift:78–86,166–172,276–289`. Store two final detections
+   of seven hours ending Feb 26 at 09:00 and Feb 27 at 04:00 UTC in 2032.
+   Change the injected calendar to UTC+10. Their local ends are Feb 26
+   19:00 and Feb 27 14:00. Add typed sleep Feb 27 06:00–13:00 local.
+   `stored(onDay:)` counts go from (1, 1) to (0, 1). The evening heuristic
+   recalculates both search keys as Feb 27 and clears both detections.
+   The 26th was a separate nonoverlapping night.
+
+For the remaining cases use UTC and a fresh store each time. Provide motion
+changes on Feb 26, 2032 at 18:00 moving and 21:00 still, then Feb 27 at
+05:00 moving. Times below are on the 27th unless specified. An empty read
+means an authorized provider returning an empty array without throwing.
+
+2. **A stale edit can restore a rejected night.**
+   `ManualSleepStore.swift:101–111,166–172` and
+   `MotionHistoryProvider.swift:247–253`. Run at 06:00, hold the detected
+   object, then run at 06:05 with empty motion. Edit the held object to a
+   12:00–12:30 nap at 13:00. Suppression for Feb 27 is false. Restore the
+   original motion and run at 14:00. Both the typed nap and the rejected
+   21:00–05:00 detection appear. The detached-object fallback adds the nap
+   before remembering the original search key. Section 3.1 requires suppression.
+3. **An empty read permanently loses a logged bedtime.**
+   `ManualSleepStore.swift:299–307,322–335` and
+   `MotionHistoryProvider.swift:215–220,245–253`. Log bedtime Feb 26 at
+   22:45. Run at 06:00. The provisional start is 22:45 and the open entry
+   has been consumed. An empty read at 06:05 removes the sole copy of
+   `loggedBedtime`. Restore motion at 14:00. The final start is 21:00,
+   adding 105 minutes before the logged bedtime.
+4. **Provisional motion can preempt a paired wake action.**
+   `ManualSleepStore.swift:200–212,299–307` and `SleepIntents.swift:29–37`.
+   Log the same bedtime. Run at 05:20 and call `logWakeUp` at 06:00.
+   It returns `ignoredNoOpenBedtime` and leaves the end at 05:00. The
+   automation should outrank motion, and the tap is only 7 h 15 min old.
+5. **An empty upgrade pass prevents a later retry.**
+   `MotionHistoryProvider.swift:217–227,251–255` and
+   `AppEnvironment.swift:105–112`. Finalize at 15:00. With empty motion
+   run at 16:00 with `redecide: true`. It returns true while keeping the
+   old decision. AppEnvironment would record the new rule as applied.
+   Restore history with stillness starting at 22:00 and run a normal pass
+   at 17:00. The final start stays 21:00. The service results were run,
+   the version write follows from the cited caller.
+
+## Questions for the owner
+
+- Should a provisional motion match keep a logged bedtime available for a
+  later Shortcuts wake until the existing 16-hour expiry?
+- For an empty motion read during a rule upgrade, should the app retry
+  while the window remains available? The current pass marks the upgrade
+  complete even when it could not re-evaluate a final night.
+
+## Verification
+
+Ran `xcodegen` after switching branches. The iPhone Air simulator build
+and all 113 tests in `SleepTests` passed (iOS 26.5). No UI tests. The
+science suite and build run before each commit. The owner asked for a
+separate local commit per job and no app edits.

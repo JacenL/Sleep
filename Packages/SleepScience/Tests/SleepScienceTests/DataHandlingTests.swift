@@ -6,6 +6,25 @@ import Testing
 struct DataHandlingTests {
     let clock = TestClock()
 
+    @Test func overlappingMainSleepEndsLowConfidenceAtItsFirstFragment() {
+        // A late habitual wake can overlap the next recorded main sleep after a schedule change.
+        let missing = clock.day(2032, 2, 28)
+        let next = clock.day(2032, 2, 29)
+        let start = clock.date(2032, 2, 28, 20)
+        let end = clock.date(2032, 2, 29, 4)
+        let recorded = SleepEpisode(fragments: [DateInterval(start: start, end: end)],
+                                    quality: .manual, origins: [.typed])
+        let schedule = HabitualSchedule(onset: ClockTime(hour: 14, minute: 0),
+                                        wake: ClockTime(hour: 22, minute: 0),
+                                        midSleep: ClockTime(hour: 18, minute: 0), daysUsed: 7)
+        let days = [SleepDay(day: missing), SleepDay(day: next, mainSleep: [recorded])]
+        let input = SleepHistory.modelInput(days: days, schedule: schedule, sleepNeedHours: 8,
+                                            acrophaseHours: 16.8, calendar: clock.calendar)
+        let fillStart = clock.date(2032, 2, 28, 14)
+        #expect(input.lowConfidence == [DateInterval(start: fillStart, end: start)])
+        #expect(input.sleep == [DateInterval(start: fillStart, end: end)])
+    }
+
     @Test func missingMidnightDoesNotDropLaterNights() throws {
         let local = TestClock(timeZone: "America/Santiago")
         let calendar = local.calendar
