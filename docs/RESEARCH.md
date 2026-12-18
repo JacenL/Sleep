@@ -693,8 +693,10 @@ prose. The derivative below gives both extrema. At full capacity and
 20:00 with the initial phase, raw intensity is **−0.714471 units/min**.
 Using that value would deplete the reservoir during sleep and make the
 magnitude of inertia grow with time awake. I found an upper cap only.
-The check refuses nonpositive rates outside the delay and nonpositive
-inputs to Eq. 5. It supplies no floor, substitute intensity or decay rule.
+The bounds calculation refuses nonpositive rates outside the delay.
+The separate eight-hour arithmetic check below flags violations and
+continues the printed reservoir equation. Neither passes a nonpositive
+intensity to Eq. 5 or supplies a floor, substitute intensity or decay rule.
 
 ### Which phase algorithm?
 
@@ -807,6 +809,37 @@ two initial limits also bracket each minimum. Report all starts together.
 No time, phase or parameter was selected by proximity to 64%. The number
 falls inside the outer bounds, which establishes neither the original
 inputs nor agreement with the authors’ curve.
+
+### Two-hour restriction and daytime sleep
+
+The same script checks the other examples on [p. 6, “Progressive sleep
+debt” and “Sleep timing”](https://www.saftefast.com/_files/ugd/c8faa9_f15f93c5a92b4038af0a047e0d9098df.pdf#page=6).
+For these comparisons alone, start **at the first wake** with 2880 units,
+hold phase at 18:00, then repeat the same clock schedule. Day seven is
+the seventh waking interval, after six sleep bouts. Sample each waking
+minute from wake up to but excluding bedtime. The paper does not specify
+this initialization or the day for the eight-hour comparison.
+
+| Daily sleep | Paper minimum | Calculated minimum |
+| --- | --- | --- |
+| 2 hours, start unspecified | About 19% on day seven | 11.475% to 27.212% over all 1,440 starts. Midnight gives 23.868% and 23:00 gives 26.903%. |
+| 12:00–20:00 | About 66% near 05:00 | 69.169% at 04:51 |
+| 00:00–08:00 | 86% for normal sleep | 83.395% at 23:59 |
+| 23:00–07:00 | Same comparison | 87.412% at 22:59 |
+
+The two-hour schedule can restore at most `115 × 4.4 = 506` of the 660
+units lost each day. The decline is consistent with the paper, but the
+range cannot verify 19%. Both normal schedules are comparisons. Page 4
+mentions midnight to 08:00, while page 6 leaves “normal” unspecified.
+
+The eight-hour rows show **literal arithmetic**. During the first noon
+bout SI turns negative at 18:37. The first 23:00 bout exceeds capacity in
+the minute starting 06:59. The script flags each and continues Eqs. 2–4
+without imposing a floor or clamping the reservoir. It computes inertia
+only for the seventh waking interval, whose boundary intensity is positive.
+Inertia does not feed back into the reservoir. The noon timing is close,
+but the level differs by about 3.2 points. None is a verified reproduction.
+SAFTE remains on hold.
 
 ### Still open
 

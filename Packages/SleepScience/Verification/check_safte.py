@@ -1,4 +1,4 @@
-"""Check the four-hour example in Hursh et al. (2004), fixed capacity only.
+"""Check the examples in Hursh et al. (2004), fixed capacity only.
 
 Fatigue Models for Applied Research in Warfighting, proof pp. 2–6, Eqs. 1–8.
 https://www.saftefast.com/_files/ugd/c8faa9_f15f93c5a92b4038af0a047e0d9098df.pdf
@@ -84,11 +84,11 @@ def unknown_phase(limit):
     return lower, upper
 
 
-def waking_minimum(level, wake):
+def minimum_sample(level, wake):
     # Evaluate SI at the wake boundary, then hold that value for Eq. 5.
     si = intensity(level, wake[0])
     return min(
-        effectiveness(level - USE * t, c) + inertia(t, si)
+        (effectiveness(level - USE * t, c) + inertia(t, si), t)
         for t, c in enumerate(wake)
     )
 
@@ -99,7 +99,52 @@ def fixed_phase(clock):
         cycle = clock[start:] + clock[:start]
         low, high = seventh_wake(cycle[:SLEEP])
         wake = cycle[SLEEP:]
-        yield waking_minimum(low, wake), waking_minimum(high, wake)
+        yield minimum_sample(low, wake)[0], minimum_sample(high, wake)[0]
+
+
+def hhmm(minute):
+    h, m = divmod(minute % DAY, 60)
+    return f"{h:02d}:{m:02d}"
+
+
+def full_start(clock, start, duration, *, literal=False):
+    """Day one starts at a full wake. Report the seventh waking interval.
+
+    Only the separate eight-hour arithmetic comparison continues through
+    invalid intermediate states. Never evaluate Eq. 5 there. Inertia affects
+    the output, not the next reservoir level (Eqs. 1–4, 7).
+    """
+    cycle = clock[start:] + clock[:start]
+    night, wake = cycle[:duration], cycle[duration:]
+    level = CAPACITY
+    first_issue = None
+    for _ in range(1, DAYS):
+        level -= USE * len(wake)
+        if not literal:
+            level = sleep(level, night)
+            continue
+        for minute, c in enumerate(night[DELAY:], DELAY):
+            rate = min(CAP, raw_intensity(level, c))
+            level += rate
+            if first_issue is None and (rate <= 0 or level > CAPACITY):
+                issue = "SI <= 0" if rate <= 0 else "R > capacity"
+                first_issue = f"{issue} in minute starting {hhmm(start + minute)}"
+    value, t = minimum_sample(level, wake)
+    return value, hhmm(start + duration + t), first_issue
+
+
+def other_examples(clock):
+    # Page 6 specifies no two-hour start. Cover every minute of the day.
+    short = [full_start(clock, start, 120)[0] for start in range(DAY)]
+    print(f"Two hours, full first wake, day 7: {min(short):.3f}% to {max(short):.3f}%")
+    print(f"  Midnight {short[0]:.3f}%, 23:00 {short[23 * 60]:.3f}% (paper about 19%)")
+    print("Eight hours, full first wake, day 7, literal arithmetic only:")
+    for hour in (12, 0, 23):
+        value, when, issue = full_start(clock, hour * 60, 480, literal=True)
+        reference = "66% near 05:00" if hour == 12 else "86% normal"
+        print(f"  {hour:02d}:00 sleep, {value:.3f}% at {when} (paper {reference})")
+        if issue:
+            print(f"    Outside verified domain: {issue}")
 
 
 def checks(clock, limit):
@@ -147,6 +192,7 @@ def main():
     print(f"Fixed phase diagnostic, {len(lows)} repeated sleep starts")
     print(f"Range of lower bounds: {min(lows):.3f}% to {max(lows):.3f}%")
     print(f"Range of upper bounds: {min(highs):.3f}% to {max(highs):.3f}%")
+    other_examples(clock)
     print("The published minimum cannot be uniquely reproduced from these inputs.")
 
 
