@@ -14,6 +14,14 @@ final class HealthKitSleepStore: SleepStore {
         case requested
     }
 
+    /// What changed in Health since an anchor.
+    struct Changes {
+        var added: [HKCategorySample]
+        var deleted: [UUID] = []
+        var anchor: HKQueryAnchor
+    }
+    typealias ChangeReader = @MainActor (_ from: Date, _ anchor: HKQueryAnchor?) async throws -> Changes
+
     /// How far back the first load reaches. Later loads are incremental through the anchor.
     static let historyDays = 60
 
@@ -24,11 +32,20 @@ final class HealthKitSleepStore: SleepStore {
     private var cache: [UUID: SleepSample] = [:]
     private var readInProgress: Task<SleepRecords, Error>?
     private var observer: HKObserverQuery?
+    private let ownBundle: String?
+    private let scriptedReader: ChangeReader?
+    let isAvailable: Bool
 
     /// Called on the main actor after HealthKit reports a change, including in the background.
     var onChange: (@MainActor () async -> Void)?
 
-    var isAvailable: Bool { HKHealthStore.isHealthDataAvailable() }
+    /// Tests pass a reader, because Health itself can't be filled or granted from one.
+    init(isAvailable: Bool = HKHealthStore.isHealthDataAvailable(), ownBundle: String? = Bundle.main.bundleIdentifier,
+         reader: ChangeReader? = nil) {
+        self.isAvailable = isAvailable
+        self.ownBundle = ownBundle
+        scriptedReader = reader
+    }
 
     func accessState() async -> AccessState {
         guard isAvailable else { return .unavailable }
@@ -63,21 +80,29 @@ final class HealthKitSleepStore: SleepStore {
         let windowStart = Calendar.current.date(byAdding: .day, value: -Self.historyDays, to: .now) ?? start
         let needed = min(start, windowStart)
         let lowerBound = min(cacheStart ?? needed, needed)
-        let previous = lowerBound == cacheStart ? anchor : nil
-        let predicate = HKQuery.predicateForSamples(withStart: lowerBound, end: nil)
-        let descriptor = HKAnchoredObjectQueryDescriptor(
-            predicates: [.categorySample(type: sleepType, predicate: predicate)], anchor: previous)
-        let result = try await descriptor.result(for: store)
+        // Denied access looks like an empty Health. Starting over while nothing is cached finds earlier nights once
+        // the user allows reading, without waiting for the app to be opened afresh.
+        let previous = lowerBound == cacheStart && !cache.isEmpty ? anchor : nil
+        let changes = if let scriptedReader {
+            try await scriptedReader(lowerBound, previous)
+        } else {
+            try await readChanges(from: lowerBound, anchor: previous)
+        }
         if previous == nil { cache.removeAll() }
         cacheStart = lowerBound
-        for deleted in result.deletedObjects {
-            cache[deleted.uuid] = nil
-        }
-        let ownBundle = Bundle.main.bundleIdentifier
-        for sample in result.addedSamples where sample.sourceRevision.source.bundleIdentifier != ownBundle {
+        for deleted in changes.deleted { cache[deleted] = nil }
+        for sample in changes.added where sample.sourceRevision.source.bundleIdentifier != ownBundle {
             if let mapped = Self.map(sample) { cache[sample.uuid] = mapped }
         }
-        anchor = result.newAnchor
+        anchor = changes.anchor
+    }
+
+    private func readChanges(from start: Date, anchor: HKQueryAnchor?) async throws -> Changes {
+        let predicate = HKQuery.predicateForSamples(withStart: start, end: nil)
+        let descriptor = HKAnchoredObjectQueryDescriptor(
+            predicates: [.categorySample(type: sleepType, predicate: predicate)], anchor: anchor)
+        let result = try await descriptor.result(for: store)
+        return Changes(added: result.addedSamples, deleted: result.deletedObjects.map(\.uuid), anchor: result.newAnchor)
     }
 
     static func map(_ sample: HKCategorySample) -> SleepSample? {
