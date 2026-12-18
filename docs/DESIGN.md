@@ -12,16 +12,16 @@
   measured value (see "Measured vs predicted"), and every number has a path
   to its definition.
 - **Native.** System components, SF Pro, SF Symbols, standard navigation,
-  iOS 26 materials. Custom drawing only for the charts.
+  iOS 26 materials. Keep decorative art separate from the charts.
 
 ## Visual language
 
 - Mood: cosy and unhurried, like a bedroom at dusk. Warm cream in light
   mode, deep plum in dark mode, rounded type everywhere.
-- Surfaces: one step lighter than the background, 28 pt corners, a soft warm
+- Surfaces: one step lighter than the background, 24 pt corners, a soft warm
   shadow in light mode and a faint top edge in dark mode. `Card` for cards,
   `CozyList` for every list, `RowLinks` for grouped links.
-- **The sky** (`SkyScene.swift`) is the one illustration. It follows the
+- **The sky** (`SkyScene.swift`) frames the energy curve. It follows the
   local hour: dawn, day, dusk, night. On Energy the predicted curve is a
   hill and the sun or moon sits on it at the current time. It is decorative
   and always dark enough for white text. Stars stay clear of text.
@@ -65,15 +65,15 @@
 
 ## Screens
 
-**Approach** (owner's direction, 2026-11-13): the app follows the general
-method of commercial energy-schedule sleep apps. Sleep is tracked with no
-effort from the user; the home screen is today's energy schedule, read as
-a sequence of named zones with clock times; sleep debt is the one headline
-number for sleep; history and explanation sit behind those. This is a
-similarity of *method only*. The visual design, names, wording, icons,
-colours and layouts are this app's own (see "Visual language"); never
-copy another product's look, copy or assets. Unlike those apps, every
-figure here traces to SCIENCE.md.
+Energy leads with the next event on today's schedule. See the
+[RISE energy schedule](https://help.risescience.com/hc/en-us/articles/6654243671191-What-is-my-Daily-Energy-Energy-Schedule)
+for the interaction that inspired this sequence. Sleep opens with the
+latest night and its history, then the 14-day debt estimate.
+[Apple Health](https://support.apple.com/guide/iphone/view-your-sleep-history-iph72b370881/ios)
+and [Oura Trends](https://support.ouraring.com/hc/articles/360055983614-Using-Trends)
+informed the date range controls and the path from an overview to one
+night. All illustrations, layouts and wording are original. SCIENCE.md
+defines the calculations and limits on what we can claim.
 
 Tab bar: **Energy**, **Sleep**, **Insights**. Settings is reached from a
 toolbar button on Energy.
@@ -125,13 +125,19 @@ sleep anywhere in the app.
 
 ### Sleep
 
-1. **Sleep debt** (headline): hours and minutes as a large numeral with a
-   14-day trend line beneath and "over the last 14 nights" as its label.
-   No verdict words such as "high" or "bad": thresholds for those would be
-   invented. An info button opens the nightly contributions.
-2. **Last night card**: time asleep (or "estimated time in bed"),
-   start to end, origin, against sleep need, with Edit.
-3. **Segmented control**: Timeline | Month.
+1. **Last night** leads with overnight duration, first bedtime and last
+   wake. Identify estimates in the source line. If today has no known
+   night, date the latest available night. Tap to review or edit it.
+   The lakeside illustration is decorative and carries no sleep data.
+2. **Sleep history** opens a log by wake date and a single CSV export.
+   Keep this link available even if all entries are older than the
+   dashboard window. Offer 7, 30 and 90 days, one year, and any custom
+   range through today. Show the average overnight duration, coverage,
+   estimate count and individual nights grouped by month, newest first.
+   Each row opens the same day editor as Timeline. Allow chart selection
+   and horizontal browsing over long ranges.
+3. **Estimated sleep debt** retains its 14-day trend and target. Its
+   info button opens nightly contributions. Follow with Timeline | Month.
 4. **Timeline** (default): one row per day, newest first. Each row is a
    horizontal axis running from local noon to local noon. Scale bars and
    the midnight guide by elapsed time, including on short and long days.
@@ -165,6 +171,8 @@ detection is always "detected from phone motion", never "you slept" or
 ### Insights
 
 - Show average daily duration over 14 days with the number of known nights.
+  The bars here include naps. Sleep history shows nights separately.
+  Keep the check-in above the chart if Open on Insights is enabled.
   Show the median bedtime and wake time separately, matching the habitual
   schedule calculation. Those nights may span more than 14 calendar days.
 - Sleep debt over time (line), with nightly surplus/deficit bars beneath.
@@ -209,9 +217,12 @@ notification toggles per event type plus quiet hours, data sources
 (HealthKit status, link to the Health app's permissions), **Automatic
 tracking** (see below), export data as CSV, delete all data.
 
-**Your data** opens from Sleep data. Share the sleep log, check-ins and
-phone comparisons as separate CSV files. Only what the app stores is
-included. Health has its own export. Deleting everything needs a second,
+**Your data** opens from Sleep data. Sleep history exports one row per
+date using the same merged records as the screen, including available
+Health data. Show the row count and a privacy notice before opening the
+system share sheet. The separate raw CSVs for the sleep log, check-ins
+and phone comparisons include only the app's own records.
+Deleting everything needs a second,
 differently worded button. It also resets settings, the plan and reminders,
 and says that past nights stay empty and Health is untouched.
 

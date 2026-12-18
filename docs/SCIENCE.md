@@ -313,6 +313,11 @@ understate debt. Phone estimates may err in either direction. The app
 uses no population correction. The optional fall-asleep allowance comes
 from the user.
 
+A bedtime logged without a wake-up sets the earliest possible start for the
+detected night (2026-12-17). Motion supplies the wake-up, and can still
+move the start later. The night stays motion-detected, so the fall-asleep
+allowance applies. It is ignored if it would leave less than an hour.
+
 A bedtime logged by a Shortcuts action and still open after 16 h is closed
 and discarded in favour of motion detection for that night (a display
 convention: a missed wake-up is likelier than a 16 h sleep).
@@ -688,6 +693,27 @@ Neither scheduling precision nor delivery verifies personal prediction accuracy.
   dates with unknown nights excluded from the denominator. Bed and rise
   times use the schedule medians in section 2. The schedule uses the
   longest main sleep per eligible date, up to 14 among loaded records.
+
+**Nightly history and CSV.** Use the merged episodes assigned in
+section 3, with the current allowance applied once. A night's duration
+is the sum of main-sleep fragments ending on the selected wake date.
+The first start and final end describe the outer bounds. Gaps within
+those bounds do not add minutes. Average only dates with known nights,
+including logged or automatically estimated zeros. The daily average
+in Insights also includes naps, so the two figures can differ.
+
+Export in ascending order, one row per local date, including missing
+dates. The night status distinguishes recorded, estimated, logged zero,
+estimated zero, nap only and missing. When the night is unknown, leave
+night hours, night minutes and total minutes blank. Keep any recorded
+nap minutes. For known nights, total minutes include naps. Round each
+duration independently from elapsed seconds. Hours have four decimal
+places for spreadsheet calculations. Times carry the selected local
+zone's UTC offsets at each instant. A short wake gap across the end
+of a requested range must not move the first fragment into that range.
+Read through the fragment join gap before assigning wake dates.
+`source_read_status` describes read failures only. A successful Health
+query cannot distinguish absent data from denied permission.
 
 ### 8.1 Optional diary comparisons
 

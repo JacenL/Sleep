@@ -1,30 +1,61 @@
 # Roadmap
 
-## Status and handoff (2026-12-16)
+## Status and handoff (2026-12-18)
 
-The owner authorized simulator work while device testing is deferred. M0
-and M1 are on `main`. The earlier M2 implementation was pushed on
-`m2-data-layer`, as were the December 16 tracking and forecast
-corrections. The morning or evening question and the visual redesign came
-after them. M2 still awaits the owner's device check. Later
-screens are previews. The three-process equations and parameters are
-unchanged. Answering the morning or evening question selects another
-published version of the same model (SCIENCE.md section 4).
+M0 and M1 are on `main`. Work continues on `m2-data-layer`. A locally signed
+Debug build installed over the existing iPhone app and launched. M2 still
+needs the owner's assessment of new nights. The three-process equations
+and parameters are unchanged. Answering the morning or evening question
+selects another published version of that model (SCIENCE.md section 4).
+
+### Nightly history and design update
+
+- Sleep opens with the most recent night. Tap the lake scene to review
+  or edit it. Sleep history is also reachable from Insights with recent
+  data and from Your data. The Energy screen keeps the next event and
+  predicted curve together. Insights shows daily sleep including naps.
+- In Sleep → Sleep history, choose a preset or tap the dates to specify
+  any inclusive range through today. Tap a date to add or correct sleep.
+  The chart and CSV use the same records. Export CSV → Save or share CSV
+  → Save to Files opens a spreadsheet-ready file picker. Each row covers
+  a wake date. Filter on `night_status` to review estimates or gaps, and
+  average `night_hours` for overnight hours. See SCIENCE.md section 8.
+- Simulator checks use invented data. They cover a 1,097-date report,
+  editing old entries, sleep interrupted at midnight, estimates,
+  unknown nights, naps, zeros, source errors, leap day and both daylight
+  saving changes. The first entry in an empty history enables export.
+  The native share sheet and Files destination picker opened in the
+  simulator. Testing stopped before saving the file. No personal records
+  were exported.
+- The two UI tests requiring a complete motion week use a fixed
+  afternoon for detection in the debug fixture. Before the synthetic
+  wake time, the last night correctly remains undecided in live-clock
+  tests. The detector itself uses the same rules.
+- The December 18 simulator runs covered 104 app tests, 120 science
+  tests and 20 UI tests. The first full run exposed two clock-dependent
+  failures and small chart targets. All three passed on targeted reruns
+  after fixes. The iPhone 17e run passed all 229 selected tests, including
+  chart selection, empty history, large type, the complete motion week
+  and CSV export. The iPhone 17 Pro main-screen accessibility audit passed
+  in light and dark appearances. The package tests passed separately.
+  Signed Debug and unsigned Release builds succeeded for physical iPhone.
+  Live Health sync, real sensor accuracy and spoken VoiceOver output
+  remain unverified.
 
 ### Working now
 
 | Area | Implemented and checked locally | Still open |
 | --- | --- | --- |
-| M0 · App | Native iOS 26 tabs, SwiftData, Swift Charts, iPhone-only target, dark and light layouts | Signed installation and physical-device performance |
+| M0 · App | Native iOS 26 tabs, SwiftData, Swift Charts, iPhone-only target, dark and light layouts, signed installation and launch | Physical-device performance |
 | M1 · Calculations | Three-process forecast, debt ledger, event times, regularity, sensitivity report and local diary comparison tool | Personal prediction accuracy, especially after repeated short nights |
 | M2 · Tracking | Motion and step logic with invented histories, automatic zeros, corrections, entry persistence, merging, permission fallback, Shortcuts actions and HealthKit read integration | Live sensor history, authorization, Shortcuts execution, HealthKit sync and background delivery |
 | M2b · Model choice | Compared 40 three-process scenarios. A restricted SAFTE calculation shows how a dip can emerge during continuous wake | Resolve the model version, phase adjustment and sleep rules before a full comparison |
 | M3 · Energy | Interactive predicted curve, actual model events with explanations, rested comparison, Forecast inputs and a seven-day sleep plan with weekday wake preferences | Time ranges only if justified |
-| M4 · Sleep | Debt contributions, timeline with usual times, any past month, day details with add, edit, delete and "I didn't sleep", a recalculated energy curve for past days | HealthKit stages, if a wearable is added |
+| M4 · Sleep | Nightly chart and CSV by wake date, debt contributions, timeline with usual times, any past month, day details with add, edit, delete and "I didn't sleep", a recalculated energy curve for past days | HealthKit stages, if a wearable is added |
 | M5 · Notifications | Optional local reminders, extra quiet hours, 48-hour schedule, rescheduling and a simulator delivery check | Physical-device delivery, multi-day renewal, Focus and travel |
 | M6 · Insights and settings | Daily average, median timing, regularity, optional phone comparison, alertness check-ins and clock-only comparison, nightly debt changes, four-step setup with the morning or evening question, target and allowance controls, CSV export and delete all, app icon | Live permission checks, VoiceOver on a real iPhone |
 
-### What was verified
+### Earlier verification through December 17
 
 - New regressions cover consecutive movement after the longest stretch,
   the first-run provisional deadline, permission changes during a read,
@@ -42,8 +73,8 @@ published version of the same model (SCIENCE.md section 4).
   [Boundary tests](RESEARCH.md#leading-zero-sleep-nights) check the curve,
   live percentage, check-in and daylight saving transitions. Existing
   check-ins retain their original version.
-- All 232 tests passed on the iPhone 17 Pro simulator on 2026-12-17,
-  including 95 app tests, 18 UI tests and 119 science tests. None were
+- All 235 tests passed on the iPhone 17 Pro simulator on 2026-12-17,
+  including 97 app tests, 18 UI tests and 120 science tests. None were
   skipped. The package tests also passed in Debug and Release. Reminder tests cover
   travel, stale reads and both appearances, and a silent test notification
   reached the foreground delivery callback.
@@ -105,9 +136,8 @@ published version of the same model (SCIENCE.md section 4).
    [local comparison command](RESEARCH.md#local-diary-comparison) can
    separately evaluate saved first-run estimates. Never commit personal
    observations to the public repository.
-2. **Check on a real iPhone when the owner is ready.** Install from Xcode,
-   choose Set up Motion & Fitness in Personalize sleep or Sleep data,
-   grant access and check the past week in Sleep → Sleep data.
+2. **Check new nights on iPhone.** With Motion & Fitness enabled, review
+   the past week in Sleep → Sleep data.
    Measure first-load time and check whether the pedometer callbacks
    complete. Compare several new nights against independent notes. Two or
    three nights are a smoke test. Longer held-out observations are needed
