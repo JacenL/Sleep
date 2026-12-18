@@ -206,8 +206,9 @@ final class ManualSleepStore: SleepStore {
     /// Whether typed or logged sleep replaces `night`, found by motion for the night ending on `start`.
     private func isReplaced(_ night: DateInterval, nightEndingOn start: Date) throws -> Bool {
         let cal = calendar()
+        let typed = try entries().filter { $0.origin == .typed }.compactMap(\.interval)
         return try enteredMainSleep().contains {
-            DayAssigner.day(of: $0, in: cal) == start && NightDetector.replaces($0, night)
+            DayAssigner.day(of: $0, in: cal) == start && NightDetector.replaces($0, typed: typed, night: night)
         }
     }
 
@@ -228,10 +229,33 @@ final class ManualSleepStore: SleepStore {
         return .started
     }
 
-    /// A wake-up with no open bedtime is ignored; one after an implausibly long open episode discards it, leaving
+    /// The bedtime a wake-up tap at `time` would end: an open one, or one that a night still being decided has
+    /// already used. Once that night's search window closes, what motion found stands (SCIENCE.md 3.1).
+    func bedtimeAwaitingWake(at time: Date) throws -> Date? {
+        if let open = try openEntry() { return open.start }
+        let cal = calendar()
+        let entries = try entries()
+        return entries.filter { $0.origin == .motionDetected }.compactMap { entry -> Date? in
+            guard let bedtime = entry.loggedBedtime, let night = night(ofDetected: entry), time > bedtime,
+                  !NightDetector.isFinal(nightEndingOn: night, now: time, calendar: cal),
+                  time.timeIntervalSince(bedtime) <= DisplayConventions.openEpisodeDiscardThreshold,
+                  // A short pair leaves the detected night in place, so the same bedtime could be ended twice.
+                  !entries.contains(where: { $0.origin == .automation && $0.start == bedtime }) else { return nil }
+            return bedtime
+        }.max()
+    }
+
+    /// A wake-up with no bedtime waiting is ignored; one after an implausibly long open episode discards it, leaving
     /// the night to motion detection (SCIENCE.md 3.1).
     @discardableResult
     func logWakeUp(at time: Date) throws -> WakeResult {
+        if try openEntry() == nil, let bedtime = try bedtimeAwaitingWake(at: time) {
+            let entry = SleepEntry(start: bedtime, end: time, origin: .automation, status: .complete, now: time)
+            context.insert(entry)
+            try reconcileMainSleep(entry)
+            try context.save()
+            return .logged
+        }
         guard let open = try openEntry(), time > open.start else { return .ignoredNoOpenBedtime }
         if time.timeIntervalSince(open.start) > DisplayConventions.openEpisodeDiscardThreshold {
             context.delete(open)

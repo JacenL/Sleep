@@ -20,7 +20,7 @@ private final class Health: SleepStore {
     func records(in interval: DateInterval) async throws -> SleepRecords { SleepRecords(samples: samples) }
 }
 
-/// Typed or logged sleep under 3 hours replaces a detected night only where the two overlap
+/// Typed sleep under 3 hours replaces a detected night only where the two overlap. Logged sleep that short never does
 /// (SCIENCE.md section 3.1, "Short entries").
 @MainActor
 struct ShortEntryTests {
@@ -195,14 +195,29 @@ struct ShortEntryTests {
     }
 
     /// The phone lay still on a desk from 22:30, so the stretch motion finds runs across the misfire.
-    @Test func aMisfireInsideTheStillStretchCostsTheNight() async throws {
+    @Test func aMisfireInsideTheStillStretchAddsNothing() async throws {
         provider.history = history(last: [MotionRecord(start: date(5, 8, 22, 30), isStill: true),
                                           MotionRecord(start: date(5, 9, 0, 8), isStill: false),
                                           MotionRecord(start: date(5, 9, 0, 14), isStill: true),
                                           MotionRecord(start: date(5, 9, 7), isStill: false)])
         try tapBoth(date(5, 9, 0, 10), date(5, 9, 0, 12))
         try await detect(at: date(5, 9, 15))
-        let total = try await may9().totalSleep
-        withKnownIssue("The misfire overlaps the stretch, so by the rule it replaces it") { #expect(total > 6 * 3600) }
+        #expect(try detected() == [DateInterval(start: date(5, 8, 22, 30), end: date(5, 9, 7))])
+        #expect(try await may9().totalSleep == 8.5 * 3600)
+    }
+
+    @Test func aShortLoggedSleepInsideAStoredNightIsCountedOnce() async throws {
+        provider.history = history()
+        try await detect(at: date(5, 9, 15))
+        // Written through the store's own calls, as if the taps had arrived late.
+        try tapBoth(date(5, 9, 6), date(5, 9, 8))
+        try await detect(at: date(5, 9, 16))
+        #expect(try detected() == [found])
+        #expect(try await may9().totalSleep == 9 * 3600)
+        // Typing the same times is a statement about the night, so it does replace it.
+        let logged = try #require(try store.entries().first { $0.origin == .automation })
+        try store.update(logged, start: date(5, 9, 6), end: date(5, 9, 8))
+        #expect(try detected().isEmpty)
+        #expect(try await may9().totalSleep == 2 * 3600)
     }
 }

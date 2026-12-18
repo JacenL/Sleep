@@ -87,7 +87,7 @@ struct SleepLogStressTests {
             let days = DayAssigner.days(from: EpisodeMerger.episodes(from: records.records.withoutDetections.samples),
                                         noSleepDays: records.records.noSleepDays, firstDay: night, lastDay: night, calendar: calendar)
             return days.flatMap(\.mainSleep).contains { main in
-                stretch.map { NightDetector.replaces(main, $0) } ?? !NightDetector.isShortEntry(main)
+                stretch.map { NightDetector.replaces(main, typed: Array(typed.values), night: $0) } ?? !NightDetector.isShortEntry(main)
             }
         }
 

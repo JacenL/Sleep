@@ -228,15 +228,23 @@ no night data from a higher-ranked source and no hand entry.
   today to detection, because iOS still holds their motion history.
   Detection resumes with the next wake date.
 - **Short entries** (decided with the owner 2026-12-18, a convention).
-  Typed or logged sleep under 3 h that is not a nap, such as an evening
-  doze or a bedtime tapped by mistake, replaces the motion estimate of the
-  date it ends on only if the two overlap. Otherwise both are kept and
-  counted, and the short entry doesn't stop detection for that night.
+  Typed sleep under 3 h that is not a nap, such as an evening doze,
+  replaces the motion estimate of the date it ends on only if the two
+  overlap. Sleep under 3 h logged with a bedtime and wake-up tap, which may
+  be a mistaken tap, never replaces it. Otherwise both are kept, time they
+  share is counted once, and the short entry doesn't stop detection for
+  that night.
   Typed or logged sleep of 3 h or more always replaces the estimate. Three
   hours is the limit that already separates a nap from a night (rule 6).
   It applies to the joined episode, so entries less than 30 min apart count
   as one (rule 3). If a short typed entry lifts a hand-set "I didn't
   sleep", motion still doesn't fill that night.
+- **Wake-up taps** (decided with the owner 2026-12-18, a convention). A
+  bedtime tap sets the earliest start of a detected night. Motion may use it
+  before the owner taps that they are awake. Until that night's search
+  window closes at 14:00 the tap still counts: the two taps are logged as
+  one automation entry, which ranks above motion. A wake-up tap forgotten
+  until noon therefore counts the morning as time in bed.
 - **Fall-asleep allowance.** An optional setting, default 0 min, that
   trims the start of automation-logged and motion-detected episodes. It is
   the user's own statement about themselves, not an estimate by the app;

@@ -33,6 +33,7 @@ final class SleepDataViewModel {
 
     private(set) var days: [DayRow] = []
     private(set) var entries: [SleepEntry] = []
+    /// The bedtime that "I'm awake" would end. Motion may already have used it for a night still being decided.
     private(set) var openBedtime: Date?
     private(set) var healthAccess: HealthKitSleepStore.AccessState = .unavailable
     private(set) var motionAuthorization: MotionAuthorization = .notDetermined
@@ -95,7 +96,7 @@ final class SleepDataViewModel {
                                                          fallAsleepAllowance: Double(settings.fallAsleepMinutes) * 60)
             days = history.days.reversed().map(dayRow)
             entries = try manual.entries()
-            openBedtime = try manual.openEntry()?.start
+            openBedtime = try manual.bedtimeAwaitingWake(at: now)
             hasLoaded = true
         } catch {
             errorMessage = error.localizedDescription

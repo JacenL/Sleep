@@ -192,16 +192,24 @@ struct PhoneSourceTests {
         for origin in [SleepSample.Origin.typed, .automation] {
             let short = entered(evening, minutes: 179, origin)
             #expect(NightDetector.isShortEntry(short))
-            #expect(!NightDetector.replaces(short, night))
+            #expect(!NightDetector.replaces(short, typed: short.fragments, night: night))
             #expect(NightDetector.needsDetection(SleepDay(day: clock.day(2026, 5, 2), mainSleep: [short])))
             let long = entered(evening, minutes: 180, origin)
             #expect(!NightDetector.isShortEntry(long))
-            #expect(NightDetector.replaces(long, night))
+            #expect(NightDetector.replaces(long, typed: [], night: night))
             #expect(!NightDetector.needsDetection(SleepDay(day: clock.day(2026, 5, 2), mainSleep: [short, long])))
         }
         // Touching is not overlapping.
-        #expect(!NightDetector.replaces(entered(night.end, minutes: 60), night))
-        #expect(NightDetector.replaces(entered(night.end.addingTimeInterval(-60), minutes: 60), night))
+        let after = entered(night.end, minutes: 60)
+        #expect(!NightDetector.replaces(after, typed: after.fragments, night: night))
+        let across = entered(night.end.addingTimeInterval(-60), minutes: 60)
+        #expect(NightDetector.replaces(across, typed: across.fragments, night: night))
+        // The same times from two taps may be a mistake, also when they join something typed outside the night.
+        #expect(!NightDetector.replaces(across, typed: [], night: night))
+        let joined = SleepEpisode(fragments: across.fragments + [DateInterval(start: across.end.addingTimeInterval(600), duration: 600)],
+                                  quality: .estimated, origins: [.typed, .automation])
+        #expect(!NightDetector.replaces(joined, typed: [joined.fragments[1]], night: night))
+        #expect(NightDetector.replaces(joined, typed: [joined.fragments[0]], night: night))
         // Sleep from a wearable outranks motion however short it is.
         let worn = entered(evening, minutes: 40, .healthKit)
         #expect(!NightDetector.isShortEntry(worn))
