@@ -1,4 +1,4 @@
-// Draws the app icon: a night (violet bar) and the day that follows it (amber curve).
+// Draws the app icon: the day's predicted curve as a hill, with the moon on its peak.
 // Run from the repository root: swift Tools/make_icon.swift
 import AppKit
 
@@ -18,28 +18,64 @@ func draw(_ variant: Variant) -> Data {
         CGGradient(colorsSpace: space, colors: colors.map(color) as CFArray, locations: stops)!
     }
 
-    let background: [UInt32] = switch variant {
-    case .light: [0x3B2F8F, 0x171233]
-    case .dark: [0x1B1834, 0x0E0C1F]
-    case .tinted: [0x1C1C1C, 0x000000]
+    let sky: [UInt32] = switch variant {
+    case .light: [0x1B2348, 0x3A4C93]
+    case .dark: [0x0B0E1C, 0x1D274F]
+    case .tinted: [0x000000, 0x1C1C1C]
     }
-    context.drawLinearGradient(gradient(background, [0, 1]), start: CGPoint(x: 0, y: 1024), end: .zero, options: [])
+    context.drawLinearGradient(gradient(sky, [0, 1]), start: CGPoint(x: 0, y: 1024), end: CGPoint(x: 0, y: 250), options: [.drawsAfterEndLocation])
 
-    // The night.
-    context.setFillColor(color(variant == .tinted ? 0x9A9A9A : 0x9A8CFA))
-    context.addPath(CGPath(roundedRect: CGRect(x: 130, y: 252, width: 380, height: 92), cornerWidth: 46, cornerHeight: 46, transform: nil))
-    context.fillPath()
-
-    // The day: rises after waking, peaks late, then falls.
-    let curve = CGMutablePath()
-    curve.move(to: CGPoint(x: 176, y: 498))
-    curve.addCurve(to: CGPoint(x: 648, y: 742), control1: CGPoint(x: 350, y: 520), control2: CGPoint(x: 470, y: 742))
-    curve.addCurve(to: CGPoint(x: 848, y: 452), control1: CGPoint(x: 752, y: 742), control2: CGPoint(x: 800, y: 600))
-    context.addPath(curve.copy(strokingWithWidth: 92, lineCap: .round, lineJoin: .round, miterLimit: 1))
+    // The day as a hill: a slow climb, a late peak, then down to bed.
+    let ridge = CGMutablePath()
+    ridge.move(to: CGPoint(x: -60, y: 392))
+    ridge.addCurve(to: CGPoint(x: 640, y: 566), control1: CGPoint(x: 200, y: 420), control2: CGPoint(x: 400, y: 566))
+    ridge.addCurve(to: CGPoint(x: 1084, y: 200), control1: CGPoint(x: 850, y: 566), control2: CGPoint(x: 960, y: 380))
+    let hill = ridge.mutableCopy()!
+    hill.addLine(to: CGPoint(x: 1084, y: -60))
+    hill.addLine(to: CGPoint(x: -60, y: -60))
+    hill.closeSubpath()
+    context.saveGState()
+    context.addPath(hill)
     context.clip()
-    let day: [UInt32] = variant == .tinted ? [0x8C8C8C, 0xFFFFFF] : [0x7D93B2, 0xF2AE4B]
-    context.drawLinearGradient(gradient(day, [0, 1]), start: CGPoint(x: 0, y: 430), end: CGPoint(x: 0, y: 720),
+    let ground: [UInt32] = variant == .tinted ? [0x2E2E2E, 0x0C0C0C] : variant == .dark ? [0x141B38, 0x0A0D1B] : [0x1F2A58, 0x141A38]
+    context.drawLinearGradient(gradient(ground, [0, 1]), start: CGPoint(x: 0, y: 566), end: .zero, options: [])
+    context.restoreGState()
+
+    // The moon stands just off the peak, a crescent lit from the right.
+    let moon = CGPoint(x: 640, y: 566)
+    let radius: CGFloat = 158
+    if variant != .tinted {
+        let glow = CGGradient(colorsSpace: space, colors: [color(0xFFE3B0).copy(alpha: 0.42)!, color(0xFFE3B0).copy(alpha: 0)!] as CFArray, locations: [0, 1])!
+        context.drawRadialGradient(glow, startCenter: moon, startRadius: radius * 0.8, endCenter: moon, endRadius: radius * 2.3, options: [])
+    }
+
+    // The line of the day, warm at the top and cool toward bedtime.
+    context.saveGState()
+    context.addPath(ridge.copy(strokingWithWidth: 30, lineCap: .round, lineJoin: .round, miterLimit: 1))
+    context.clip()
+    let line: [UInt32] = variant == .tinted ? [0xE0E0E0, 0x707070] : [0xFFD596, 0xE9B68E, 0x9FB4EE]
+    context.drawLinearGradient(gradient(line, variant == .tinted ? [0, 1] : [0, 0.5, 1]), start: CGPoint(x: 0, y: 580), end: CGPoint(x: 0, y: 260),
                                options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+    context.restoreGState()
+
+    let disc = CGRect(x: moon.x - radius, y: moon.y - radius, width: radius * 2, height: radius * 2)
+    context.setFillColor(color(variant == .tinted ? 0x3C3C3C : 0x445088))
+    context.fillEllipse(in: disc)
+    // The lit limb: half the disc, less an ellipse for the curve of the shadow.
+    context.saveGState()
+    context.translateBy(x: moon.x, y: moon.y)
+    context.rotate(by: .pi / 9)
+    let lit = CGMutablePath()
+    lit.addArc(center: .zero, radius: radius, startAngle: -.pi / 2, endAngle: .pi / 2, clockwise: false)
+    for step in 0...60 {
+        let angle = CGFloat.pi / 2 - .pi * CGFloat(step) / 60
+        lit.addLine(to: CGPoint(x: radius * 0.42 * cos(angle), y: radius * sin(angle)))
+    }
+    lit.closeSubpath()
+    context.setFillColor(color(variant == .tinted ? 0xFFFFFF : 0xFFE9C4))
+    context.addPath(lit)
+    context.fillPath()
+    context.restoreGState()
     return NSBitmapImageRep(cgImage: context.makeImage()!).representation(using: .png, properties: [:])!
 }
 
