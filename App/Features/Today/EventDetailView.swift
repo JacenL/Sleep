@@ -9,13 +9,13 @@ struct EventDetailView: View {
     var body: some View {
         CozyList {
             Section {
-                VStack(alignment: .leading, spacing: 6) {
-                    Image(systemName: event.kind.symbol).font(.title).foregroundStyle(SkyMoment(event.time).glow).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    SkyMarker(sky: Sky(at: event.time), date: event.time).scaleEffect(1.3).frame(width: 30, height: 44).padding(.leading, 2)
                     Text((event.kind == .windDown ? "" : "About ") + Formatting.moment(event.time)).font(Typography.largeNumeral)
                     Text(event.kind.meaning).foregroundStyle(.white.opacity(0.9))
                 }
                 .foregroundStyle(.white).padding(Spacing.card).frame(maxWidth: .infinity, alignment: .leading)
-                .background(SkyBackground(moment: SkyMoment(event.time)))
+                .background(SkyBackground(sky: Sky(at: event.time), starDepth: 0.9))
                 .accessibilityElement(children: .combine)
                 .listRowInsets(EdgeInsets())
             }

@@ -1,33 +1,25 @@
 import SwiftUI
 import SleepScience
 
-/// The M2 data screen: every source merged by day, and the controls for recording sleep by hand.
-/// A plain list on purpose; the designed screens arrive in M3 and M4 and will reuse its view model.
+/// Everything the app has stored or read, night by night, with controls for adding and correcting it.
 struct SleepDataView: View {
     @State var model: SleepDataViewModel
     @State private var editing: EditorTarget?
 
     var body: some View {
         CozyList {
-            sourcesSection
-            trackingSection
             entriesSection
             Section {
-                Stepper(value: $model.sleepNeed, in: DisplayConventions.sleepNeedRangeHours, step: 0.25) {
-                    LabeledContent("Sleep need", value: Formatting.duration(model.sleepNeed * 3600))
-                }
+                Toggle("No sleep last night", isOn: Binding(
+                    get: { model.lastNightMarkedNoSleep },
+                    set: { marked in Task { await model.setNoSleep(marked, nightEndingOn: model.lastNight) } }))
             } footer: {
-                Text("Choose your nightly target. This changes the debt calculation and energy forecast. The app can’t measure your individual need.")
-            }
-            Section {
-                ReminderLink(environment: model.env)
-                NavigationLink { YourDataView(environment: model.env) } label: {
-                    Label("Export or delete data", systemImage: "externaldrive")
-                }
+                Text("A night with nothing recorded or detected is assumed to be a usual night in the forecast.")
             }
             daysSection
         }
-        .navigationTitle("Sleep data")
+        .navigationTitle("Sleep log")
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             Button("Add", systemImage: "plus") { editing = .new }
         }
@@ -37,50 +29,7 @@ struct SleepDataView: View {
                 Task { await model.save(entry, start: start, end: end) }
             }
         }
-        .alert("Something went wrong", isPresented: .constant(model.errorMessage != nil)) {
-            Button("OK") { model.errorMessage = nil }
-        } message: {
-            Text(model.errorMessage ?? "")
-        }
-        .task { await model.load() }
-        .refreshable { await model.load() }
-        .onReceive(NotificationCenter.default.publisher(for: .sleepDataChanged)) { change in
-            guard change.object as? SleepDataViewModel !== model else { return }
-            Task { await model.load() }
-        }
-    }
-
-    private var sourcesSection: some View {
-        Section {
-            SleepSourceControls(model: model)
-            Stepper(value: $model.fallAsleepMinutes, in: 0...60, step: 5) {
-                LabeledContent("Fall-asleep allowance",
-                               value: model.fallAsleepMinutes == 0 ? "None" : "\(model.fallAsleepMinutes) min")
-            }
-        } header: {
-            Text("Sources")
-        } footer: {
-            Text("Nights are detected from when your phone was still, and are estimated time in bed. The allowance is your own setting, taken off the start of each detected or logged night.")
-        }
-    }
-
-    private var trackingSection: some View {
-        Section {
-            Button(model.openBedtime == nil ? "Going to sleep" : "I'm awake",
-                   systemImage: model.openBedtime == nil ? "moon.zzz" : "sun.horizon") {
-                Task { await model.toggleTracking() }
-            }
-            if let bedtime = model.openBedtime {
-                Text("Bedtime logged at \(Formatting.time(bedtime))").foregroundStyle(Palette.secondaryText)
-            }
-            Toggle("No sleep last night", isOn: Binding(
-                get: { model.lastNightMarkedNoSleep },
-                set: { marked in Task { await model.setNoSleep(marked, nightEndingOn: model.lastNight) } }))
-        } header: {
-            Text("Tracking")
-        } footer: {
-            Text("Going to sleep is optional. It tells Sleep you were still up until then, for nights when your phone lies still first. You don’t need to tap again when you wake up. A night with nothing recorded or detected is assumed to be a usual night.")
-        }
+        .modifier(KeepsSleepDataFresh(model: model))
     }
 
     private var entriesSection: some View {
@@ -200,7 +149,7 @@ private struct DayRowView: View {
     }
 }
 
-/// Same access controls during setup and later in Sleep data.
+/// Same access controls during setup and later in Settings.
 struct SleepSourceControls: View {
     let model: SleepDataViewModel
 

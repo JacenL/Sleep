@@ -3,6 +3,7 @@ import XCTest
 final class ReminderUITests: XCTestCase {
     @MainActor private func open(_ app: XCUIApplication) {
         app.launch()
+        app.navigationBars.buttons["Settings"].firstMatch.tap()
         let link = app.buttons["Reminders"].firstMatch
         for _ in 0..<4 where !link.isHittable { app.swipeUp() }
         XCTAssertTrue(link.waitForExistence(timeout: 6))

@@ -31,11 +31,16 @@ struct PaletteTests {
 
     @Test(arguments: [UIUserInterfaceStyle.light, .dark])
     func textIsReadable(_ style: UIUserInterfaceStyle) {
-        for surface in [Palette.surface, Palette.background] {
+        for surface in [Palette.surface, Palette.background, Palette.inset] {
             for text in [Color.primary, Palette.secondaryText, Palette.accent] {
                 #expect(contrast(text, on: surface, style) >= 4.5)
             }
         }
+    }
+
+    @Test(arguments: [UIUserInterfaceStyle.light, .dark])
+    func buttonTextIsReadable(_ style: UIUserInterfaceStyle) {
+        #expect(contrast(Palette.onInk, on: Palette.ink, style) >= 4.5)
     }
 
     @Test(arguments: [UIUserInterfaceStyle.light, .dark])
@@ -45,12 +50,14 @@ struct PaletteTests {
         }
     }
 
-    /// White text sits on the sky at these strengths: captions halfway down, card text at the bottom, footers on the hill.
-    @Test(arguments: SkyMoment.allCases)
-    func skyTextIsReadable(_ moment: SkyMoment) {
-        let middle = moment.top.mix(with: moment.horizon, by: 0.5)
+    /// The sky changes all day, so white text is checked on it every half hour: captions over the upper sky,
+    /// headlines at the horizon, and figures on the hill.
+    @Test(arguments: Array(stride(from: 0.0, to: 24, by: 0.5)))
+    func skyTextIsReadable(_ hour: Double) {
+        let sky = Sky(at: Calendar.current.startOfDay(for: .now).addingTimeInterval(hour * 3600))
+        let middle = sky.top.mix(with: sky.horizon, by: 0.5)
         #expect(contrast(.white.opacity(0.8), on: middle, .dark) >= 4.5)
-        #expect(contrast(.white.opacity(0.9), on: moment.horizon, .dark) >= 4.5)
-        #expect(contrast(.white.opacity(0.75), on: moment.hill, .dark) >= 4.5)
+        #expect(contrast(.white.opacity(0.9), on: sky.horizon, .dark) >= 4.5)
+        #expect(contrast(.white.opacity(0.75), on: sky.hill, .dark) >= 4.5)
     }
 }

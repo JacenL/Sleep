@@ -18,9 +18,28 @@ final class DataLayerUITests: XCTestCase {
 
     @MainActor
     private func openDataScreen(_ app: XCUIApplication) {
-        app.tabBars.buttons["Sleep"].tap()
-        app.navigationBars.buttons["Sleep data"].tap()
-        XCTAssertTrue(app.navigationBars["Sleep data"].waitForExistence(timeout: 5))
+        openSettings(app, "Sleep log")
+        XCTAssertTrue(app.navigationBars["Sleep log"].waitForExistence(timeout: 5))
+    }
+
+    /// Every option lives behind the gear, whichever tab is showing.
+    @MainActor
+    private func openSettings(_ app: XCUIApplication, _ row: String) {
+        let gear = app.navigationBars.buttons["Settings"].firstMatch
+        XCTAssertTrue(gear.waitForExistence(timeout: 10))
+        gear.tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        tapRow(app, row)
+    }
+
+    /// Lists only build rows near the screen, so scroll until the row can be tapped clear of the tab bar.
+    @MainActor
+    private func tapRow(_ app: XCUIApplication, _ row: String) {
+        let link = app.buttons[row].firstMatch
+        for _ in 0..<8 where !link.exists || !link.isHittable || link.frame.maxY > app.tabBars.firstMatch.frame.minY {
+            app.swipeUp(velocity: .slow)
+        }
+        link.tap()
     }
 
     @MainActor
@@ -259,11 +278,9 @@ final class DataLayerUITests: XCTestCase {
         app.launch()
         openDataScreen(app)
         waitForEntryCount(app, 6)
-        let link = app.buttons["Export or delete data"]
-        for _ in 0..<8 where !link.exists || !link.isHittable || link.frame.maxY > app.tabBars.firstMatch.frame.minY {
-            app.swipeUp(velocity: .slow)
-        }
-        link.tap()
+        app.navigationBars.buttons["Settings"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        tapRow(app, "Export or delete data")
         XCTAssertTrue(app.navigationBars["Your data"].waitForExistence(timeout: 5))
         // Six nights and one automatic zero.
         XCTAssertTrue(app.staticTexts["7 rows"].waitForExistence(timeout: 5))
@@ -281,7 +298,9 @@ final class DataLayerUITests: XCTestCase {
         keepScreenshot(app, named: "your-data-deleted")
         // Returning reruns detection on the same motion history. Nothing may come back.
         app.navigationBars.buttons.element(boundBy: 0).tap()
-        for _ in 0..<6 where !app.staticTexts["Nothing logged or detected yet."].exists { app.swipeDown() }
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        tapRow(app, "Sleep log")
+        XCTAssertTrue(app.staticTexts["Nothing logged or detected yet."].waitForExistence(timeout: 8))
         waitForEntryCount(app, 0)
     }
 
@@ -319,10 +338,7 @@ final class DataLayerUITests: XCTestCase {
             let appearance = dark ? "dark" : "light"
             app.launchArguments = ["-fakeMotion", "YES", "-previewDark", dark ? "YES" : "NO", "-openOnInsights", "YES"]
             app.launch()
-            let link = app.buttons["Check phone estimates"]
-            XCTAssertTrue(link.waitForExistence(timeout: 10))
-            if !link.isHittable { app.swipeUp() }
-            link.tap()
+            openSettings(app, "Check phone estimates")
             let compare = app.buttons["compare-interruptions"]
             XCTAssertTrue(compare.waitForExistence(timeout: 5))
             compare.tap()
@@ -347,11 +363,7 @@ final class DataLayerUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-fakeMotion", "YES", "-previewDark", "YES"]
         app.launch()
-        app.tabBars.buttons["Insights"].tap()
-        let link = app.buttons["Check phone estimates"]
-        XCTAssertTrue(link.waitForExistence(timeout: 10))
-        if !link.isHittable { app.swipeUp() }
-        link.tap()
+        openSettings(app, "Check phone estimates")
         app.buttons["Compare a night"].tap()
         XCTAssertTrue(app.navigationBars["Compare a night"].waitForExistence(timeout: 5))
         keepScreenshot(app, named: "comparison-entry")
@@ -431,7 +443,7 @@ extension DataLayerUITests {
             if choice == "deny" {
                 XCTAssertTrue(app.buttons["sleep-plan"].waitForExistence(timeout: 6))
                 XCTAssertTrue(app.buttons["sleep-plan"].label.contains("usual wake time from setup"))
-                app.buttons["Set up sleep data"].tap()
+                openDataScreen(app)
                 app.navigationBars.buttons["Add"].tap()
                 app.navigationBars["Add sleep"].buttons["Save"].tap()
                 waitForEntryCount(app, 1)
@@ -514,6 +526,12 @@ extension DataLayerUITests {
                     // Dynamic Type is covered by testLargeTextShortHistory.
                     // Contrast hangs on scrolled content. PaletteTests checks the colours themselves for every screen.
                     let kinds: [XCUIAccessibilityAuditType] = [.hitRegion, .textClipped, .sufficientElementDescription, .trait]
+                    if part == "lower" {
+                        // The clipping audit enlarges the text, which moves a scrolled page, then compares old
+                        // positions with new ones and flags nearly every line. After one pass the page stays put.
+                        // A label that is really cut off is still reported by the next pass.
+                        try app.performAccessibilityAudit(for: .textClipped) { _ in true }
+                    }
                     for kind in part == "top" ? kinds + [.contrast] : kinds {
                         do { try app.performAccessibilityAudit(for: kind, review) }
                         catch let error as NSError where error.code == -56 {
@@ -535,8 +553,9 @@ extension DataLayerUITests {
         let app = XCUIApplication()
         let routes: [(tab: String, path: [String])] = [
             ("Energy", ["event-dailyPeak"]), ("Energy", ["Forecast inputs"]), ("Energy", ["sleep-plan"]),
-            ("Sleep", ["Nightly changes"]), ("Sleep", ["Sleep data"]), ("Sleep", ["Sleep data", "Export or delete data"]),
-            ("Insights", ["Alertness check-in"]), ("Insights", ["Check phone estimates"]),
+            ("Sleep", ["Nightly changes"]), ("Sleep", ["Settings"]), ("Sleep", ["Settings", "Sleep log"]),
+            ("Sleep", ["Settings", "Export or delete data"]), ("Sleep", ["Sleep history"]),
+            ("Insights", ["Alertness check-in"]), ("Insights", ["Settings", "Check phone estimates"]),
             ("Insights", ["How this is calculated"]),
         ]
         app.launchArguments = ["-fixture", "irregular"]
@@ -582,5 +601,41 @@ extension DataLayerUITests {
         app.launch()
         XCTAssertTrue(app.tabBars.buttons["Sleep"].waitForExistence(timeout: 8))
         XCTAssertFalse(app.staticTexts["When do you wake up?"].waitForExistence(timeout: 3))
+    }
+
+    /// Good night is optional, says when it was noted, and can be taken back.
+    @MainActor
+    func testGoodNightCanBeUndone() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-fixture", "regular", "-previewHour", "23.2", "-previewDark", "YES"]
+        app.launch()
+        let button = app.buttons["good-night"]
+        XCTAssertTrue(button.waitForExistence(timeout: 8))
+        button.tap()
+        let noted = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Bedtime noted at'")).firstMatch
+        XCTAssertTrue(noted.waitForExistence(timeout: 5))
+        XCTAssertFalse(button.exists)
+        keepScreenshot(app, named: "good-night")
+        app.buttons["Undo"].tap()
+        XCTAssertTrue(button.waitForExistence(timeout: 5))
+    }
+
+    /// Tapping a row of the blanket names that night and opens it.
+    @MainActor
+    func testBlanketOpensANight() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-fixture", "irregular", "-nightsView", "Blanket", "-previewDark", "NO"]
+        app.launch()
+        app.tabBars.buttons["Sleep"].tap()
+        let blanket = app.descendants(matching: .any)["blanket"].firstMatch
+        XCTAssertTrue(blanket.waitForExistence(timeout: 8))
+        app.swipeUp(velocity: .slow)
+        XCTAssertTrue(app.buttons["Share blanket"].exists)
+        blanket.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
+        let night = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'day-'")).firstMatch
+        XCTAssertTrue(night.waitForExistence(timeout: 5))
+        keepScreenshot(app, named: "blanket")
+        night.tap()
+        XCTAssertTrue(app.staticTexts["Estimated energy"].waitForExistence(timeout: 8))
     }
 }

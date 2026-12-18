@@ -5,66 +5,76 @@ import Testing
 
 @MainActor
 struct TimelineTests {
-    @Test func noonToNoonUsesLocalClockChanges() throws {
-        for (zone, month, day, hours) in [
-            ("America/New_York", 3, 8, 23.0),
-            ("America/New_York", 4, 1, 24.0),
-            ("America/New_York", 11, 1, 25.0),
-            ("Australia/Lord_Howe", 10, 4, 23.5),
-            ("Australia/Lord_Howe", 4, 5, 24.5),
+    private func calendar(_ zone: String) throws -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: zone))
+        return calendar
+    }
+
+    /// The axis counts elapsed hours, so a bar is always as long as the sleep it stands for, whatever the clock did.
+    @Test func barsKeepTheirLengthAcrossClockChanges() throws {
+        for (zone, month, day, elapsed) in [
+            ("America/New_York", 3, 8, 7.0),
+            ("America/New_York", 4, 1, 8.0),
+            ("America/New_York", 11, 1, 9.0),
+            ("Australia/Lord_Howe", 10, 4, 7.5),
+            ("Australia/Lord_Howe", 4, 5, 8.5),
         ] {
-            var calendar = Calendar(identifier: .gregorian)
-            calendar.timeZone = try #require(TimeZone(identifier: zone))
+            let calendar = try calendar(zone)
             let midnight = try #require(calendar.date(from: DateComponents(year: 2026, month: month, day: day)))
-            let scale = SleepTimelineScale(day: midnight, calendar: calendar)
             let rise = try #require(calendar.date(bySettingHour: 7, minute: 0, second: 0, of: midnight))
             let sleep = DateInterval(start: midnight.addingTimeInterval(-3600), end: rise)
-            #expect(scale.midnightPosition == 12 / hours)
-            #expect(scale.spans(for: sleep) == [(11 / hours)..<((hours - 5) / hours)])
-            let nap = DateInterval(start: rise.addingTimeInterval(7 * 3600), duration: 1800)
-            #expect(scale.spans(for: nap) == [(2 / hours)..<(2.5 / hours)])
+            #expect(sleep.duration == elapsed * 3600)
+            let axis = NightAxis([(midnight, sleep)], calendar: calendar)
+            let span = axis.span(sleep, on: midnight, calendar: calendar)
+            #expect(abs((span.upperBound - span.lowerBound) * (axis.upper - axis.lower) - elapsed) < 1e-9)
+            #expect(abs(span.lowerBound - axis.position(hours: -1)) < 1e-9)
         }
     }
 
     @Test func repeatedClockTimesStayDistinct() throws {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = try #require(TimeZone(identifier: "America/New_York"))
+        let calendar = try calendar("America/New_York")
         let midnight = try #require(calendar.date(from: DateComponents(year: 2026, month: 11, day: 1)))
-        let scale = SleepTimelineScale(day: midnight, calendar: calendar)
         let first = midnight.addingTimeInterval(5400)
         let second = first.addingTimeInterval(3600)
         #expect(Formatting.duration(second.timeIntervalSince(first)) == "1 h")
         #expect(calendar.component(.hour, from: first) == calendar.component(.hour, from: second))
-        #expect(scale.spans(for: DateInterval(start: first, end: second)) == [0.54..<0.58])
+        let hour = DateInterval(start: first, end: second)
+        let span = NightAxis([(midnight, hour)], calendar: calendar).span(hour, on: midnight, calendar: calendar)
+        #expect(span.lowerBound < span.upperBound)
     }
 
-    @Test func napCrossingNoonSplitsWithoutInventingTime() throws {
-        let calendar = Calendar(identifier: .gregorian)
-        let noon = try #require(calendar.date(from: DateComponents(year: 2026, month: 5, day: 4, hour: 12)))
-        let scale = SleepTimelineScale(day: noon, calendar: calendar)
-        let start = noon.addingTimeInterval(-1800)
-        let before: Range<Double> = (47.0 / 48)..<1
-        let after: Range<Double> = 0..<(1.0 / 48)
-        #expect(scale.spans(for: DateInterval(start: start, duration: 3600)) == [before, after])
-        #expect(scale.spans(for: DateInterval(start: start, end: noon)) == [before])
-        #expect(scale.spans(for: DateInterval(start: start, duration: 0)).isEmpty)
-        #expect(scale.spans(for: DateInterval(start: start, duration: 90000)) == [0..<1])
+    /// Sleeping past noon used to wrap to the other edge of the row.
+    @Test func sleepPastNoonStaysInOnePiece() throws {
+        let calendar = try calendar("America/New_York")
+        let midnight = try #require(calendar.date(from: DateComponents(year: 2026, month: 5, day: 4)))
+        let sleep = DateInterval(start: midnight.addingTimeInterval(4 * 3600), duration: 9.5 * 3600)
+        let axis = NightAxis([(midnight, sleep)], calendar: calendar)
+        let span = axis.span(sleep, on: midnight, calendar: calendar)
+        #expect(span.lowerBound > 0 && span.upperBound < 1)
+        #expect(axis.upper - axis.lower >= 12)
+        #expect((2...5).contains(axis.ticks.count))
+        #expect(axis.ticks.allSatisfy { (0...1).contains(axis.position(hours: Double($0))) })
+    }
+
+    @Test func anEmptyLogStillHasAnAxis() {
+        let axis = NightAxis([], calendar: .current)
+        #expect(axis.upper > axis.lower && !axis.ticks.isEmpty)
     }
 
     @Test func usualTimesLandWhereTheMatchingSleepDoes() throws {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = try #require(TimeZone(identifier: "America/New_York"))
+        let calendar = try calendar("America/New_York")
         // An ordinary date, then both 2026 clock changes.
         for (month, day) in [(5, 4), (3, 8), (11, 1)] {
             let midnight = try #require(calendar.date(from: DateComponents(year: 2026, month: month, day: day)))
-            let scale = SleepTimelineScale(day: midnight, calendar: calendar)
-            let onset = ClockTime(hour: 23, minute: 30), wake = ClockTime(hour: 7, minute: 15)
-            let night = DateInterval(start: midnight.addingTimeInterval(-1800), end: try #require(wake.on(day: midnight, in: calendar)))
-            let span = try #require(scale.spans(for: night).first)
-            #expect(scale.position(of: onset) == span.lowerBound)
-            #expect(abs((scale.position(of: wake) ?? 0) - span.upperBound) < 1e-9)
+            let wake = ClockTime(hour: 7, minute: 15)
+            let rise = try #require(wake.on(day: midnight, in: calendar))
+            let night = DateInterval(start: midnight.addingTimeInterval(-1800), end: rise)
+            let axis = NightAxis([(midnight, night)], calendar: calendar)
+            #expect(axis.span(from: ClockTime(hour: 23, minute: 30), to: wake, on: midnight, calendar: calendar) == axis.span(night, on: midnight, calendar: calendar))
             // A bedtime after midnight belongs to the date itself.
-            #expect(scale.position(of: ClockTime(hour: 0, minute: 0)) == scale.midnightPosition)
+            let late = try #require(axis.span(from: ClockTime(hour: 0, minute: 0), to: wake, on: midnight, calendar: calendar))
+            #expect(abs(late.lowerBound - axis.position(hours: 0)) < 1e-9)
         }
     }
 

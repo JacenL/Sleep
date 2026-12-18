@@ -1,5 +1,5 @@
-import SwiftUI
 import SleepScience
+import SwiftUI
 
 struct InsightsView: View {
     @Environment(Dashboard.self) private var dashboard
@@ -7,92 +7,163 @@ struct InsightsView: View {
     @AppStorage("openOnInsights") private var checkInFirst = false
 
     var body: some View {
-        ScreenScaffold(title: "Insights") {
+        TabScreen(title: "Insights") {
             if let data = dashboard.snapshot, !data.recorded.isEmpty {
                 if checkInFirst { CheckInCard() }
                 averages(data)
-                if !checkInFirst { CheckInCard() }
+                TimingCard(schedule: data.forecast?.schedule, regularity: data.regularity)
+                WeekdayCard(days: data.days)
                 DebtCard(ledger: data.ledger, showsChanges: true)
-                regularity(data.regularity)
+                if !checkInFirst { CheckInCard() }
             } else {
                 EmptyHistory()
                 CheckInCard()
             }
-            if let data = dashboard.snapshot { SleepPlanLink(data: data) }
             RowLinks {
-                if let data = dashboard.snapshot, !data.recorded.isEmpty { SetupButton() }
-                ReminderLink(environment: dashboard.environment)
-                NavigationLink {
-                    TrackingChecksView(model: TrackingChecks(environment: dashboard.environment))
-                } label: {
-                    Label("Check phone estimates", systemImage: "iphone.gen3")
-                }
+                HistoryLink()
                 MethodLink()
             }
         }
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { SettingsLink() } }
     }
 
     private func averages(_ data: Dashboard.Snapshot) -> some View {
         Card {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 4) {
                 CardTitle("Average sleep")
-                let mean = data.recorded.reduce(0) { $0 + $1.totalSleep } / Double(data.recorded.count)
-                Text(Formatting.duration(mean)).font(Typography.largeNumeral)
-                Text("Including naps · \(data.recorded.count) of the last 14 days")
-                    .foregroundStyle(Palette.secondaryText).font(.subheadline)
+                DurationText(data.recorded.reduce(0) { $0 + $1.totalSleep } / Double(data.recorded.count), size: 44)
+                Text("a day over \(data.recorded.count) of the last 14 days, naps included")
+                    .font(.subheadline).foregroundStyle(Palette.secondaryText)
                 NightBars(nights: data.recent.map(NightSummary.init), includesNaps: true)
-                    .padding(.vertical, 12)
-                if let schedule = data.forecast?.schedule, !schedule.isDefault {
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: Spacing.m) { typical(schedule) }
-                        VStack(spacing: Spacing.m) { typical(schedule) }
-                    }.padding(.top, Spacing.m)
-                    Text("Medians of your latest \(schedule.daysUsed) recorded nights.")
-                        .font(.footnote).foregroundStyle(Palette.secondaryText).padding(.top, Spacing.xs)
-                }
-                if data.recorded.contains(where: \.noSleepDetected) {
-                    Text("Includes nights the phone estimated as zero sleep.").font(.footnote).foregroundStyle(Palette.secondaryText)
-                }
-                if data.recorded.contains(where: \.containsEstimatedSleep) {
-                    Text("Striped bars include estimated time in bed.").font(.footnote).foregroundStyle(Palette.secondaryText)
-                }
-                Divider().padding(.top, Spacing.m)
-                NightlyHistoryLink().padding(.top, Spacing.s)
+                    .padding(.vertical, Spacing.m)
+                Text(caption(data)).font(.caption).foregroundStyle(Palette.secondaryText)
             }
         }
     }
 
-    @ViewBuilder private func typical(_ schedule: HabitualSchedule) -> some View {
-        tile("moon.fill", Palette.sleep, "Typical bedtime", schedule.onset.description)
-        tile("sun.max.fill", Palette.energyHigh, "Typical wake", schedule.wake.description)
+    private func caption(_ data: Dashboard.Snapshot) -> String {
+        let estimated = data.recorded.count { $0.containsEstimatedSleep || $0.noSleepDetected }
+        return ["Tap a bar for that day.",
+                estimated == data.recorded.count ? "All of these are estimates of time in bed." : estimated > 0 ? "Striped bars include estimates." : nil,
+                data.recorded.contains(where: \.noSleepDetected) ? "Includes nights the phone estimated as zero sleep." : nil]
+            .compactMap(\.self).joined(separator: " ")
     }
+}
 
-    private func tile(_ symbol: String, _ tint: Color, _ title: String, _ value: String) -> some View {
-        HStack(spacing: 10) {
-            IconBadge(symbol: symbol, tint: tint, size: 32)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(value).font(.headline.monospacedDigit())
-                Text(title).font(.caption).foregroundStyle(Palette.secondaryText)
-            }.fixedSize(horizontal: true, vertical: false)
-            Spacer(minLength: 0)
-        }
-        .padding(10).background(tint.opacity(0.08), in: .rect(cornerRadius: 18, style: .continuous))
-        .accessibilityElement(children: .combine)
-    }
+/// When you usually sleep, and how steady that is.
+private struct TimingCard: View {
+    @Environment(\.dynamicTypeSize) private var size
+    let schedule: HabitualSchedule?
+    let regularity: SleepRegularity.Result?
 
-    private func regularity(_ result: SleepRegularity.Result?) -> some View {
+    var body: some View {
         Card {
-            VStack(alignment: .leading, spacing: 6) {
-                CardTitle("Sleep regularity")
-                if let result {
-                    Text(result.index.formatted(.number.precision(.fractionLength(0)))).font(Typography.largeNumeral)
-                    Text("100 would mean you slept and woke at the same times every day.")
-                        .font(.subheadline).foregroundStyle(Palette.secondaryText)
-                    Text("Compared minute by minute, 24 hours apart, across \(result.daysUsed) days. Time in bed counts as sleep.")
-                        .font(.footnote).foregroundStyle(Palette.secondaryText).padding(.top, Spacing.xs)
-                } else {
-                    Text("Shows up once seven complete days have data, some of them back to back.")
-                        .foregroundStyle(Palette.secondaryText)
+            VStack(alignment: .leading, spacing: Spacing.l) {
+                if let schedule, !schedule.isDefault {
+                    VStack(alignment: .leading, spacing: Spacing.m) {
+                        CardTitle("Your usual night")
+                        let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.m)) : AnyLayout(HStackLayout(spacing: Spacing.m))
+                        layout {
+                            figure("Typical bedtime", schedule.onset.description)
+                            figure("Typical wake", schedule.wake.description)
+                        }
+                        Text("The middle value of your latest \(schedule.daysUsed) recorded nights.").font(.footnote).foregroundStyle(Palette.secondaryText)
+                    }
+                    Divider()
+                }
+                VStack(alignment: .leading, spacing: Spacing.s) {
+                    CardTitle("Sleep regularity")
+                    if let regularity {
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Text(regularity.index.formatted(.number.precision(.fractionLength(0)))).font(Typography.largeNumeral)
+                            Text("of 100").font(.subheadline).foregroundStyle(Palette.secondaryText)
+                        }.accessibilityElement(children: .combine)
+                        RegularityScale(value: regularity.index)
+                        Text("100 would mean you slept and woke at the same times every day. Worked out minute by minute across \(regularity.daysUsed) days, counting time in bed as sleep.")
+                            .font(.footnote).foregroundStyle(Palette.secondaryText)
+                    } else {
+                        Text("Shows up once seven complete days have data, some of them back to back.")
+                            .font(.subheadline).foregroundStyle(Palette.secondaryText)
+                    }
+                }
+            }
+        }
+    }
+
+    private func figure(_ title: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(value).font(Typography.largeNumeral)
+            Text(title).font(.subheadline).foregroundStyle(Palette.secondaryText)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
+    }
+}
+
+/// A plain ruler from 0 to 100. No zones or colours, because no cutoff for this index is established.
+private struct RegularityScale: View {
+    let value: Double
+    var body: some View {
+        GeometryReader { geo in
+            let x = geo.size.width * min(1, max(0, value / 100))
+            ZStack(alignment: .leading) {
+                Capsule().fill(Palette.sleep.opacity(0.16))
+                Capsule().fill(Palette.sleep).frame(width: max(8, x))
+            }
+        }
+        .frame(height: 8).padding(.vertical, Spacing.xs).accessibilityHidden(true)
+    }
+}
+
+/// The mean night for each day you woke up on. Plain averages, shown only once every weekday has been seen twice.
+struct WeekdayAverages: Equatable {
+    struct Entry: Equatable { let weekday: Int; let average: TimeInterval }
+    let entries: [Entry]
+    let nights: Int
+
+    init?(days: [SleepDay], calendar: Calendar) {
+        let nights = days.map(NightSummary.init).filter { $0.duration != nil }
+        let groups = Dictionary(grouping: nights) { calendar.component(.weekday, from: $0.id) }
+        guard groups.count == 7, groups.values.allSatisfy({ $0.count >= DisplayConventions.minimumNightsPerWeekday }) else { return nil }
+        self.nights = nights.count
+        entries = (0..<7).map { offset in
+            let weekday = (calendar.firstWeekday - 1 + offset) % 7 + 1
+            let group = groups[weekday]!
+            return Entry(weekday: weekday, average: group.reduce(0) { $0 + $1.duration! } / Double(group.count))
+        }
+    }
+}
+
+private struct WeekdayCard: View {
+    @Environment(\.dynamicTypeSize) private var size
+    let days: [SleepDay]
+
+    var body: some View {
+        let calendar = Calendar.current
+        if let week = WeekdayAverages(days: days, calendar: calendar) {
+            let most = week.entries.map(\.average).max() ?? 1
+            Card {
+                VStack(alignment: .leading, spacing: Spacing.m) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        CardTitle("By day of the week")
+                        Text("Average night before each day, over \(week.nights) nights").font(.subheadline).foregroundStyle(Palette.secondaryText)
+                    }
+                    VStack(spacing: Spacing.s) {
+                        ForEach(week.entries, id: \.weekday) { entry in
+                            HStack(spacing: Spacing.m) {
+                                Text(calendar.shortStandaloneWeekdaySymbols[entry.weekday - 1]).font(.subheadline).foregroundStyle(Palette.secondaryText)
+                                    .frame(minWidth: 36, alignment: .leading)
+                                if !size.isAccessibilitySize {
+                                    GeometryReader { geo in
+                                        Capsule().fill(Palette.sleep).frame(width: max(8, geo.size.width * entry.average / max(most, 1)))
+                                            .frame(maxHeight: .infinity)
+                                    }.frame(height: 8)
+                                } else { Spacer() }
+                                Text(Formatting.duration(entry.average)).font(.subheadline.weight(.semibold).monospacedDigit())
+                                    .frame(minWidth: 74, alignment: .trailing)
+                            }
+                            .accessibilityElement(children: .combine)
+                        }
+                    }
                 }
             }
         }
@@ -107,8 +178,7 @@ private struct CheckInCard: View {
             AlertnessCheckView(model: AlertnessChecks(environment: dashboard.environment))
         } label: {
             HStack(spacing: 14) {
-                Image(systemName: "sun.haze.fill").font(.title2).foregroundStyle(SkyMoment.dusk.glow)
-                    .frame(width: 46, height: 46).background(.white.opacity(0.12), in: .circle).accessibilityHidden(true)
+                SkyMarker(sky: Sky(.dusk), date: .now).scaleEffect(1.3).frame(width: 40, height: 40)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("How alert do you feel?").font(.headline)
                     Text("Alertness check-in · takes a few seconds").font(.subheadline)
@@ -118,7 +188,7 @@ private struct CheckInCard: View {
             }
             .multilineTextAlignment(.leading).foregroundStyle(.white)
             .padding(Spacing.card)
-            .background(SkyBackground(moment: .dusk))
+            .background(SkyBackground(sky: Sky(.dusk), starDepth: 0.8))
             .clipShape(.rect(cornerRadius: Spacing.cardCornerRadius, style: .continuous))
         }
         .buttonStyle(PressableStyle())

@@ -7,7 +7,6 @@ struct SleepApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
-        Typography.applyToNavigationBars()
         // HealthKit background delivery only reaches the app if the observer is registered at every launch.
         let env = AppEnvironment.shared
         env.healthKit?.onChange = { [weak env] in

@@ -113,15 +113,31 @@ struct DayDetailView: View {
 
     private var recorded: some View {
         Section {
-            if model.record.mainSleep.isEmpty { Text(model.record.nightStatus) }
+            VStack(alignment: .leading, spacing: Spacing.l) {
+                let night = NightSummary(day: model.record)
+                VStack(alignment: .leading, spacing: 2) {
+                    if let duration = night.duration, duration > 0 {
+                        DurationText(duration, size: 44)
+                        Text(model.record.mainSleep.count > 1 ? "overnight, in \(model.record.mainSleep.count) parts" : "overnight")
+                            .font(.subheadline).foregroundStyle(Palette.secondaryText)
+                    } else {
+                        Text(model.record.nightStatus).font(.title3.weight(.semibold))
+                    }
+                }.accessibilityElement(children: .combine)
+                if !model.record.episodes.isEmpty { NightStrip(day: model.record) }
+            }
+            .padding(.vertical, Spacing.s)
             ForEach(model.record.episodes, id: \.start) { episode in
-                VStack(alignment: .leading, spacing: 6) {
-                    Text((model.record.naps.contains(episode) ? "Nap · " : "") + Formatting.duration(episode.asleepDuration)).font(.headline)
-                    Text("\(Formatting.time(episode.start)) – \(Formatting.time(episode.end))")
+                VStack(alignment: .leading, spacing: 2) {
+                    LabeledContent {
+                        Text(Formatting.duration(episode.asleepDuration)).monospacedDigit()
+                    } label: {
+                        Text((model.record.naps.contains(episode) ? "Nap · " : "") + "\(Formatting.time(episode.start)) – \(Formatting.time(episode.end))").monospacedDigit()
+                    }
                     Text(SleepDataViewModel.originText(episode.origins)).font(.footnote).foregroundStyle(Palette.secondaryText)
                 }.accessibilityElement(children: .combine)
             }
-        } header: { Text("Sleep") } footer: {
+        } footer: {
             if model.includesHealth {
                 Text("Change Health records in the Health app. An entry you add here replaces Health for the time it covers.")
             }
@@ -163,10 +179,10 @@ struct DayDetailView: View {
         Section {
             if let forecast = model.forecast {
                 VStack(spacing: 0) {
-                    AlertnessChart(forecast: forecast, moment: .dusk, events: forecast.events).frame(height: 175).padding(.top, Spacing.s)
-                    CurveTimes(forecast: forecast).padding(Spacing.l).background(SkyMoment.dusk.hill)
+                    EnergyCurve(forecast: forecast, sky: Sky(.dusk), events: forecast.events).frame(height: 200)
+                    CurveTimes(forecast: forecast).padding([.horizontal, .bottom], Spacing.l).background(Sky(.dusk).hill)
                 }
-                .background(SkyBackground(moment: .dusk)).listRowInsets(EdgeInsets())
+                .background(SkyBackground(sky: Sky(.dusk))).listRowInsets(EdgeInsets())
                 LabeledContent("Predicted peak", value: forecast.todayPercent.formatted(.percent.precision(.fractionLength(0))))
                 // Wind-down is a planning prompt, and the plan in force on a past day isn't stored.
                 ForEach(forecast.events.filter { $0.kind != .windDown }, id: \.self) { event in
@@ -186,6 +202,33 @@ struct DayDetailView: View {
                 Text("Worked out now from your current log and target, using sleep up to this day. It can differ from what Energy showed at the time.")
             }
         }
+    }
+}
+
+/// The night drawn against the clock, naps included.
+private struct NightStrip: View {
+    let day: SleepDay
+
+    var body: some View {
+        let calendar = Calendar.current
+        let axis = NightAxis(day.episodes.map { (day.day, $0.span) }, calendar: calendar)
+        GeometryReader { geo in
+            ZStack(alignment: .topLeading) {
+                Capsule().fill(Palette.inset).frame(height: 14)
+                ForEach(day.episodes, id: \.start) { episode in
+                    ForEach(episode.fragments, id: \.start) { fragment in
+                        let span = axis.span(fragment, on: day.day, calendar: calendar)
+                        SleepBar().frame(width: max(5, geo.size.width * (span.upperBound - span.lowerBound)), height: 14)
+                            .offset(x: geo.size.width * span.lowerBound)
+                    }
+                }
+                ForEach(axis.ticks, id: \.self) { tick in
+                    Text(NightAxis.label(tick)).font(.caption2.weight(.medium)).foregroundStyle(Palette.secondaryText).fixedSize()
+                        .position(x: geo.size.width * axis.position(hours: Double(tick)), y: 28)
+                }
+            }
+        }
+        .frame(height: 36).accessibilityHidden(true)
     }
 }
 

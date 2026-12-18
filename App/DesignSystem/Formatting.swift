@@ -31,7 +31,12 @@ enum Formatting {
     /// Include the weekday for planned moments across midnight.
     static func moment(_ date: Date, relativeTo reference: Date = .now) -> String {
         if Calendar.current.isDate(date, inSameDayAs: reference) { return time(date) }
-        return date.formatted(.dateTime.weekday(.abbreviated)) + " · " + time(date)
+        return date.formatted(.dateTime.weekday(.abbreviated)) + " " + time(date)
+    }
+
+    /// "Dec 17, 2026", for ranges that can cross a year.
+    static func longDay(_ date: Date) -> String {
+        date.formatted(.dateTime.day().month(.abbreviated).year())
     }
 
     static func day(_ date: Date) -> String {

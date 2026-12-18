@@ -15,10 +15,10 @@ struct YourDataView: View {
                 NavigationLink {
                     NightlyHistoryView(model: NightlyHistory(environment: environment))
                 } label: {
-                    Label("Sleep history", systemImage: "calendar.day.timeline.left")
+                    Label("Sleep history", systemImage: "tablecells")
                 }
             } footer: {
-                Text("Choose dates in Sleep history to export a CSV with one row per wake date, including available Health data.")
+                Text("The easiest export. One row per night for any dates, including available Health data.")
             }
             Section {
                 ForEach(files) { file in

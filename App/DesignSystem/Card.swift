@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Surface card: rounded and quiet, with a soft shadow in light mode and a faint top edge in dark mode.
+/// Surface card. Flat: the step in lightness carries it, with a hairline in dark mode where the step is small.
 struct Card<Content: View>: View {
     @Environment(\.colorScheme) private var scheme
     var padding: CGFloat = Spacing.card
@@ -12,16 +12,8 @@ struct Card<Content: View>: View {
             .labeledContentStyle(CardValueStyle())
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(padding)
-            .background {
-                // On the shape alone. A shadow on the whole card also blurs the text inside it.
-                shape.fill(Palette.surface)
-                    .shadow(color: scheme == .dark ? .clear : Color(hex: 0x5A3E2B).opacity(0.07), radius: 14, y: 6)
-            }
-            .overlay {
-                if scheme == .dark {
-                    shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.09), .white.opacity(0.02)], startPoint: .top, endPoint: .bottom))
-                }
-            }
+            .background(Palette.surface, in: shape)
+            .overlay { if scheme == .dark { shape.strokeBorder(.white.opacity(0.05), lineWidth: 1) } }
     }
 }
 
@@ -56,33 +48,67 @@ struct CozyList<Content: View>: View {
             content.listRowBackground(Palette.surface)
         }
         .scrollContentBackground(.hidden)
+        .contentMargins(.top, Spacing.s, for: .scrollContent)
         .background(Palette.background)
     }
 }
 
-/// Shared screen chrome: margins, and a soft wash of colour behind the title that fades into the background.
-struct ScreenScaffold<Content: View>: View {
-    @Environment(\.colorScheme) private var scheme
+/// Where a hero is relative to the bar above it.
+private enum HeroPosition {
+    /// Below the bar, sliding up behind it, or gone.
+    case resting, sliding, past
+
+    nonisolated init(_ frame: CGRect) {
+        // Roughly the middle of the inline title, from the top of the screen.
+        let titleLine: CGFloat = 96
+        self = frame.maxY < titleLine ? .past : frame.minY < titleLine ? .sliding : .resting
+    }
+}
+
+/// Shared chrome for the three tabs. A hero, if there is one, runs edge to edge and up behind the bar.
+struct TabScreen<Hero: View, Content: View>: View {
     let title: String
-    var wash = Palette.sleep
-    @ViewBuilder var content: Content
+    /// The colour behind the bar. It also shows when the page is pulled down.
+    var ceiling: Color?
+    @ViewBuilder let hero: Hero
+    @ViewBuilder let content: Content
+    @State private var position = HeroPosition.resting
 
     var body: some View {
         ScrollView {
-            VStack(spacing: Spacing.cardGap) {
-                content
+            VStack(spacing: 0) {
+                hero
+                    .background(alignment: .top) {
+                        if let ceiling { ceiling.frame(height: 900).offset(y: -899) }
+                    }
+                    // The bar turns back to the page's own colours once the sky has slid out from behind its title.
+                    .onGeometryChange(for: HeroPosition.self) { HeroPosition($0.frame(in: .global)) } action: { now in
+                        withAnimation(.easeOut(duration: 0.2)) { position = now }
+                    }
+                VStack(spacing: Spacing.cardGap) { content }
+                    .padding(.horizontal, Spacing.screenMargin)
+                    .padding(.top, ceiling == nil ? Spacing.s : Spacing.l)
+                    .padding(.bottom, Spacing.xl)
             }
-            .padding(.horizontal, Spacing.screenMargin)
-            .padding(.top, Spacing.s)
-            .padding(.bottom, Spacing.xl)
         }
-        .background {
-            Palette.background.overlay(alignment: .top) {
-                LinearGradient(colors: [wash.opacity(scheme == .dark ? 0.22 : 0.16), wash.opacity(0)], startPoint: .top, endPoint: .bottom)
-                    .frame(height: 360)
-            }
-            .ignoresSafeArea()
-        }
+        .background(Palette.background.ignoresSafeArea())
         .navigationTitle(title)
+        .toolbarTitleDisplayMode(ceiling == nil ? .inlineLarge : .inline)
+        .toolbarColorScheme(ceiling != nil && position != .past ? .dark : nil, for: .navigationBar)
+        .toolbar {
+            if ceiling != nil {
+                ToolbarItem(placement: .principal) {
+                    Text(title).font(.headline).foregroundStyle(position == .past ? Color.primary : .white)
+                        // Out of the way while large figures pass behind it.
+                        .opacity(position == .sliding ? 0 : 1)
+                }
+            }
+        }
+    }
+}
+
+extension TabScreen where Hero == EmptyView {
+    init(title: String, @ViewBuilder content: () -> Content) {
+        self.init(title: title, ceiling: nil, hero: { EmptyView() }, content: content)
     }
 }

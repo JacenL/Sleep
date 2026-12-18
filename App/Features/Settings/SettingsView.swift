@@ -1,0 +1,95 @@
+import SleepScience
+import SwiftUI
+
+/// One place for everything that changes how the app works. Opened from the gear on every tab.
+struct SettingsView: View {
+    @Environment(Dashboard.self) private var dashboard
+    @State var model: SleepDataViewModel
+
+    var body: some View {
+        CozyList {
+            Section {
+                SleepSourceControls(model: model)
+            } header: { Text("Tracking") } footer: {
+                Text("Nights are estimated time in bed, from when your phone lay still.")
+            }
+            Section {
+                Button(model.openBedtime == nil ? "Going to sleep" : "I'm awake",
+                       systemImage: model.openBedtime == nil ? "moon.zzz" : "sun.horizon") {
+                    Task { await model.toggleTracking() }
+                }
+                if let bedtime = model.openBedtime {
+                    Text("Bedtime logged at \(Formatting.time(bedtime))").foregroundStyle(Palette.secondaryText)
+                }
+            } footer: {
+                Text("Optional. It tells Sleep you were still up until then, for nights when your phone lies still first. You don’t need to tap again when you wake up.")
+            }
+            Section {
+                Stepper(value: $model.sleepNeed, in: DisplayConventions.sleepNeedRangeHours, step: 0.25) {
+                    LabeledContent("Nightly target", value: Formatting.duration(model.sleepNeed * 3600))
+                }
+                Stepper(value: $model.fallAsleepMinutes, in: 0...60, step: 5) {
+                    LabeledContent("Time to fall asleep", value: model.fallAsleepMinutes == 0 ? "None" : "\(model.fallAsleepMinutes) min")
+                }
+                SetupButton()
+            } header: { Text("You") } footer: {
+                Text("Your target changes the debt and the energy forecast. The app can’t measure how much sleep you need. Time to fall asleep comes off the start of each detected or logged night.")
+            }
+            Section {
+                ReminderLink(environment: model.env)
+            }
+            Section("Your data") {
+                HistoryLink()
+                NavigationLink { SleepDataView(model: SleepDataViewModel(env: model.env)) } label: { Label("Sleep log", systemImage: "list.bullet") }
+                NavigationLink { YourDataView(environment: model.env) } label: { Label("Export or delete data", systemImage: "externaldrive") }
+            }
+            Section {
+                NavigationLink {
+                    TrackingChecksView(model: TrackingChecks(environment: model.env))
+                } label: { Label("Check phone estimates", systemImage: "iphone") }
+                MethodLink()
+            } header: { Text("How it works") } footer: {
+                Text("Everything stays on this iPhone. No account, no ads, no analytics.")
+            }
+        }
+        .navigationTitle("Settings")
+        .navigationBarTitleDisplayMode(.inline)
+        .modifier(KeepsSleepDataFresh(model: model))
+    }
+}
+
+/// Loads the shared model, reloads it when the log changes elsewhere, and reports its errors.
+struct KeepsSleepDataFresh: ViewModifier {
+    let model: SleepDataViewModel
+
+    func body(content: Content) -> some View {
+        content
+            .alert("Something went wrong", isPresented: .constant(model.errorMessage != nil)) {
+                Button("OK") { model.errorMessage = nil }
+            } message: { Text(model.errorMessage ?? "") }
+            .task { await model.load() }
+            .refreshable { await model.load() }
+            .onReceive(NotificationCenter.default.publisher(for: .sleepDataChanged)) { change in
+                guard change.object as? SleepDataViewModel !== model else { return }
+                Task { await model.load() }
+            }
+    }
+}
+
+#Preview("Typical data") {
+    let environment = AppEnvironment.preview(.empty, motion: .sampleWeek(endingAt: .now, calendar: .current))
+    NavigationStack { SettingsView(model: SleepDataViewModel(env: environment)) }.environment(Dashboard(environment: environment))
+}
+
+#Preview("No data") {
+    let environment = AppEnvironment.preview(.empty)
+    NavigationStack { SettingsView(model: SleepDataViewModel(env: environment)) }.environment(Dashboard(environment: environment))
+}
+
+#Preview("Permission denied") {
+    let motion = FakeMotionHistoryProvider()
+    motion.authorization = .denied
+    let environment = AppEnvironment.preview(.empty, motion: motion)
+    return NavigationStack { SettingsView(model: SleepDataViewModel(env: environment, healthAccessOverride: .requested)) }
+        .environment(Dashboard(environment: environment))
+}

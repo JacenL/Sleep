@@ -2,32 +2,6 @@ import Charts
 import SleepScience
 import SwiftUI
 
-struct NightlyHistoryLink: View {
-    @Environment(Dashboard.self) private var dashboard
-
-    var body: some View {
-        NavigationLink {
-            NightlyHistoryView(model: NightlyHistory(environment: dashboard.environment))
-        } label: {
-            HStack(spacing: 14) {
-                Image(systemName: "calendar.day.timeline.left")
-                    .font(.title2.weight(.medium)).foregroundStyle(Palette.sleep)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Sleep history").font(.headline)
-                    Text("Browse nights or export a CSV").font(.subheadline).foregroundStyle(Palette.secondaryText)
-                }
-                Spacer(minLength: 0)
-                Chevron()
-            }
-            .multilineTextAlignment(.leading).foregroundStyle(Color.primary)
-            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading).contentShape(Rectangle())
-        }
-        .buttonStyle(PressableStyle())
-        .accessibilityLabel("Sleep history")
-        .accessibilityHint("Browse nights or export a CSV")
-    }
-}
-
 struct NightlyHistoryView: View {
     @State var model: NightlyHistory
     @State private var export: PreparedNights?
@@ -62,7 +36,7 @@ struct NightlyHistoryView: View {
         .navigationTitle("Sleep history")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            Button("Export CSV") { prepare() }
+            Button("Export", systemImage: "square.and.arrow.up") { prepare() }
                 .disabled(model.loading || preparing || currentReport?.hasRecords != true)
                 .accessibilityIdentifier("export-nights")
         }
@@ -127,9 +101,9 @@ struct NightlyHistoryView: View {
         let revision = model.revision
         preparing = true
         Task {
-            let file = await Task.detached(priority: .userInitiated) { report.csv() }.value
+            let (simple, full) = await Task.detached(priority: .userInitiated) { (report.spreadsheet(), report.csv()) }.value
             if revision == model.revision, currentReport != nil {
-                export = PreparedNights(file: file, start: first.id, end: last.id, partial: report.incomplete)
+                export = PreparedNights(simple: simple, full: full, start: first.id, end: last.id, partial: report.incomplete)
             }
             preparing = false
         }
@@ -161,20 +135,109 @@ private struct HistoryDates: View {
 }
 
 private struct NightlyOverview: View {
+    @Environment(\.dynamicTypeSize) private var size
     let report: NightlyReport
+
     var body: some View {
         Card {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Average night").font(.headline)
-                Text(report.average.map(Formatting.duration) ?? "—").font(Typography.largeNumeral)
-                Text("\(report.count) of \(report.nights.count) nights · \(report.estimatedCount) estimated")
+            VStack(alignment: .leading, spacing: 4) {
+                CardTitle("Average night")
+                if let average = report.average { DurationText(average, size: 44) } else { Text("—").font(Typography.largeNumeral) }
+                Text("\(report.count) of \(report.nights.count) nights" + (report.estimatedCount == 0 ? "" : report.estimatedCount == report.count ? " · all estimated" : " · \(report.estimatedCount) estimated"))
                     .font(.subheadline).foregroundStyle(Palette.secondaryText)
-                NightBars(nights: report.nights).id(report.nights.first?.id).padding(.vertical, 8)
-                Text(report.nights.count > 30 ? "Tap for details. Swipe for earlier nights." : "Tap a night for details.")
-                    .font(.caption).foregroundStyle(Palette.secondaryText)
-                Text("Stripes show estimates. The average counts zeros (dots) and skips missing nights (dashes). Naps are separate.")
-                    .font(.footnote).foregroundStyle(Palette.secondaryText)
+                Group {
+                    switch report.grouping {
+                    case .night: NightBars(nights: report.nights)
+                    case .week: GroupBars(groups: report.groups(by: .weekOfYear), unit: .weekOfYear)
+                    case .month: GroupBars(groups: report.groups(by: .month), unit: .month)
+                    }
+                }
+                .id(report.nights.first?.id).padding(.vertical, Spacing.m)
+                if let longest = report.longest, let shortest = report.shortest, longest.id != shortest.id {
+                    let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: Spacing.s)) : AnyLayout(HStackLayout(spacing: Spacing.s))
+                    layout {
+                        extreme("Longest", longest)
+                        extreme("Shortest", shortest)
+                    }
+                }
+                Text(caption).font(.caption).foregroundStyle(Palette.secondaryText).padding(.top, Spacing.s)
             }
+        }
+    }
+
+    private var caption: String {
+        let bars = switch report.grouping {
+        case .night: report.estimatedCount > 0 && report.estimatedCount < report.count ? "Striped bars are estimates. " : ""
+        case .week: "Each bar is the average night in that week. "
+        case .month: "Each bar is the average night in that month. "
+        }
+        return bars + "Missing nights are left out, and naps are counted separately."
+    }
+
+    private func extreme(_ title: String, _ night: NightSummary) -> some View {
+        DayLink(day: night.day) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.caption).foregroundStyle(Palette.secondaryText)
+                Text(Formatting.duration(night.duration ?? 0)).font(Typography.rowNumeral)
+                Text(Formatting.day(night.id)).font(.caption).foregroundStyle(Palette.secondaryText)
+            }
+            .padding(Spacing.m).frame(maxWidth: .infinity, alignment: .leading)
+            .background(Palette.inset, in: .rect(cornerRadius: 14, style: .continuous)).contentShape(Rectangle())
+        }
+        .buttonStyle(PressableStyle()).foregroundStyle(Color.primary)
+    }
+}
+
+/// Averages by week or month. Tap one for its dates and how many nights it holds.
+private struct GroupBars: View {
+    let groups: [NightlyReport.Group]
+    let unit: Calendar.Component
+    @State private var selection: Date?
+
+    private var selected: NightlyReport.Group? {
+        selection.flatMap { date in groups.first { $0.interval.contains(date) && date < $0.interval.end } }
+    }
+
+    var body: some View {
+        let most = max(4, ((groups.compactMap(\.average).max() ?? 0) / 3600 / 2).rounded(.up) * 2)
+        Chart {
+            ForEach(groups) { group in
+                if let average = group.average {
+                    BarMark(x: .value("Start", group.interval.start, unit: unit), y: .value("Average hours", average / 3600), width: .ratio(0.62))
+                        .cornerRadius(4).foregroundStyle(Palette.sleep.opacity(selected == nil || selected == group ? 1 : 0.4))
+                }
+            }
+        }
+        .chartXScale(domain: (groups.first?.interval.start ?? .now)...(groups.last?.interval.end ?? .now))
+        .chartYScale(domain: 0...most)
+        .chartYAxis {
+            AxisMarks(position: .trailing, values: [0, most / 2, most]) { value in
+                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5)).foregroundStyle(Palette.secondaryText.opacity(0.25))
+                if let number = value.as(Double.self) { AxisValueLabel { Text("\(Int(number)) h").foregroundStyle(Palette.secondaryText) } }
+            }
+        }
+        .chartXAxis {
+            AxisMarks(values: .automatic(desiredCount: 4)) { _ in
+                AxisValueLabel(format: unit == .month ? .dateTime.month(.abbreviated) : .dateTime.month(.abbreviated).day()).foregroundStyle(Palette.secondaryText)
+            }
+        }
+        .chartXSelection(value: $selection)
+        // Axis dates collide at the largest sizes. Selecting a bar prints its date and hours in full size.
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .frame(height: 160)
+        .sensoryFeedback(.selection, trigger: selected?.id)
+        .accessibilityIdentifier("group-bars")
+        if let selected {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(unit == .month ? selected.interval.start.formatted(.dateTime.month(.wide).year()) : "Week of " + Formatting.longDay(selected.interval.start))
+                        .font(.subheadline.weight(.semibold))
+                    Text("^[\(selected.count) night](inflect: true)").font(.caption).foregroundStyle(Palette.secondaryText)
+                }
+                Spacer()
+                Text(selected.average.map(Formatting.duration) ?? "No nights").font(Typography.rowNumeral)
+            }
+            .padding(Spacing.m).background(Palette.inset, in: .rect(cornerRadius: 14, style: .continuous))
         }
     }
 }
@@ -185,6 +248,8 @@ struct NightBars: View {
     var includesNaps = false
     @State private var selection: Double?
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var grown = false
     private var selected: Int? {
         guard let selection, selection.isFinite, !nights.isEmpty else { return nil }
         return min(nights.count - 1, max(0, Int(selection.rounded())))
@@ -207,9 +272,9 @@ struct NightBars: View {
         .chartYScale(domain: 0...maxHours)
         .chartYAxis {
             AxisMarks(position: .trailing, values: [0.0, maxHours / 2, maxHours]) { value in
-                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
+                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5)).foregroundStyle(Palette.secondaryText.opacity(0.25))
                 if let number = value.as(Double.self) {
-                    AxisValueLabel { Text("\(Int(number))h").foregroundStyle(Palette.secondaryText) }
+                    AxisValueLabel { Text("\(Int(number)) h").foregroundStyle(Palette.secondaryText) }
                 }
             }
         }
@@ -229,13 +294,17 @@ struct NightBars: View {
         .chartXVisibleDomain(length: Double(max(width, 1)))
         .chartScrollPosition(initialX: Double(nights.count - width) - 0.5)
         .chartXSelection(value: $selection)
+        // Axis dates collide at the largest sizes. Selecting a bar prints its date and hours in full size.
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .chartGesture { proxy in
             SpatialTapGesture().onEnded { tap in
                 // Keep the selected date after lift so its day link is reachable.
                 proxy.selectXValue(at: tap.location.x)
             }
         }
-        .frame(height: 145)
+        .frame(height: 160)
+        .sensoryFeedback(.selection, trigger: selected)
+        .onAppear { withAnimation(reduceMotion ? nil : .smooth(duration: 0.7)) { grown = true } }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(includesNaps ? "Daily sleep including naps" : "Overnight sleep by wake date")
         .accessibilityValue(spokenSelection)
@@ -259,12 +328,12 @@ struct NightBars: View {
                             Text(night.status).font(.caption).foregroundStyle(Palette.secondaryText)
                         }
                         Spacer(minLength: 2)
-                        Text(value(night).map(Formatting.duration) ?? "—").font(.headline.monospacedDigit())
+                        Text(value(night).map(Formatting.duration) ?? "—").font(Typography.rowNumeral)
                         Chevron()
                     }.frame(minHeight: 44).contentShape(Rectangle())
-                }.buttonStyle(PressableStyle())
+                }.buttonStyle(PressableStyle()).foregroundStyle(Color.primary)
                 Button { selection = nil } label: {
-                    Image(systemName: "xmark.circle.fill").frame(minWidth: 44, minHeight: 44)
+                    Image(systemName: "xmark").font(.footnote.weight(.semibold)).foregroundStyle(Palette.secondaryText).frame(minWidth: 44, minHeight: 44)
                         .contentShape(Rectangle())
                 }.accessibilityLabel("Clear selection")
             }
@@ -286,18 +355,21 @@ struct NightBars: View {
 
     private var bars: some View {
         let striped = scheme == .dark ? Self.darkStripes : Self.lightStripes
-        let solid = AnyShapeStyle(Palette.sleep.gradient)
+        let solid = AnyShapeStyle(Palette.sleep)
+        let known = nights.filter { $0.duration != nil }
+        func isEstimate(_ night: NightSummary) -> Bool { night.estimated || (includesNaps && night.day.containsEstimatedSleep) }
+        let mixed = known.contains(where: isEstimate) && !known.allSatisfy(isEstimate)
         return Chart {
             ForEach(nights.indices, id: \.self) { index in
                 let night = nights[index]
-                let estimate = night.estimated || (includesNaps && night.day.containsEstimatedSleep)
+                let estimate = mixed && isEstimate(night)
                 if let seconds = value(night), seconds > 0 {
                     RectangleMark(xStart: .value("Night", Double(index) - 0.32),
                                   xEnd: .value("Night", Double(index) + 0.32),
-                                  yStart: .value("Baseline", 0.0), yEnd: .value("Hours", seconds / 3600))
+                                  yStart: .value("Baseline", 0.0), yEnd: .value("Hours", grown || reduceMotion ? seconds / 3600 : 0.02))
                         .cornerRadius(4)
                         .foregroundStyle(estimate ? striped : solid)
-                        .opacity(selected == nil || selected == index ? 1.0 : 0.45)
+                        .opacity(selected == nil || selected == index ? 1.0 : 0.4)
                 } else {
                     PointMark(x: .value("Night", Double(index)), y: .value("Hours", 0.0))
                         .symbol {
@@ -350,7 +422,7 @@ private struct NightRows: View {
                     layout {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(night.id, format: .dateTime.weekday(.abbreviated)).font(.caption).foregroundStyle(Palette.secondaryText)
-                            Text(night.id, format: .dateTime.day()).font(.title3.weight(.semibold))
+                            Text(night.id, format: .dateTime.day()).font(Typography.statNumeral)
                         }.frame(minWidth: 36, alignment: .leading)
                         VStack(alignment: .leading, spacing: 3) {
                             if let bed = night.firstBed, let wake = night.lastWake {
@@ -359,13 +431,13 @@ private struct NightRows: View {
                             Text(detail(night)).font(.caption).foregroundStyle(Palette.secondaryText)
                         }
                         if !type.isAccessibilitySize { Spacer(minLength: 0) }
-                        Text(night.duration.map(Formatting.duration) ?? "—").font(.headline)
+                        Text(night.duration.map(Formatting.duration) ?? "—").font(Typography.rowNumeral)
                         if !type.isAccessibilitySize { Chevron() }
                     }.monospacedDigit().multilineTextAlignment(.leading)
-                        .frame(maxWidth: .infinity, minHeight: 68, alignment: .leading)
-                        .padding(.vertical, 4).contentShape(Rectangle())
-                }.buttonStyle(PressableStyle())
-                Divider()
+                        .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
+                        .padding(.vertical, 2).contentShape(Rectangle())
+                }.buttonStyle(PressableStyle()).foregroundStyle(Color.primary)
+                Divider().padding(.leading, type.isAccessibilitySize ? 0 : 48)
             }
         }
     }
@@ -398,45 +470,93 @@ private struct NightRows: View {
 #endif
 
 private struct PreparedNights: Identifiable {
-    let file: ExportFile
+    let simple: ExportFile
+    let full: ExportFile
     let start: Date
     let end: Date
     let partial: Bool
-    var id: String { file.name }
+    var id: String { simple.name }
 }
 
+/// Shows the first rows as they will look in the spreadsheet, then offers the two ways out: a file, or a paste.
 private struct ExportNights: View {
     @Environment(\.dismiss) private var dismiss
+    @AppStorage("exportEveryColumn") private var everyColumn = false
+    @State private var copied = false
     let export: PreparedNights
+
     var body: some View {
-        let file = export.file
+        let file = everyColumn ? export.full : export.simple
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    Label("^[\(file.rows) row](inflect: true) · CSV", systemImage: "tablecells").font(.title2.bold())
-                    Group {
-                        if export.start == export.end {
-                            Text(export.start, format: .dateTime.month(.abbreviated).day().year())
-                        } else {
-                            Text(export.start..<export.end, format: .interval.day().month(.abbreviated).year())
-                        }
-                    }.foregroundStyle(Palette.secondaryText)
+                VStack(alignment: .leading, spacing: Spacing.l) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("^[\(file.rows) row](inflect: true), one per night").font(.title3.weight(.semibold))
+                        Group {
+                            if export.start == export.end { Text(Formatting.longDay(export.start)) }
+                            else { Text(export.start..<export.end, format: .interval.day().month(.abbreviated).year()) }
+                        }.font(.subheadline).foregroundStyle(Palette.secondaryText)
+                    }
                     if export.partial {
                         Label("Partial report. A sleep source couldn’t be read.", systemImage: "exclamationmark.circle")
                             .font(.callout.weight(.semibold))
                     }
-                    Text("One row per wake date, including available Health data and estimates. Overnight hours, naps and totals have separate columns. Missing nights stay blank.")
-                    Text("This file contains private sleep data. Choose where to save it or who to share it with.")
+                    SheetPreview(table: file.table)
+                    Toggle(isOn: $everyColumn) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Include every column")
+                            Text("Adds minutes, exact time offsets and settings").font(.footnote).foregroundStyle(Palette.secondaryText)
+                        }
+                    }.padding(.vertical, Spacing.xs)
+                    VStack(spacing: Spacing.m) {
+                        ShareLink(item: file, preview: SharePreview(file.name)) { Label("Save or share CSV", systemImage: "square.and.arrow.up") }
+                            .buttonStyle(PrimaryButtonStyle())
+                        Button {
+                            UIPasteboard.general.string = file.pasteboardText
+                            withAnimation { copied = true }
+                        } label: {
+                            Label(copied ? "Copied. Paste into a spreadsheet" : "Copy as a table", systemImage: copied ? "checkmark" : "doc.on.doc")
+                                .contentTransition(.symbolEffect(.replace)).frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+                        }
+                        .sensoryFeedback(.success, trigger: copied) { _, now in now }
+                    }
+                    Text("The file opens in Numbers, Excel and Google Sheets. Missing nights stay blank. It holds private sleep data, so choose carefully where it goes.")
                         .font(.footnote).foregroundStyle(Palette.secondaryText)
-                    ShareLink(item: file, preview: SharePreview(file.name)) {
-                        Label("Save or share CSV", systemImage: "square.and.arrow.up")
-                            .frame(maxWidth: .infinity, minHeight: 36)
-                    }.buttonStyle(.borderedProminent).controlSize(.large)
-                }.frame(maxWidth: .infinity, alignment: .leading).padding(22)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading).padding(22)
             }
             .navigationTitle("Export nights").navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Done") { dismiss() } }
+            .onChange(of: everyColumn) { copied = false }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
+        .presentationBackground(Palette.background)
+    }
+}
+
+/// The last few rows, laid out like the sheet they become.
+private struct SheetPreview: View {
+    let table: [[String]]
+
+    var body: some View {
+        let rows = [table[0]] + table.dropFirst().suffix(4)
+        ScrollView(.horizontal) {
+            Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
+                ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
+                    GridRow {
+                        ForEach(Array(row.enumerated()), id: \.offset) { _, cell in
+                            Text(cell.isEmpty ? " " : cell).font(.caption.weight(index == 0 ? .semibold : .regular).monospacedDigit())
+                                .foregroundStyle(index == 0 ? Color.primary : Palette.secondaryText)
+                                .padding(.horizontal, 10).padding(.vertical, 9).fixedSize()
+                        }
+                    }
+                    if index < rows.count - 1 { Divider() }
+                }
+            }
+        }
+        .scrollIndicators(.hidden)
+        .background(Palette.surface, in: .rect(cornerRadius: 14, style: .continuous))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Preview. Columns: " + table[0].joined(separator: ", "))
     }
 }

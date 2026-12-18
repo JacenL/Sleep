@@ -133,6 +133,76 @@ struct NightlyHistoryTests {
         #expect(report.average == 0 && report.count == 2 && report.estimatedCount == 1)
     }
 
+    private func night(_ day: Date, hours: Double, quality: SleepEpisode.Quality = .recorded) -> SleepDay {
+        SleepDay(day: day, mainSleep: [SleepEpisode(fragments: [DateInterval(start: day, duration: hours * 3600)], quality: quality, origins: [.healthKit])])
+    }
+
+    /// The everyday spreadsheet: dates a spreadsheet can read, decimal hours, blanks where nothing is known.
+    @Test func spreadsheetIsReadyForNumbersAndExcel() throws {
+        let sleep = SleepEpisode(fragments: [DateInterval(start: date(3, 7, 23), end: date(3, 8, 7))], quality: .estimated, origins: [.motionDetected])
+        let nap = SleepEpisode(fragments: [DateInterval(start: date(3, 8, 14), duration: 1800)], quality: .manual, origins: [.typed])
+        let report = NightlyReport(days: [SleepDay(day: date(3, 8), mainSleep: [sleep], naps: [nap]), SleepDay(day: date(3, 9))],
+                                   calendar: calendar, allowanceMinutes: 15)
+        let file = report.spreadsheet()
+        #expect(file.name == "Sleep 2026-03-08 to 2026-03-09.csv")
+        #expect(file.table[0] == ["Date", "Day", "Hours slept", "Bedtime", "Wake time", "Nap hours", "Night", "Source"])
+        // Clocks went forward, so 23:00 to 07:00 is seven hours.
+        #expect(Array(file.table[1].prefix(6)) == ["2026-03-08", "Sun", "7.00", "2026-03-07 23:00", "2026-03-08 07:00", "0.50"])
+        #expect(Array(file.table[2].prefix(6)) == ["2026-03-09", "Mon", "", "", "", ""])
+        #expect(file.rows == 2)
+        let pasted = file.pasteboardText.split(separator: "\n", omittingEmptySubsequences: false)
+        #expect(pasted.count == 3 && pasted.allSatisfy { $0.count { $0 == "\t" } == 7 })
+    }
+
+    @Test func longRangesAverageByWeekAndMonth() throws {
+        var days: [SleepDay] = []
+        var day = date(1, 1)
+        // January nights are 6 h and February nights 8 h, with one missing night in each.
+        while day < date(3, 1) {
+            let number = calendar.component(.day, from: day)
+            days.append(number == 10 ? SleepDay(day: day) : night(day, hours: calendar.component(.month, from: day) == 1 ? 6 : 8))
+            day = calendar.startOfDay(offsetBy: 1, from: day)
+        }
+        let report = NightlyReport(days: days, calendar: calendar, allowanceMinutes: 0)
+        #expect(report.grouping == .week)
+        let months = report.groups(by: .month)
+        let expected: [TimeInterval?] = [21600, 28800]
+        #expect(months.map(\.count) == [30, 27])
+        #expect(months.map(\.average) == expected)
+        let weeks = report.groups(by: .weekOfYear)
+        #expect(weeks.reduce(0) { $0 + $1.count } == report.count)
+        #expect(report.longest?.duration == 8 * 3600 && report.shortest?.duration == 6 * 3600)
+        let month = NightlyReport(days: Array(days.prefix(30)), calendar: calendar, allowanceMinutes: 0)
+        #expect(month.grouping == .night)
+        let nothing = NightlyReport(days: [SleepDay(day: day)], calendar: calendar, allowanceMinutes: 0).groups(by: .month)
+        #expect(nothing.count == 1 && nothing[0].average == nil && nothing[0].count == 0)
+    }
+
+    @Test func blanketStartsAtTheFirstNightAndKeepsGaps() {
+        let days = [SleepDay(day: date(5, 1)), night(date(5, 2), hours: 4.5), SleepDay(day: date(5, 3)), night(date(5, 4), hours: 8), SleepDay(day: date(5, 5))]
+        let pattern = BlanketPattern(nights: days.map(NightSummary.init), calendar: calendar)
+        // Newest first. May 1 comes before any record, and May 5 may simply not be in yet.
+        #expect(pattern.nights.map(\.id) == [date(5, 4), date(5, 3), date(5, 2)])
+        #expect(pattern.rows.map(\.isMissing) == [false, true, false])
+        #expect(pattern.rows[0].shade == 4 && pattern.rows[2].shade == 0)
+        #expect(pattern.recorded == 2)
+        #expect(BlanketPattern(nights: [], calendar: calendar).rows.isEmpty)
+    }
+
+    @Test func weekdayAveragesWaitForTwoOfEach() throws {
+        // Two full weeks from Sunday May 3. Saturdays are longer.
+        let days = (0..<14).map { offset in
+            let day = calendar.startOfDay(offsetBy: offset, from: date(5, 3))
+            return night(day, hours: calendar.component(.weekday, from: day) == 7 ? 9 : 7)
+        }
+        let week = try #require(WeekdayAverages(days: days, calendar: calendar))
+        #expect(week.nights == 14 && week.entries.count == 7)
+        #expect(week.entries.first { $0.weekday == 7 }?.average == TimeInterval(32400))
+        #expect(week.entries.first { $0.weekday == 2 }?.average == TimeInterval(25200))
+        #expect(WeekdayAverages(days: Array(days.dropLast()), calendar: calendar) == nil)
+        #expect(WeekdayAverages(days: [], calendar: calendar) == nil)
+    }
+
     @Test func overnightUsesFragmentsAndActualElapsedTime() throws {
         let sleep = SleepEpisode(fragments: [
             DateInterval(start: date(3, 7, 23), end: date(3, 8, 1)),

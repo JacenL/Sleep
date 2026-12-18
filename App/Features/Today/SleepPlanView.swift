@@ -32,13 +32,10 @@ struct SleepPlanLink: View {
                         NightPath(night: next)
                         Text((next.source == .recent ? "Based on your recent wake times" :
                                 next.source == .usual ? "Based on your usual wake time from setup" : "Based on your chosen wake time")
-                             + " · wind down at " + Formatting.moment(next.windDown))
+                             + " · wind down " + Formatting.moment(next.windDown))
                             .font(.footnote).foregroundStyle(Palette.secondaryText)
                     } else {
-                        HStack(spacing: Spacing.m) {
-                            IconBadge(symbol: "moon.stars.fill")
-                            Text("Choose a wake time to plan your next night.").foregroundStyle(Palette.secondaryText)
-                        }
+                        Text("Choose a wake time to plan your next night.").foregroundStyle(Palette.secondaryText)
                     }
                 }
                 .multilineTextAlignment(.leading)
@@ -49,40 +46,31 @@ struct SleepPlanLink: View {
     }
 }
 
-/// Bed to wake, as a small path from moon to sun.
+/// Bed to wake, with the length of the night between them.
 private struct NightPath: View {
     @Environment(\.dynamicTypeSize) private var size
     let night: SleepPlan.Night
 
     var body: some View {
         if size.isAccessibilitySize { PlanTimes(night: night) } else {
-            HStack(spacing: Spacing.m) {
-                stop("moon.fill", Palette.sleep, "Bed", night.bed)
-                VStack(spacing: 6) {
-                    Text(Formatting.duration(night.wake.timeIntervalSince(night.bed))).font(.caption.weight(.semibold))
+            HStack(alignment: .center, spacing: Spacing.m) {
+                stop("Bed", night.bed, .leading)
+                HStack(spacing: Spacing.s) {
+                    Capsule().fill(Palette.sleep.opacity(0.35)).frame(height: 3)
+                    Text(Formatting.duration(night.wake.timeIntervalSince(night.bed))).font(.footnote.weight(.medium))
                         .foregroundStyle(Palette.secondaryText).fixedSize()
-                    Line().stroke(Palette.secondaryText.opacity(0.5), style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [0.1, 6]))
-                        .frame(height: 2)
+                    Capsule().fill(Palette.sleep.opacity(0.35)).frame(height: 3)
                 }
-                stop("sun.max.fill", Palette.energyHigh, "Wake", night.wake)
+                stop("Wake", night.wake, .trailing)
             }
         }
     }
 
-    private func stop(_ symbol: String, _ tint: Color, _ label: String, _ date: Date) -> some View {
-        HStack(spacing: 10) {
-            IconBadge(symbol: symbol, tint: tint)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(Formatting.time(date)).font(.title3.bold().monospacedDigit())
-                Text("\(label) · \(date.formatted(.dateTime.weekday(.abbreviated)))").font(.caption).foregroundStyle(Palette.secondaryText)
-            }.fixedSize()
-        }.accessibilityElement(children: .combine)
-    }
-
-    private struct Line: Shape {
-        func path(in rect: CGRect) -> Path {
-            Path { $0.move(to: CGPoint(x: 2, y: rect.midY)); $0.addLine(to: CGPoint(x: rect.maxX - 2, y: rect.midY)) }
-        }
+    private func stop(_ label: String, _ date: Date, _ side: HorizontalAlignment) -> some View {
+        VStack(alignment: side, spacing: 1) {
+            Text(Formatting.time(date)).font(Typography.statNumeral)
+            Text("\(label) · \(date.formatted(.dateTime.weekday(.abbreviated)))").font(.caption).foregroundStyle(Palette.secondaryText)
+        }.fixedSize().accessibilityElement(children: .combine)
     }
 }
 
@@ -147,7 +135,7 @@ private struct SleepPlanView: View {
                     }
                 } header: { Text("Next planned night") }
                 footer: {
-                    Text("We count back from wake time using your target and any time you allow for falling asleep. Edit both in Sleep data. This plan doesn’t set an alarm or change your forecast.")
+                    Text("We count back from wake time using your target and any time you allow for falling asleep. Edit both in Settings. This plan doesn’t set an alarm or change your forecast.")
                 }
                 Section {
                     Toggle("Follow my recent wake time", isOn: Binding(

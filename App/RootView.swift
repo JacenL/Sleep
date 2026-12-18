@@ -8,6 +8,8 @@ final class Dashboard {
     private(set) var snapshot: Snapshot?
     private(set) var error: String?
     private(set) var planError: String?
+    /// A logged bedtime that motion hasn't closed yet.
+    private(set) var openBedtime: Date?
     private var revision = 0
     /// Days read for every screen. Day detail reads the same span before a past date.
     static let historyDays = 64
@@ -69,7 +71,24 @@ final class Dashboard {
         showSetup = true
     }
 
+    /// Says the owner was still up until now. Motion finds the rest of the night (SCIENCE.md 3.1).
+    func logBedtime() async {
+        do { try environment.manual.logBedtime(at: .now) } catch { self.error = error.localizedDescription }
+        await refresh()
+    }
+
+    func undoBedtime() async {
+        do { if let open = try environment.manual.openEntry() { try environment.manual.delete(open) } }
+        catch { self.error = error.localizedDescription }
+        await refresh()
+    }
+
     func refresh(now: Date = .now) async {
+        #if DEBUG
+        // `-previewHour 14.5` shows the app as it looks at that time today.
+        let hour = UserDefaults.standard.double(forKey: "previewHour")
+        let now = hour > 0 ? Calendar.current.startOfDay(for: now).addingTimeInterval(hour * 3600) : now
+        #endif
         revision += 1
         let request = revision
         let reminderRead = environment.reminders.beginRead()
@@ -93,7 +112,8 @@ final class Dashboard {
             else { planError = nil }
             snapshot = result
             error = nil
-            let paused = try environment.manual.openEntry() != nil
+            openBedtime = try environment.manual.openEntry()?.start
+            let paused = openBedtime != nil
             await environment.reminders.refresh(planError == nil ? result : nil, paused: paused,
                                                 calendar: calendar, read: reminderRead)
         } catch {
@@ -105,8 +125,18 @@ final class Dashboard {
 }
 
 struct RootView: View {
-    private enum Screen { case energy, sleep, insights }
-    @State private var selection: Screen = UserDefaults.standard.bool(forKey: "openOnInsights") ? .insights : .energy
+    private enum Screen: String {
+        case energy, sleep, insights
+
+        static var first: Screen {
+            #if DEBUG
+            // `-tab sleep` opens a screen directly, for looking at it in the simulator.
+            if let name = UserDefaults.standard.string(forKey: "tab"), let screen = Screen(rawValue: name) { return screen }
+            #endif
+            return UserDefaults.standard.bool(forKey: "openOnInsights") ? .insights : .energy
+        }
+    }
+    @State private var selection = Screen.first
     @State private var dashboard = Dashboard()
     @Environment(\.scenePhase) private var phase
 
@@ -131,7 +161,6 @@ struct RootView: View {
         }
         .environment(dashboard)
         .tint(Palette.accent)
-        .fontDesign(.rounded)
         .labeledContentStyle(ReadableValueStyle())
         #if DEBUG
         .preferredColorScheme(UserDefaults.standard.bool(forKey: "previewDark") ? .dark : nil)
@@ -153,17 +182,13 @@ struct RootView: View {
     }
 }
 
-struct DataLink: View {
+struct SettingsLink: View {
     @Environment(Dashboard.self) private var dashboard
-    var title = "Sleep data"
-    var symbol = "list.bullet"
-    /// Outside a list or toolbar the label alone is shorter than a 44 pt target.
-    var minHeight: CGFloat?
     var body: some View {
         NavigationLink {
-            SleepDataView(model: SleepDataViewModel(env: dashboard.environment))
+            SettingsView(model: SleepDataViewModel(env: dashboard.environment))
                 .onDisappear { Task { await dashboard.refresh() } }
-        } label: { Label(title, systemImage: symbol).frame(minHeight: minHeight).contentShape(Rectangle()) }
+        } label: { Label("Settings", systemImage: "gearshape") }
     }
 }
 
@@ -174,19 +199,20 @@ struct EmptyHistory: View {
             ContentUnavailableView("Couldn’t load sleep", systemImage: "exclamationmark.circle", description: Text(error))
             Button("Try again") { Task { await dashboard.refresh() } }
         } else if dashboard.snapshot == nil {
-            ProgressView()
+            ProgressView().padding(.top, 120)
         } else {
-            Card {
-                VStack(alignment: .leading, spacing: 16) {
-                    MoonLake()
-                        .frame(height: 130).clipShape(.rect(cornerRadius: 20, style: .continuous))
-                    Text("Start with last night").font(.title2.bold())
-                    Text("Allow Motion & Fitness for automatic estimates, connect Health, or enter your sleep by hand. Your history stays on this iPhone.")
+            VStack(alignment: .leading, spacing: Spacing.l) {
+                ZStack {
+                    SkyBackground(sky: Sky(.night), starDepth: 0.95)
+                    Moon(date: .now, size: 64)
+                }.frame(height: 190).clipShape(.rect(cornerRadius: Spacing.cardCornerRadius, style: .continuous))
+                VStack(alignment: .leading, spacing: Spacing.s) {
+                    Text("Start with last night").font(.title2.weight(.semibold))
+                    Text("Your phone can work out when you were in bed from when it lay still. You can also connect Health or add nights yourself. Everything stays on this iPhone.")
                         .foregroundStyle(Palette.secondaryText)
-                    SetupButton().buttonStyle(.borderedProminent).controlSize(.large)
-                    DataLink(title: "Set up sleep data", symbol: "plus.circle")
-                }
-            }
+                }.padding(.horizontal, Spacing.xs)
+                SetupButton().buttonStyle(PrimaryButtonStyle())
+            }.padding(.bottom, Spacing.s)
         }
     }
 }

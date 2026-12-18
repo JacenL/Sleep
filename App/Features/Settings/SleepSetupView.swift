@@ -150,7 +150,7 @@ struct SleepSetupView: View {
                 ProgressView("Checking available sources")
             }
         } header: { Text("Optional sources") }
-        footer: { Text("You can change these choices later in Sleep data. Sleep keeps your history on this iPhone.") }
+        footer: { Text("You can change these choices later in Settings. Sleep keeps your history on this iPhone.") }
         .task { await model.load() }
     }
 
@@ -170,7 +170,7 @@ struct SleepSetupView: View {
     private func choice(_ title: String, _ symbol: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button { action(); rhythmAnswered = true } label: {
             HStack(spacing: Spacing.m) {
-                IconBadge(symbol: symbol, tint: selected ? Palette.accent : Palette.secondaryText)
+                Image(systemName: symbol).foregroundStyle(selected ? Palette.accent : Palette.secondaryText).frame(width: 28).accessibilityHidden(true)
                 Text(title).foregroundStyle(Color.primary).fontWeight(selected ? .semibold : .regular)
                 Spacer()
                 if selected { Image(systemName: "checkmark.circle.fill").foregroundStyle(Palette.accent).accessibilityHidden(true) }
@@ -187,8 +187,8 @@ struct SleepSetupView: View {
                 }
             }
             .accessibilityElement().accessibilityLabel("Step \(step.rawValue + 1) of \(Step.allCases.count)")
-            IconBadge(symbol: symbol, size: 60).padding(.top, Spacing.s)
-            Text(title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+            Image(systemName: symbol).font(.system(size: 34)).foregroundStyle(Palette.sleep).frame(height: 44).padding(.top, Spacing.m).accessibilityHidden(true)
+            Text(title).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
             Text(text).foregroundStyle(Palette.secondaryText)
         }
         .padding(.vertical, 10)
