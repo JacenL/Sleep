@@ -15,12 +15,17 @@ merged. Claude owns `App/Services` and `AppTests` while three agents work.
   with a scripted Health only, not with a real one.
 - **Shortcuts actions are tested.** What they do moved into two
   `AppEnvironment` functions. The sentences they answer with are unchanged.
+- **Random sleep log tests.** `SleepLogStressTests` plays long random histories
+  with fixed seeds: logging, edits, deletions, travel, both clock changes and
+  detection. After every step it checks that typed entries are unchanged, that
+  corrected nights stay corrected and that no decided night goes missing. Four
+  bugs planted in a copy were all caught.
 - **Night check.** A private tool runs the app's own detection code on a copy
   of the phone's database. See `private-sleep/analysis/NOTES.md`.
 
-**Checked.** 127 app tests pass on the iPhone 17 simulator, three of them marked
-as known issues (below), and 125 science tests. UI tests were not run, since no
-screen changed. Nothing was installed on a phone.
+**Checked.** 130 app tests pass on the iPhone 17 Pro Max simulator, three of them
+marked as known issues (below), and 125 science tests. UI tests were not run,
+since no screen changed. Nothing was installed on a phone.
 
 ## Needs the owner's decision
 
@@ -38,6 +43,14 @@ motion found (section 3.1, "Corrections"). So:
 The button in Settings and the Shortcuts actions both do this. Each case has a
 test in `AppTests/ShortcutTests.swift`, marked as a known issue. The spec has no
 rule for it, so nothing was changed.
+
+**Suggested rule.** A typed or logged entry replaces the detected night only if it
+overlaps it or lasts at least 3 hours, the length that already separates a nap
+from a night. Otherwise both are kept and counted. A typed night still replaces a
+wrong detection, whether or not they overlap. A two-minute misfire would add two
+minutes and cost nothing else. It needs a change in `NightDetector.needsDetection`
+as well as in `ManualSleepStore`, so agree it with whoever owns the science
+package.
 
 ## Next step
 
