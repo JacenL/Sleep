@@ -22,6 +22,7 @@ final class HealthKitSleepStore: SleepStore {
     private var anchor: HKQueryAnchor?
     private var cacheStart: Date?
     private var cache: [UUID: SleepSample] = [:]
+    private var readInProgress: Task<SleepRecords, Error>?
     private var observer: HKObserverQuery?
 
     /// Called on the main actor after HealthKit reports a change, including in the background.
@@ -42,25 +43,33 @@ final class HealthKitSleepStore: SleepStore {
 
     func records(in interval: DateInterval) async throws -> SleepRecords {
         guard isAvailable else { return SleepRecords() }
-        try await refresh(coveringFrom: interval.start)
-        let samples = cache.values.filter { $0.interval.intersects(interval) }
-        return SleepRecords(samples: samples.sorted { $0.interval.start < $1.interval.start })
+        // A dashboard refresh and a request for an older year can overlap
+        // while HealthKit is suspended. Each anchor belongs to its own
+        // predicate. Finish the matching cache update before widening it.
+        while let active = readInProgress { _ = await active.result }
+        try Task.checkCancellation()
+        let read = Task { @MainActor in
+            defer { readInProgress = nil }
+            try await refresh(coveringFrom: interval.start)
+            let samples = cache.values.filter { $0.interval.intersects(interval) }
+            return SleepRecords(samples: samples.sorted { $0.interval.start < $1.interval.start })
+        }
+        readInProgress = read
+        return try await read.value
     }
 
     /// Anchored query: the first run loads the window, later runs apply only additions and deletions.
     private func refresh(coveringFrom start: Date) async throws {
         let windowStart = Calendar.current.date(byAdding: .day, value: -Self.historyDays, to: .now) ?? start
         let needed = min(start, windowStart)
-        if let cacheStart, needed < cacheStart {
-            anchor = nil
-            cache = [:]
-        }
-        if anchor == nil { cacheStart = needed }
-
-        let predicate = HKQuery.predicateForSamples(withStart: cacheStart, end: nil)
+        let lowerBound = min(cacheStart ?? needed, needed)
+        let previous = lowerBound == cacheStart ? anchor : nil
+        let predicate = HKQuery.predicateForSamples(withStart: lowerBound, end: nil)
         let descriptor = HKAnchoredObjectQueryDescriptor(
-            predicates: [.categorySample(type: sleepType, predicate: predicate)], anchor: anchor)
+            predicates: [.categorySample(type: sleepType, predicate: predicate)], anchor: previous)
         let result = try await descriptor.result(for: store)
+        if previous == nil { cache.removeAll() }
+        cacheStart = lowerBound
         for deleted in result.deletedObjects {
             cache[deleted.uuid] = nil
         }

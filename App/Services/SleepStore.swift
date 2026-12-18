@@ -40,13 +40,19 @@ final class CombinedSleepStore: SleepStore {
 
     /// A store that fails (for example HealthKit unavailable) is left out rather than hiding the others.
     func records(in interval: DateInterval) async throws -> SleepRecords {
+        await readSources(in: interval).records
+    }
+
+    /// The archive tells the user if a source failed before they save a CSV.
+    /// An empty Health query can also mean no permission, which iOS does not reveal.
+    func readSources(in interval: DateInterval) async -> (records: SleepRecords, incomplete: Bool) {
         var combined = SleepRecords()
+        var incomplete = false
         for store in stores {
-            if let records = try? await store.records(in: interval) {
-                combined = combined + records
-            }
+            do { combined = combined + (try await store.records(in: interval)) }
+            catch { incomplete = true }
         }
-        return combined
+        return (combined, incomplete)
     }
 
     /// Raw records for the `dayCount` calendar days ending on the day containing `now`, and that day range.
