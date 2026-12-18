@@ -849,3 +849,64 @@ reference output. Recheck the week against that version. Keep effectiveness
 separate from v1 alertness. A threshold of 7 and a prominence of 0.3 on
 the v1 scale have no established equivalent in effectiveness points.
 The comparison and owner choice remain open.
+
+## Parameter audit
+
+Checked `Sources/SleepScience/Parameters.swift` against the following
+primary texts. Values are on the alertness scale unless otherwise specified.
+
+- [Åkerstedt, Folkard & Portin 2004, A76–78](https://cdn.craft.cloud/ca2895c5-8327-4824-8f06-e3438db1d6b7/assets/1.-Three-Process-Model-of-Alertness-Akerstedt-Folkard-Portin-2004.pdf#page=2) (A04).
+- [Åkerstedt et al. 2008, abstract and Table 1](https://fatiguemanagersnetwork.org/wp-content/uploads/Akerstedt-et-al2008_Sleep-Deprivation-and-Cumulative-Sleepiness-in-Model-Alertness-Regulation.pdf) (A08).
+- [Ingre et al. 2014, Table 2 and Eqs. 1.1–1.8](https://journals.plos.org/plosone/article/file?id=10.1371/journal.pone.0108679&type=printable#page=5) (I14), also the [results before Fig. 6 and discussion](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0108679).
+- [Åkerstedt Miley, Kecklund & Åkerstedt 2016, Methods](https://link.springer.com/content/pdf/10.1007/s41105-016-0048-8.pdf#page=2) (M16).
+
+“Confirmed” for a switch means the specified configuration occurs in the
+paper. Choosing that configuration for v1 is a project decision.
+
+| Field | Value | Verdict | Primary check |
+| --- | ---: | --- | --- |
+| `upperAsymptote` | 14.3 | Confirmed | A04 A76, I14 ha |
+| `lowerAsymptote` | 2.4 | Confirmed | A04 A76, I14 la |
+| `wakeDecayRate` | −0.0353/h | Confirmed | A04 A76, I14 d, 1.1 |
+| `recoveryDefinitionStart` | 7.96 | Confirmed | A04 A76 retiring, I14 definition of g |
+| `recoveryDefinitionEnd` | 14.0 | Confirmed | A04 A76 waking, I14 definition of g |
+| `brakePoint` | 12.2 | Confirmed | A08 optimum and I14 bl, 1.3–1.5. A04 used 12.5. |
+| `brakeEnabled` | true | Confirmed | I14 models 5c and 6d. Eq. 1.2 gives the unbraked alternative. |
+| `circadianMesor` | 0 | Confirmed | I14 Cm, 1.7 |
+| `circadianAmplitude` | 2.5 | Confirmed | A04 A76, I14 Ca, 1.7 |
+| `defaultAcrophaseHours` | 16.8 h | Confirmed | I14 p, 1.7 |
+| `ultradianMesor` | −0.5 | Confirmed | I14 Um, 1.8 |
+| `ultradianAmplitude` | 0.5 | Confirmed | A04 A77, I14 Ua, 1.8 |
+| `ultradianPhaseOffsetHours` | 3 h | Confirmed | I14 1.8 uses tod − p − 3. A04 A76–77 negates the cosine and shifts the other way by 3 h, equivalent for a 12 h period. |
+| `includeSleepInertia` | false | Confirmed | A04 A76–77 excludes W, I14 5c and 6d omit W. |
+| `inertiaMagnitude` | −5.72 | Confirmed | I14 Wc, 1.6. A04 prints 5.7. |
+| `inertiaDecayRate` | −1.51/h | Confirmed | I14 Wd, 1.6. See comment error below. |
+| `sleepinessThreshold` | 7 | Confirmed | A04 A77, slow eye movements |
+| `scaleMinimum` | 1 | Confirmed | A04 A77, usual 1–21 range |
+| `published` | defaults | Confirmed | I14 5c, braked S + C + U at the default phase |
+| `typeAdjusted.ultradianMesor` | 0 | Confirmed | I14 6d omits all of U |
+| `typeAdjusted.ultradianAmplitude` | 0 | Confirmed | I14 6d. Offset remains stored but cannot contribute. |
+| `morning.phaseHours` | 14.61 h | Confirmed | I14 before Fig. 6 |
+| `intermediate.phaseHours` | 15.28 h | Confirmed | I14 before Fig. 6 |
+| `evening.phaseHours` | 15.95 h | Confirmed | I14 before Fig. 6 |
+| `extremeEvening.phaseHours` | 16.62 h | Confirmed | I14 before Fig. 6. No extreme morning estimate. |
+| `SleepinessScale.range` | 1…9 | Confirmed | M16 version B |
+| `SleepinessScale.recallInterval` | 5 × 60 s | Confirmed | M16 preceding five minutes |
+
+The rate function also checks out. A04 A78 gives an 8 h default and
+adjusts recovery to habitual duration. Substitution into I14 gives
+`ln((14.3 − 14.0)/(14.3 − 7.96))/8 = −0.3813564466` per hour.
+I14 prints approximately −0.3813. Table 2 confirms log likelihoods of
+−10074.5 for 6d and −10083.5 for 6c with U. Phase selection is separate
+from turning U off.
+
+**Wrong in the commentary.** The claimed equality for the A04 inertia
+rate fails. `1.51 / ln(10) = 0.6557846677`, whereas A04 A76 prints
+0.65692 in an expression using e. Multiplication by ln(10) would give
+1.5126142, which rounds to 1.51, but the text does not establish that
+conversion. A04's explicit statement about excluding W appears on A77.
+Keep the I14 values together. No parameter or code changed.
+
+**Could not check** the additional Åkerstedt & Folkard 1995 chapter
+citation for the threshold. The [publisher's book listing](https://pul.univ-lyon2.fr/product/show/9782729705138/vigilance-et-transports)
+does not establish the value. A04 independently specifies it.
