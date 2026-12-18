@@ -23,38 +23,39 @@ merged. Claude owns `App/Services` and `AppTests` while three agents work.
 - **Night check.** A private tool runs the app's own detection code on a copy
   of the phone's database. See `private-sleep/analysis/NOTES.md`.
 
-**Checked.** 130 app tests pass on the iPhone 17 Pro Max simulator, three of them
-marked as known issues (below), and 125 science tests. UI tests were not run,
-since no screen changed. Nothing was installed on a phone.
+- **A short entry no longer erases a detected night.** The owner approved the
+  rule on December 18. It is in SCIENCE.md section 3.1, "Short entries".
+  `NightDetector.isShortEntry` and `replaces` hold it, `ManualSleepStore` and
+  the detection pass apply it, and `AppTests/ShortEntryTests.swift` covers it.
+  Health's time in bed is now left out when the pass decides what outranks
+  motion, since it could join a short entry and make it look like a night.
+
+**Checked.** 140 app tests pass on the iPhone 17 Pro Max simulator, one of them
+marked as a known issue (below), and 126 science tests. The random tests also
+pass with 40 seeds each. UI tests were not run, since no screen changed. Nothing
+was installed on a phone.
 
 ## Needs the owner's decision
 
-**A short entry can erase a detected night.** Only sleep under 3 hours that ends
-between 10:00 and 20:00 is a nap (SCIENCE.md section 3, rule 6). Any other typed
-or logged entry counts as that date's main sleep, and main sleep replaces what
-motion found (section 3.1, "Corrections"). So:
+**A mistaken tap can still cost the night if the phone was already lying still.**
+Say the phone lies on a desk from 22:30 and the owner taps "Going to sleep" at
+00:10 and "I'm awake" at 00:12. Motion bridges the few minutes of handling, so it
+finds one stretch from 22:30 to morning. The two-minute entry overlaps that, and
+by the rule an overlapping entry replaces the night. The last test in
+`ShortEntryTests` shows it, marked as a known issue.
 
-| What happens | Result |
-| --- | --- |
-| "Going to sleep", then "I'm awake" two minutes later, at 22:50 | The night that ended that morning is deleted |
-| The same at 00:10 | Motion detection is switched off for the coming night |
-| A 45-minute nap typed in for 20:30 | The night that ended that morning is deleted |
+**Suggested rule.** A short entry logged with the two buttons never replaces the
+detected night. Only a short *typed* entry does, where the two overlap. The merge
+already counts overlapping time once, so a misfire would add nothing.
 
-The button in Settings and the Shortcuts actions both do this. Each case has a
-test in `AppTests/ShortcutTests.swift`, marked as a known issue. The spec has no
-rule for it, so nothing was changed.
-
-**Suggested rule.** A typed or logged entry replaces the detected night only if it
-overlaps it or lasts at least 3 hours, the length that already separates a nap
-from a night. Otherwise both are kept and counted. A typed night still replaces a
-wrong detection, whether or not they overlap. A two-minute misfire would add two
-minutes and cost nothing else. It needs a change in `NightDetector.needsDetection`
-as well as in `ManualSleepStore`, so agree it with whoever owns the science
-package.
+**What a short evening entry still does.** It counts as main sleep (rule 6), so
+its end is that date's latest wake time. Until midnight the Energy screen counts
+the day from it, and history shows it as the wake time. This was so before.
 
 ## Next step
 
-Get the owner's answer on the question above, write the rule into SCIENCE.md,
-then fix it in `ManualSleepStore` and remove the three `withKnownIssue` marks.
+Check the five App/Services findings in `docs/handoff-codex.md` on
+`codex/review`, one at a time, and fix those that the spec already settles. That
+branch also changes `NightDetector.swift`, in a different function.
 After the night ending December 19, copy the phone's database, add the owner's
 times to `nights.txt` and run `check.sh`.
