@@ -2,210 +2,132 @@
 
 ## Status and handoff (2026-12-18)
 
-M0 and M1 are on `main`. Work continues on `m2-data-layer`. On December 18
-the redesign was installed on the iPhone and opened there. A signed Release
-build with the app-use change below followed the same day, with the entries
-unchanged. That build has not been opened on the phone yet. The free signing
-profile expires on December 24.
+**Where things stand.** M0 and M1 are on `main`. Everything since is on
+`m2-data-layer`, which holds the working app: automatic tracking, the Energy,
+Sleep and Insights screens, reminders, export and settings. `main` moves only
+when the owner accepts M2. The code is pushed. Run `git status` for anything
+newer.
 
-**Next step:** the owner compares new nights with memory. M2 still needs
-that assessment. The three-process equations
-and parameters are unchanged. Answering the morning or evening question
-selects another published version of that model (SCIENCE.md section 4).
+**On the iPhone.** The current code was installed on December 18 with the
+owner's entries unchanged, and it runs there. The free signing profile
+expires just before 1 AM Eastern on **December 24**. Rebuilding on
+December 18 kept that date, so check the date of any new build (CLAUDE.md,
+"On the owner's iPhone"). If it runs out, the app stops opening until it is
+installed again. The data stays, and nights from the last seven days are
+filled in from the phone's own motion history.
 
-### App use as a sign of being up (December 18)
+**Next step.** Check new nights. Copy the phone's database, compare the
+detected start and end with what the owner remembers, and write the result in
+`private-sleep/analysis/NOTES.md`. The first night that can benefit from the
+app-use rule ends on December 19.
 
-Approved by the owner. A detected night can't start before the last time the
-app was open that evening. SCIENCE.md section 3.1, "App use", has the rule and
-its limits, including why a check in the middle of the night is ignored.
+**Waiting on the owner.** Don't act on these without an answer.
 
-- `NightDetector.night(_:afterAppUse:…)` holds the rule. `AppEnvironment.noteUse`
-  records each time the app comes to the front or goes to the background, in a
-  new `AppUse` table. Launches that iOS makes in the background are ignored.
-- The detection rule version is unchanged, so earlier nights keep their times.
-- A private copy of the phone's database opened with the new table added, and
-  every stored night was unchanged.
-- The accessibility audit failed on the "Lower energy" label in daylight.
-  Earlier runs were at night, and the sky follows the clock. Measured contrast
-  was 9.7:1, but the guide labels are now brighter and the audit passes. It
-  always checks one day sky and one night sky. At 7:30 it still flags "Rested
-  peak", which meets 4.5:1 in `PaletteTests`.
-- The line under the sun also crossed that label after waking. It now stops
-  at the lower guide. The brighter labels are not in the build on the phone.
-- Checked on the final code: 125 science tests, 113 app tests and 5 UI tests.
-  The other 17 UI tests passed just before the two label changes.
-- Still open: whether it helps on real nights.
+- Two past nights start too early, because the phone lay still beside a
+  laptop. Only the owner can correct them, in the app. NOTES.md says which.
+- Accepting M2. Three good nights in a row, each within about 30 minutes,
+  was suggested as the bar. They have not agreed to it.
+- A small Mac helper that would tell the phone when the Mac was last used,
+  through iCloud. It would break the rule that everything stays on the phone.
+  It was offered and not answered, so it is not built.
+- Which alertness model to use in the long run (M2b below).
 
-### Redesign of December 18
+### What changed on December 18
 
-Asked for by the owner: sleeker, cosier, more personal, with better motion,
-plus a check of the history and spreadsheet export. DESIGN.md describes the
-result. No model, parameter, detection rule or stored data changed.
-
-- **Energy** opens on a sky that follows the clock, with the predicted curve
-  as a hill under it. Drag along the curve to read any moment. From wind-down
-  until waking, an optional Good night button logs bedtime and can be undone.
-- **Sleep** opens on last night under the moon at its real phase. Your nights
-  can be seen as a timeline, a month or a knitted blanket of up to a year.
-- **Sleep history** adds longest and shortest nights, and weekly or monthly
-  averages for long ranges. The old one-year view showed 30 nights at a time.
-- **Export** now defaults to eight plain columns that Numbers, Excel and
-  Google Sheets read as dates and numbers. It previews the rows, and can copy
-  them as a table to paste. Include every column gives the former file.
-- **Insights** adds the average night by day of the week.
-- **Settings** is one screen behind the gear on every tab. Sleep data was
-  split into Settings and Sleep log.
-- Debug builds accept `-tab sleep` and `-previewHour 14.5` for looking at a
-  screen or a time of day in the simulator.
-
-### Nightly history checks
-
-- Simulator checks use invented data. They cover a 1,097-date report,
-  editing old entries, sleep interrupted at midnight, estimates,
-  unknown nights, naps, zeros, source errors, leap day and both daylight
-  saving changes. The first entry in an empty history enables export.
-  The native share sheet and Files destination picker opened in the
-  simulator. Testing stopped before saving the file. No personal records
-  were exported.
-- The two UI tests requiring a complete motion week use a fixed
-  afternoon for detection in the debug fixture. Before the synthetic
-  wake time, the last night correctly remains undecided in live-clock
-  tests. The detector itself uses the same rules.
-- The final December 18 code passed 122 science tests, 110 app tests and 22
-  UI tests, split between the iPhone 17 Pro and iPhone 17e simulators. After
-  that, two label positions changed. The app tests and the four UI tests
-  that cover them passed again.
-- The clipping audit flagged nearly every line on scrolled pages. It enlarges
-  the text, the page moves, and it compares old positions with new ones. The
-  test now lets the page settle with one pass and requires the next pass to be
-  clean. A planted cut-off label was still caught on the second pass.
-- Motion was checked on simulator recordings. Not checked: frame rate and
-  haptics on the phone, Reduce Motion on a recording, live Health sync,
-  opening the CSV in a spreadsheet app, and spoken VoiceOver output.
+- **App use counts as being up.** A detected night can't start before the last
+  time the app was open that evening. The rule, its limits and why a check in
+  the middle of the night is ignored are in SCIENCE.md section 3.1, "App use".
+  `NightDetector.night(_:afterAppUse:…)` holds it, and `AppEnvironment.noteUse`
+  records the times in the `AppUse` table. The detection rule version did not
+  change, so earlier nights keep their times. Whether it helps on real nights
+  is still open.
+- **Redesign** of Energy, Sleep, Insights and Settings, with a new app icon.
+  DESIGN.md describes the result.
+- **Export** defaults to eight plain spreadsheet columns, with a preview and
+  a copy to paste. Include every column gives the full file.
 
 ### Working now
 
-| Area | Implemented and checked locally | Still open |
+| Area | Built and checked | Still open |
 | --- | --- | --- |
-| M0 · App | Native iOS 26 tabs, SwiftData, Swift Charts, iPhone-only target, dark and light layouts, signed installation and launch | Physical-device performance |
-| M1 · Calculations | Three-process forecast, debt ledger, event times, regularity, sensitivity report and local diary comparison tool | Personal prediction accuracy, especially after repeated short nights |
-| M2 · Tracking | Motion and step logic with invented histories, automatic zeros, corrections, entry persistence, merging, permission fallback, Shortcuts actions and HealthKit read integration | Live sensor history, authorization, Shortcuts execution, HealthKit sync and background delivery |
-| M2b · Model choice | Compared 40 three-process scenarios. A restricted SAFTE calculation shows how a dip can emerge during continuous wake | Resolve the model version, phase adjustment and sleep rules before a full comparison |
-| M3 · Energy | Interactive predicted curve, actual model events with explanations, rested comparison, Forecast inputs and a seven-day sleep plan with weekday wake preferences | Time ranges only if justified |
-| M4 · Sleep | Nightly chart and CSV by wake date, debt contributions, timeline with usual times, any past month, the sleep blanket, day details with add, edit, delete and "I didn't sleep", a recalculated energy curve for past days | HealthKit stages, if a wearable is added |
-| M5 · Notifications | Optional local reminders, extra quiet hours, 48-hour schedule, rescheduling and a simulator delivery check | Physical-device delivery, multi-day renewal, Focus and travel |
-| M6 · Insights and settings | Daily average, median timing, regularity, optional phone comparison, alertness check-ins and clock-only comparison, nightly debt changes, weekday averages, one Settings screen, four-step setup with the morning or evening question, target and allowance controls, CSV export and delete all, app icon | Live permission checks, VoiceOver on a real iPhone |
+| M0 · App | Native iOS 26 tabs, SwiftData, Swift Charts, iPhone only, dark and light, signed installs | Speed and smoothness on the phone |
+| M1 · Calculations | Three-process forecast, debt ledger, event times, regularity, sensitivity report, diary comparison | Accuracy for one person, especially after repeated short nights |
+| M2 · Tracking | Automatic nights from motion, steps and app use, running on the owner's iPhone. Automatic zeros, corrections, merging, denied access, Shortcuts actions, reading Health | Accuracy on new nights, running the Shortcuts actions on a phone, live Health data and its background delivery. Writing hand entries to Health is allowed but not built |
+| M2b · Model choice | 40 three-process scenarios compared. The morning or evening question selects a published variant. A restricted SAFTE calculation shows how a dip can arise | SAFTE's version, phase adjustment and sleep rules, then a full comparison and the owner's choice |
+| M3 · Energy | Predicted curve to drag along, the model's own events with explanations, rested comparison, forecast inputs, a seven-day sleep plan | Time ranges, only if justified |
+| M4 · Sleep | Last night, timeline, month, blanket, history up to any range, export, debt contributions, day details with editing and past curves | Health stages, if a wearable is added |
+| M5 · Notifications | Optional local reminders, quiet hours, a 48-hour schedule, delivery in the simulator | Delivery on the phone, renewal over several days, Focus and travel |
+| M6 · Insights and settings | Averages, timing, regularity, weekday averages, alertness check-ins, phone comparison, one Settings screen, four-step setup, delete all, app icon | VoiceOver heard on a phone, the Shortcuts guide |
 
-### Earlier verification through December 17
+### How it was checked
 
-- New regressions cover consecutive movement after the longest stretch,
-  the first-run provisional deadline, permission changes during a read,
-  nap logging and hand corrections. The [interruption sweep](RESEARCH.md#single-interruption-check)
-  checked 1,565 positions through both activity and step inputs. A 15-minute
-  gap can shorten an eight-hour estimate by 245 minutes. Test these cases
-  on real nights before changing any threshold. New diary checks replay
-  an under-60-minute rule on the same data for comparison. The automatic
-  rule still uses under 15 minutes. An on-disk migration test retained
-  old single replays without inventing a second estimate.
-- Detection rule 2 (SCIENCE.md section 3.1) runs on the owner's iPhone and
-  decided the past week again. Still open: check it on new nights, and
-  nights when the phone lies still while its owner is up.
-- A leading zero in the forecast history now preserves elapsed wake time.
-  [Boundary tests](RESEARCH.md#leading-zero-sleep-nights) check the curve,
-  live percentage, check-in and daylight saving transitions. Existing
-  check-ins retain their original version.
-- All 235 tests passed on the iPhone 17 Pro simulator on 2026-12-17,
-  including 97 app tests, 18 UI tests and 120 science tests. None were
-  skipped. The package tests also passed in Debug and Release. Reminder tests cover
-  travel, stale reads and both appearances, and a silent test notification
-  reached the foreground delivery callback.
-- Energy, Sleep and Insights were viewed with invented and empty histories.
-  Verified the midnight chart label in light and dark appearances. A
-  recorded nap hides the live percentage and an open bedtime blocks
-  pairing a new check-in with a forecast. The Sleep timeline scales to
-  local noon boundaries. Regressions cover half-hour changes, repeated
-  hours and a missing midnight that previously dropped later nights
-  from the ledger and forecast.
-- An on-disk SwiftData test upgraded a database with the prior schema
-  and preserved its existing sleep entry and sleep need. Reopening it
-  retained both the diary comparison and the new wake preference. UI
-  tests cover comparison editing, the first-run planner, following a
-  routine, setting a wake time and adding a Saturday exception.
-- The optional setup can be canceled without saving. With simulated
-  Motion access denied, a manual entry could still be saved. With it
-  granted, synthetic history populated Energy. Real prompts, sensors
-  and background delivery still require an iPhone.
-- The previous database upgraded without losing the sleep entry or
-  wake preference. A new check-in kept its original prediction after
-  changing the target and reopening the database.
-  Simulator checks covered submission, history with and without a
-  forecast, and deletion. The five comparisons in the synthetic example
-  were independently reproduced. No personal observations were used.
-- Day detail edits, the export format and deletion are covered by app and
-  UI tests. Changing later nights leaves an earlier day's curve
-  unchanged, and today's curve equals Energy's. Deleting everything stays
-  deleted when detection reruns on the same week of motion history. The
-  share sheet itself was not exercised.
-- Text and chart colours are checked against WCAG contrast ratios in both
-  appearances. Apple's accessibility audit passes on the main screens for
-  tap targets, clipped text, labels and traits. Its contrast check runs
-  only on unscrolled screens, because it times out after scrolling. The
-  chart audio descriptions are unit tested but haven't been heard.
-- Unsigned Debug and Release iPhone builds passed. The Release bundle
-  lists only iPhone in `UIDeviceFamily` and declares the refresh identifier.
-  The project file is generated from `project.yml`.
-- Independent checks covered 10,944 samples, 40 peak times, 120 optional
-  event fields and [81 interruption histories](RESEARCH.md#how-timing-errors-reach-the-forecast).
-  Debug and Release returned identical sensitivity, interruption and
-  variant reports. [Input checks](RESEARCH.md#local-dates-and-input-checks)
-  reject malformed histories and impossible dates. Numerical agreement
-  does not bound error for an individual person.
+- The current code passes 125 science tests, 113 app tests and 22 UI tests.
+  17 of the UI tests ran just before two small label changes on Energy that
+  they don't cover. Real data is never used in a test.
+- The published equations were checked against an independent calculation, and
+  every command in RESEARCH.md was rerun on December 18 with the same results.
+- Database upgrades are tested on disk, and were tried on a private copy of
+  the phone's database before the new table was installed. No entry changed.
+- The main screens were viewed with invented data and empty, in light and dark.
+  Text and chart colours are checked against WCAG contrast (`PaletteTests`).
+- Daylight saving, midnight, skipped midnights, leap days and travel have
+  regression tests.
+
+**Not checked:** frame rate and haptics on the phone, Reduce Motion on a
+recording, live Health sync, opening the export in a spreadsheet app, spoken
+VoiceOver, and reminders on the phone.
+
+### Things that have caught us out
+
+- **The accessibility audit depends on the sky,** which follows the clock. It
+  now always checks one day sky and one night sky. At 7:30 it still flags
+  "Rested peak", which meets 4.5:1 in `PaletteTests`.
+- **The clipping audit** enlarges text, the page moves, and it then compares
+  old positions with new ones. The test lets the page settle with one pass and
+  requires the next to be clean. A label that is really cut off is still caught.
+- **Contrast audits time out** on scrolled pages, so they run on the top of
+  each screen only.
+- **A complete motion week** in the simulator needs `-completedMotionWeek YES`.
+  With the live clock, last night is correctly undecided until the invented
+  wake-up.
+- **iOS starts the app in the background** for reminders and Health. Anything
+  that means "the owner is using the app" must go through
+  `AppEnvironment.noteUse`, which ignores those launches.
 
 ### Remaining work in priority order
 
-1. **Collect independent observations when ready.** The optional
-   [observation plan](RESEARCH.md#proposed-observation-plan) defines how
-   to record missed observations and separate first estimates from replays. Use
-   [Alertness check-in](RESEARCH.md#optional-alertness-check-ins) in
-   Insights to rate sleepiness before viewing the forecast. Turn on
-   Open on Insights for future launches. Changes are compared on the
-   same pairs against the fixed clock rhythm. The optional
-   [on-device comparison](RESEARCH.md#optional-comparison-on-iphone) in
-   Insights measures agreement between diary entries and a fresh replay
-   of motion history for recent completed nights. It works independently
-   of automatic tracking and requires no confirmations. The
-   [local comparison command](RESEARCH.md#local-diary-comparison) can
-   separately evaluate saved first-run estimates. Never commit personal
-   observations to the public repository.
-2. **Check new nights on iPhone.** With Motion & Fitness enabled, review
-   the past week in Sleep → Sleep data.
-   Measure first-load time and check whether the pedometer callbacks
-   complete. Compare several new nights against independent notes. Two or
-   three nights are a smoke test. Longer held-out observations are needed
-   to estimate personal error. M2 acceptance is still the owner's decision.
-3. **Validate schedule personalization.** The planner follows the recent
-   median wake or chosen weekday times. Check whether planned windows
-   fit actual obligations and whether motion errors shift the median.
-   Estimate the error on held-out wake times separately from whether a
-   user-chosen goal is helpful. No optimal bedtime has been established.
-4. **Compare forecasts.** Check-ins are descriptive. Prespecify a
-   sampling plan before making a personal validation claim. Keep the
-   current model until the alternative’s
-   units, parameters and worked examples are verified. Compare held-out
-   predictions with time-stamped alertness observations and a simple
-   time-of-day baseline. The owner chooses after seeing the results.
-5. **Check reminders on device.** In Insights → Reminders choose Wind down,
-   then Save. Compare the listed time with the plan. Change a weekday wake
-   time and check that the old prompt disappears. Check an open bedtime,
-   a quiet interval, Focus, a time-zone change and a Health update. Leave
-   the app closed beyond 48 hours to check whether iOS renews the schedule.
-6. **Finish the app.** Listen to the charts and main screens with
-   VoiceOver on the iPhone, and accept or change the app icon.
+1. **Check new nights on the iPhone.** Compare several with independent notes
+   and note the first-load time. Two or three nights are a smoke test. Longer
+   held-out observations are needed to estimate personal error. Don't tune the
+   rule on the nights used to judge it. M2 acceptance is the owner's decision.
+2. **Collect independent observations when ready.** The optional
+   [observation plan](RESEARCH.md#proposed-observation-plan) says how to record
+   missed observations and keep first estimates apart from replays. Rate
+   sleepiness with the [alertness check-in](RESEARCH.md#optional-alertness-check-ins)
+   before looking at the forecast. The
+   [comparison on iPhone](RESEARCH.md#optional-comparison-on-iphone) and the
+   [local command](RESEARCH.md#local-diary-comparison) measure agreement with
+   a diary. Never commit personal observations.
+3. **Validate the sleep plan.** Check whether planned windows fit real
+   obligations and whether motion errors shift the median wake. No optimal
+   bedtime has been established.
+4. **Compare forecasts.** Check-ins are descriptive. Write down a sampling plan
+   before making any personal claim. Keep the current model until the
+   alternative's units, parameters and worked examples are verified. Compare
+   held-out predictions with ratings and a simple time-of-day baseline. The
+   owner chooses after seeing the results.
+5. **Check reminders on the phone.** In Settings → Reminders choose Wind down,
+   then Save. Compare the listed time with the plan. Change a weekday wake time
+   and check that the old prompt goes. Check an open bedtime, quiet hours,
+   Focus, a time-zone change and a Health update. Leave the app closed beyond
+   48 hours to see whether iOS renews the schedule.
+6. **Finish the app.** Listen to the charts and main screens with VoiceOver on
+   the phone. Ask whether the new icon is accepted.
 
 For every future change to a displayed number, record the evidence,
 assumptions, test cases, tradeoffs and remaining uncertainty. Commercial
 products can inform workflow. A product description cannot validate an
-algorithm. During hands-on setup, give the owner one step at a time.
+algorithm.
 
 The sections below retain the original milestone scope and acceptance criteria.
 
