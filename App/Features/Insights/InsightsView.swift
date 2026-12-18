@@ -203,6 +203,7 @@ struct MethodLink: View {
                 Section("Phone estimates") {
                     Text("Stillness and steps suggest when your phone was put down. This method estimates time in bed and hasn’t been validated against a sleep study. Quiet time awake can look like sleep. If there’s enough history but no long still stretch, the app may count zero sleep. Open the night in Sleep to clear an incorrect estimate or add an entry.")
                     Text("Nudges lasting a few seconds are ignored. Sometimes your phone reports movement it can’t name. We treat 15 minutes or more of that without steps as still, because a phone lying in bed often looks that way. That’s our assumption, based on only a few nights.")
+                    Text("Having Sleep open in the evening counts as being up, so a night can’t start before you last had it open. Evening means until an hour after your usual bedtime, or within an hour of when the night seemed to start. Opening it later in the night changes nothing. The app keeps these times for a few days, only on this iPhone.")
                     Text("An unknown motion interval can connect two still periods if no steps intervene. Leaving your phone behind can make a night look longer. Using it in bed or sleeping in a moving vehicle can shorten the estimate.")
                     Text("Missing nights use your target duration ending at your usual wake time for the forecast. With fewer than five recorded nights we use 11 PM to 7 AM as the default schedule.")
                 }

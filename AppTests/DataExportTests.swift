@@ -68,6 +68,7 @@ struct DataExportTests {
         try await environment.runDetection()
         #expect(try !environment.manual.entries().isEmpty)
         environment.settings().sleepNeedHours = 9
+        try environment.manual.logAppUse(at: .now)
         try environment.saveWakePreferences(.init(fixedWake: ClockTime(hour: 6, minute: 0)))
         environment.container.mainContext.insert(AlertnessCheck(date: .now, calendar: calendar, rating: 4, reading: nil, plan: nil))
         try await environment.reminders.save(ReminderPreferences(enabled: [.windDown]))
@@ -78,6 +79,7 @@ struct DataExportTests {
         #expect(try environment.wakePreferences() == SleepPlan.Preferences())
         #expect(!environment.reminders.enabled)
         #expect(center.pending.isEmpty)
+        #expect(try environment.manual.appUses().isEmpty)
 
         // The same week of motion history is still on the phone.
         try await environment.runDetection()

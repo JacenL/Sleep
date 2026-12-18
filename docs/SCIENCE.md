@@ -282,7 +282,8 @@ without a step, were read as the user being up.
   reference, another phone app they consider roughly right. That is not a
   validation. Personal times are never recorded in this repository.
 - **Still open.** A phone lying still while its owner is up, for example on
-  a laptop, still reads as time in bed.
+  a laptop, still reads as time in bed, unless they log a bedtime or open the
+  app that evening (see "App use" below).
 - Nights already decided are decided once more after a rule change, if their
   whole window is still in the phone's history. Hand entries, removed
   detections and older nights are left alone.
@@ -317,6 +318,25 @@ A bedtime logged without a wake-up sets the earliest possible start for the
 detected night (2026-12-17). Motion supplies the wake-up, and can still
 move the start later. The night stays motion-detected, so the fall-asleep
 allowance applies. It is ignored if it would leave less than an hour.
+
+**App use (2026-12-18).** Asked for by the owner after a still phone beside a
+laptop added hours to a night. Someone with the app open is up, so each
+evening use sets the earliest possible start, as a logged bedtime does. The
+app stores the moments it comes to the front and leaves it. Launches that iOS
+makes in the background don't count. The moments stay on the phone for nine
+days, are not exported, and go with "Delete all data".
+
+- A use counts as evening until **1 h** after the usual bedtime (section 2
+  median of the nights before), or within 1 h of the start found so far. With
+  too few nights for a median only the second part applies. The hour is a
+  convention (`DisplayConventions.appUseEveningMargin`), not from a paper.
+- Later uses read as a check in the middle of the night and change nothing.
+  At least 1 h of the night must remain.
+- The detector itself is unchanged, and so is its rule version. No earlier
+  night has a recorded use, so there is nothing to decide again.
+- It can be wrong. On a night that starts much earlier than usual, checking
+  the app before the usual bedtime cuts off the sleep before it. It does
+  nothing on evenings when the app is not opened.
 
 A bedtime logged by a Shortcuts action and still open after 16 h is closed
 and discarded in favour of motion detection for that night (a display

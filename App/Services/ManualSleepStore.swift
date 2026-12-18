@@ -222,6 +222,22 @@ final class ManualSleepStore: SleepStore {
         if changed { try context.save() }
     }
 
+    // MARK: App use
+
+    /// Longer than the phone keeps motion, so a night decided again finds the same uses.
+    private static let appUseKept: TimeInterval = 9 * 86400
+
+    func logAppUse(at time: Date) throws {
+        context.insert(AppUse(at: time))
+        let oldest = time.addingTimeInterval(-Self.appUseKept)
+        for use in try context.fetch(FetchDescriptor<AppUse>()) where use.at < oldest { context.delete(use) }
+        try context.save()
+    }
+
+    func appUses() throws -> [Date] {
+        try context.fetch(FetchDescriptor<AppUse>(sortBy: [SortDescriptor(\.at)])).map(\.at)
+    }
+
     // MARK: Motion detection results
 
     func isDetectionSuppressed(nightEndingOn day: Date) throws -> Bool {
@@ -275,7 +291,7 @@ final class ManualSleepStore: SleepStore {
 
     /// Replaces whatever detection had stored for the night with `detection`. A night already stored is updated in
     /// place, so an editor open on it keeps a live entry.
-    func store(_ detection: NightDetection, nightEndingOn day: Date, final: Bool, now: Date) throws {
+    func store(_ detection: NightDetection, nightEndingOn day: Date, final: Bool, usualBedtime: ClockTime? = nil, now: Date) throws {
         let cal = calendar()
         let existing = try detectedEntries(nightEndingOn: cal.startOfDay(for: day)).first
         var detection = detection
@@ -290,6 +306,9 @@ final class ManualSleepStore: SleepStore {
                 if let open, tap == open.start { context.delete(open) }
                 break
             }
+        }
+        if case .night(let found) = detection {
+            detection = .night(NightDetector.night(found, afterAppUse: try appUses(), usualBedtime: usualBedtime, nightEndingOn: day, calendar: cal))
         }
         if case .night(let interval) = detection, let existing {
             existing.start = interval.start

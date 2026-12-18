@@ -334,6 +334,43 @@ struct PhoneSourceTests {
         #expect(bounded(clock.date(2026, 5, 1, 12)) == nil)
     }
 
+    private func afterUse(_ found: DateInterval, _ uses: [Date], usual: ClockTime?) -> Date {
+        let result = NightDetector.night(found, afterAppUse: uses, usualBedtime: usual, nightEndingOn: night, calendar: clock.calendar)
+        #expect(result.end == found.end)
+        return result.start
+    }
+
+    @Test func eveningAppUseMovesTheStartToTheLastOne() {
+        // Phone still from 21:30 beside a laptop, and a usual bedtime of 23:00.
+        let found = DateInterval(start: clock.date(2026, 5, 1, 21, 30), end: clock.date(2026, 5, 2, 6))
+        let late = ClockTime(hour: 23, minute: 0)
+        let opened = clock.date(2026, 5, 1, 23, 15), left = clock.date(2026, 5, 1, 23, 25)
+        #expect(afterUse(found, [left, opened], usual: late) == left)
+        // Uses before the night, and opening the app after waking, change nothing.
+        #expect(afterUse(found, [clock.date(2026, 5, 1, 20), clock.date(2026, 5, 2, 6, 5)], usual: late) == found.start)
+        #expect(afterUse(found, [], usual: late) == found.start)
+        // A usual bedtime after midnight belongs to the day the night ends on.
+        #expect(afterUse(found, [clock.date(2026, 5, 2, 1)], usual: ClockTime(hour: 0, minute: 30)) == clock.date(2026, 5, 2, 1))
+    }
+
+    @Test func checkingTheAppAtNightKeepsTheSleepBeforeIt() {
+        let found = DateInterval(start: clock.date(2026, 5, 1, 23), end: clock.date(2026, 5, 2, 8))
+        let usual = ClockTime(hour: 23, minute: 0)
+        #expect(afterUse(found, [clock.date(2026, 5, 2, 4)], usual: usual) == found.start)
+        #expect(afterUse(found, [clock.date(2026, 5, 1, 23, 20), clock.date(2026, 5, 2, 4)], usual: usual) == clock.date(2026, 5, 1, 23, 20))
+        // The app left on screen all night logs only its two ends.
+        #expect(afterUse(found, [clock.date(2026, 5, 1, 23, 5), clock.date(2026, 5, 2, 7, 55)], usual: usual) == clock.date(2026, 5, 1, 23, 5))
+    }
+
+    @Test func withoutAUsualBedtimeOnlyUseNearTheStartCounts() {
+        let found = DateInterval(start: clock.date(2026, 5, 1, 21, 30), end: clock.date(2026, 5, 2, 6))
+        #expect(afterUse(found, [clock.date(2026, 5, 1, 23, 15)], usual: nil) == found.start)
+        #expect(afterUse(found, [clock.date(2026, 5, 1, 22, 15), clock.date(2026, 5, 1, 23, 5)], usual: nil) == clock.date(2026, 5, 1, 23, 5))
+        // Never so late that less than the shortest night is left.
+        let short = DateInterval(start: clock.date(2026, 5, 1, 23), end: clock.date(2026, 5, 2, 0, 15))
+        #expect(afterUse(short, [clock.date(2026, 5, 1, 23, 30)], usual: nil) == short.start)
+    }
+
     @Test func aStillSpellUnderWayKeepsTheNightOpen() {
         // Picked up 06:50–07:00, then put down again: at 07:20 the user may have gone back to sleep.
         let history = records([(clock.date(2026, 5, 1, 17), false), (clock.date(2026, 5, 1, 23), true),

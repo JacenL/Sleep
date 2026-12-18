@@ -26,6 +26,7 @@ struct SleepApp: App {
             await environment.backgroundReminderRefresh()
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
+            if phase != .inactive { AppEnvironment.shared.noteUse(inFront: phase == .active) }
             if phase == .background { AppEnvironment.shared.requestReminderRefresh() }
             guard phase == .active else { return }
             // Back-fill on launch and on every return to the app (SCIENCE.md 3.1).

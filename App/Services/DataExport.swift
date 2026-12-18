@@ -114,6 +114,7 @@ extension AppEnvironment {
             try clear(NoSleepMark.self)
             try clear(DetectionSuppression.self)
             try clear(AppSettings.self)
+            try clear(AppUse.self)
             try clear(TrackingCheck.self)
             try clear(WakePreference.self)
             try clear(AlertnessCheck.self)

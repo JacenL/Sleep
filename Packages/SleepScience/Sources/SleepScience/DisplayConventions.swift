@@ -52,6 +52,9 @@ public enum DisplayConventions {
     public static let detectionUnclassifiedHold: TimeInterval = 15 * 60
     /// A still stretch must last at least this long to be taken as a night.
     public static let detectionMinimumDuration: TimeInterval = 1 * 3600
+    /// Having the app open counts as being up until this long after the usual bedtime, or this long after the night's
+    /// start so far. Any later and it reads as a check in the middle of the night (SCIENCE.md 3.1, "App use").
+    public static let appUseEveningMargin: TimeInterval = 1 * 3600
     /// The stretch's midpoint must fall from `detectionMidpointFrom` through midnight to before
     /// `detectionMidpointUntil` (local clock).
     public static let detectionMidpointFrom = ClockTime(hour: 22, minute: 0)

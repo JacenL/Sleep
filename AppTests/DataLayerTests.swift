@@ -359,6 +359,46 @@ struct NightDetectionTests {
         #expect(try r.night(5, 9).entry?.start == date(5, 9, 0, 30))
     }
 
+    @Test func eveningAppUseMovesTheDetectedStartForGood() async throws {
+        // Phone still from 23:00 every night. On the last one its owner had the app open until 23:50, then at 04:00.
+        let r = rig(week())
+        for use in [date(5, 8, 23, 40), date(5, 8, 23, 50), date(5, 9, 4), date(5, 9, 8, 5)] { try r.store.logAppUse(at: use) }
+        try await r.run(at: date(5, 9, 12))
+        #expect(try r.night(5, 9).entry?.interval == DateInterval(start: date(5, 8, 23, 50), end: date(5, 9, 8)))
+        #expect(try r.night(5, 9).entry?.origin == .motionDetected)
+        #expect(try r.night(5, 8).entry?.start == date(5, 7, 23))
+        // The same once the night is closed, and when it is decided again after a rule change.
+        try await r.run(at: date(5, 9, 15))
+        try await NightDetectionService(provider: r.provider, manualStore: r.store, combined: r.combined)
+            .run(now: date(5, 9, 16), calendar: calendar, redecide: true)
+        #expect(try r.night(5, 9).entry?.start == date(5, 8, 23, 50))
+    }
+
+    @Test func appUseNeverOverridesAHandEditAndIsForgotten() async throws {
+        let r = rig(week())
+        try await r.run(at: date(5, 9, 12))
+        let detected = try #require(try r.night(5, 9).entry)
+        try r.store.update(detected, start: date(5, 8, 23, 10), end: date(5, 9, 8))
+        try r.store.logAppUse(at: date(5, 8, 23, 50))
+        try await r.run(at: date(5, 9, 15))
+        #expect(try r.night(5, 9).entry?.start == date(5, 8, 23, 10))
+        try r.store.logAppUse(at: date(5, 20, 12))
+        #expect(try r.store.appUses() == [date(5, 20, 12)])
+    }
+
+    @Test func aBackgroundLaunchIsNotAppUse() throws {
+        let environment = AppEnvironment.preview()
+        environment.noteUse(inFront: true, at: date(5, 8, 20))
+        #expect(try environment.manual.appUses().isEmpty)
+        environment.recordsUse = true
+        environment.noteUse(inFront: false, at: date(5, 8, 21))
+        #expect(try environment.manual.appUses().isEmpty)
+        for (minute, inFront) in [(0, true), (10, false), (30, false)] {
+            environment.noteUse(inFront: inFront, at: date(5, 8, 23, minute))
+        }
+        #expect(try environment.manual.appUses() == [date(5, 8, 23), date(5, 8, 23, 10)])
+    }
+
     @Test func aBedtimeAfterTheDetectedNightStaysOpen() async throws {
         let r = rig(week())
         let tonight = date(5, 9, 12, 30)

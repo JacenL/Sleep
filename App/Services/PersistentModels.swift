@@ -117,6 +117,15 @@ final class DetectionSuppression {
     func day(in calendar: Calendar) -> Date? { NightKey(year: year, month: month, day: day).date(in: calendar) }
 }
 
+/// A moment the app was opened or left, kept a few days so an evening with the phone lying still isn't read as sleep
+/// (SCIENCE.md 3.1, "App use"). Never exported or sent anywhere.
+@Model
+final class AppUse {
+    var at: Date
+
+    init(at: Date) { self.at = at }
+}
+
 /// The user's settings. A single row.
 @Model
 final class AppSettings {
@@ -140,7 +149,7 @@ final class AppSettings {
 }
 
 enum Persistence {
-    static let schema = Schema([SleepEntry.self, NoSleepMark.self, DetectionSuppression.self, AppSettings.self, TrackingCheck.self, WakePreference.self, AlertnessCheck.self])
+    static let schema = Schema([SleepEntry.self, NoSleepMark.self, DetectionSuppression.self, AppSettings.self, TrackingCheck.self, WakePreference.self, AlertnessCheck.self, AppUse.self])
 
     /// The app's on-disk store. Shared by the app and its App Intents, which run in the same process.
     @MainActor static let shared: ModelContainer = {

@@ -11,7 +11,7 @@ struct SettingsView: View {
             Section {
                 SleepSourceControls(model: model)
             } header: { Text("Tracking") } footer: {
-                Text("Nights are estimated time in bed, from when your phone lay still.")
+                Text("Nights are estimated time in bed, from when your phone lay still. In the evening, having Sleep open counts as being up.")
             }
             Section {
                 Button(model.openBedtime == nil ? "Going to sleep" : "I'm awake",

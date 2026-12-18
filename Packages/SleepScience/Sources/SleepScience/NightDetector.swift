@@ -180,6 +180,25 @@ public enum NightDetector {
         return DateInterval(start: max(night.start, bedtime), end: night.end)
     }
 
+    /// Someone with the app open is up. Each evening use moves a detected start later, never earlier, so a phone that
+    /// lay still beside a laptop doesn't count the evening as sleep. A use in the middle of the night changes nothing.
+    /// `usualBedtime` is nil while too few nights are known.
+    public static func night(_ night: DateInterval, afterAppUse uses: [Date], usualBedtime: ClockTime?,
+                             nightEndingOn day: Date, calendar: Calendar) -> DateInterval {
+        guard let window = window(forNightEndingOn: day, calendar: calendar) else { return night }
+        let margin = DisplayConventions.appUseEveningMargin
+        let usual = usualBedtime.flatMap { time in
+            [window.start, window.end].compactMap { time.on(day: $0, in: calendar) }.first(where: window.contains)
+        }
+        var start = night.start
+        for use in uses.sorted() where use > start {
+            let evening = max(start, usual ?? start).addingTimeInterval(margin)
+            guard use <= evening, night.end.timeIntervalSince(use) >= DisplayConventions.detectionMinimumDuration else { break }
+            start = use
+        }
+        return DateInterval(start: start, end: night.end)
+    }
+
     /// Whether the night's search window has closed, so its decision is final.
     public static func isFinal(nightEndingOn day: Date, now: Date, calendar: Calendar) -> Bool {
         guard let window = window(forNightEndingOn: day, calendar: calendar) else { return true }

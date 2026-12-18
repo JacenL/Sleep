@@ -42,9 +42,11 @@ final class AppEnvironment {
                                   motion: FakeMotionHistoryProvider.sampleWeek(endingAt: .now, calendar: .current))
         }
         #endif
-        return AppEnvironment(container: Persistence.shared, healthKit: HealthKitSleepStore(),
-                              motion: CoreMotionHistoryProvider(),
-                              reminders: NotificationScheduler(center: DeviceReminderCenter(), defaults: .standard))
+        let environment = AppEnvironment(container: Persistence.shared, healthKit: HealthKitSleepStore(),
+                                         motion: CoreMotionHistoryProvider(),
+                                         reminders: NotificationScheduler(center: DeviceReminderCenter(), defaults: .standard))
+        environment.recordsUse = true
+        return environment
     }()
 
     let container: ModelContainer
@@ -53,6 +55,9 @@ final class AppEnvironment {
     let motion: any MotionHistoryProvider
     let combined: CombinedSleepStore
     let reminders: NotificationScheduler
+    /// Off for invented histories, whose nights must not depend on when a test happens to run.
+    var recordsUse = false
+    private var isInUse = false
     private var detectionInProgress: Task<Void, Error>?
     #if DEBUG
     private var fixtureDetectionTime: Date?
@@ -75,6 +80,14 @@ final class AppEnvironment {
         context.insert(created)
         try? context.save()
         return created
+    }
+
+    /// Called as the app comes to the front and goes to the background. Both mean someone is up, unless iOS started
+    /// the app in the background by itself, for a refresh or a Health update.
+    func noteUse(inFront: Bool, at time: Date = .now) {
+        guard recordsUse, inFront || isInUse else { return }
+        isInUse = inFront
+        try? manual.logAppUse(at: time)
     }
 
     /// Discards stale bedtimes and resolves every recent night from motion history. Safe to call often.

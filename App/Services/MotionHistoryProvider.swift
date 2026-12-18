@@ -232,10 +232,13 @@ struct NightDetectionService {
                   now > window.start else { continue }
             let final = NightDetector.isFinal(nightEndingOn: night, now: now, calendar: calendar)
             var wake = DisplayConventions.defaultHabitualWake
-            if !final {
+            var usualBedtime: ClockTime?
+            if try !final || manualStore.appUses().contains(where: window.contains) {
                 let history = try await combined.history(days: Self.scheduleHistoryDays, endingAt: now, calendar: calendar)
                 let prior = history.days.filter { $0.day < night }
-                wake = HabitualSchedule.from(days: prior, through: night, calendar: calendar).wake
+                let schedule = HabitualSchedule.from(days: prior, through: night, calendar: calendar)
+                wake = schedule.wake
+                usualBedtime = schedule.isDefault ? nil : schedule.onset
             }
             guard provider.mayRead else { return false }
             let interval = DateInterval(start: window.start, end: min(window.end, now))
@@ -247,7 +250,7 @@ struct NightDetectionService {
             guard try !manualStore.hasHandRecord(nightEndingOn: night) else { continue }
             // A decided night is replaced only by another decision, never by a gap.
             if detection == .undecided, decided.contains(night) { continue }
-            try manualStore.store(detection, nightEndingOn: night, final: final, now: now)
+            try manualStore.store(detection, nightEndingOn: night, final: final, usualBedtime: usualBedtime, now: now)
         }
         return true
     }
