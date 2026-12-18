@@ -237,10 +237,10 @@ worktree. Git carries the code, the docs carry the reasoning, and the handoff
 says where things stand. Nothing needed to continue may live only in one
 agent's own memory or chat.
 
-| Agent | Folder | Branch | Simulator |
+| Agent | Folder | Branch | Simulators |
 | --- | --- | --- | --- |
-| Gemini | `sleep` (the main folder) | `m2-data-layer` | iPhone 17 Pro |
-| Claude | `sleep-claude` | `claude/<task>` | iPhone 17 |
+| Gemini | `sleep` (the main folder) | `m2-data-layer` | iPhone 17 Pro, iPhone 17 |
+| Claude | `sleep-claude` | `claude/<task>` | iPhone 17 Pro Max, iPhone 17e |
 | Codex | `sleep-codex` | `codex/<task>` | iPhone Air |
 
 The three folders sit side by side and share one repository, so a commit made
@@ -252,9 +252,10 @@ in one is visible in all. Uncommitted changes are not.
 - **Claim an area first.** The owner gives each agent a task. Two agents don't
   edit the same files at once. If your task needs a file that another branch
   has changed, stop and ask.
-- **Name your simulator.** Use its name in place of `booted` in the commands
-  above, and in `-destination`. All three builds share one app identifier, so
-  on a shared simulator each install replaces the last.
+- **Use only your own simulators,** also when splitting the test suite. Put the
+  name in place of `booted` in the commands above, and in `-destination`. All
+  three builds share one app identifier, so on a shared simulator each launch
+  ends the other agent's test run. It looks like a crash with no crash report.
 - **Combine one branch at a time,** when the owner asks. First merge
   `m2-data-layer` into your branch, fix conflicts there, and run the science
   tests and a build. Then merge your branch into `m2-data-layer` from the
@@ -264,6 +265,9 @@ in one is visible in all. Uncommitted changes are not.
   combined, move what still matters into "Status and handoff" there and delete
   the file.
 - **Never use a bare `git stash`.** The stash is shared by all three folders.
+- **Keep the Mac awake for long runs** with `caffeinate -is -t <seconds>`. It
+  sleeps after a minute without input, which freezes every agent and makes
+  tests look stuck or time out.
 - **The iPhone takes one build at a time.** Install only from `m2-data-layer`
   or `main`, so a half-finished branch never replaces the owner's app.
 - `private-sleep` in the two extra folders is a link to the one real copy in
