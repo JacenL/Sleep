@@ -2,8 +2,9 @@
 
 Local branch `codex/review` starts at `codex/safte-check` (`5358947`).
 No push or merge. Job 1 added the [SAFTE comparisons](RESEARCH.md#two-hour-restriction-and-daytime-sleep).
-SAFTE stays on hold. Job 2 covers tracking. Next are seeded tests,
-parameter verification, then McCauley and Rajdev and any eligible reproduction.
+SAFTE stays on hold. Job 2 (`66b4149`) covers tracking. Job 3 adds seeded
+tests. Next is parameter verification, then McCauley and Rajdev and any
+eligible reproduction.
 
 ## Package fixes in job 2
 
@@ -81,6 +82,14 @@ means an authorized provider returning an empty array without throwing.
   complete even when it could not re-evaluate a final night.
 
 ## Verification
+
+Job 3 adds 576 deterministic cases across 8 local dates and zones, including
+leap day, skipped midnight, one-hour and half-hour DST transitions.
+Run `swift test --package-path Packages/SleepScience --filter RandomizedTrackingTests`.
+Each test has its own seed and reports the zone, date and trial number.
+The motion cases check missing coverage and steps. The merger is compared
+with a five-minute occupancy grid and rekeyed after travel. The 14-day
+ledger is compared with integer minutes, including the cap and missing days.
 
 Ran `xcodegen` after switching branches. The iPhone Air simulator build
 and all 113 tests in `SleepTests` passed (iOS 26.5). No UI tests. The
