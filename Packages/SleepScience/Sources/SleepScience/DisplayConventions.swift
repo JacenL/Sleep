@@ -111,6 +111,18 @@ public enum DisplayConventions {
 
     public static let regularityWindowDays = 14
     public static let regularityMinimumDays = 7
+
+    /// Hours at which the sleep blanket changes to a deeper yarn: under 5, 5 to 6, 6 to 7, 7 to 8, and 8 or more.
+    /// A drawing choice. The steps are the same for everyone and don't judge a night against the target.
+    public static let blanketHourSteps: [Double] = [5, 6, 7, 8]
+
+    /// Index of the yarn for a night of this length, from 0 for the shortest.
+    public static func blanketShade(hours: Double) -> Int {
+        blanketHourSteps.count { hours >= $0 }
+    }
+
+    /// Nights needed on every weekday before the weekday averages are shown. One night says little about a weekday.
+    public static let minimumNightsPerWeekday = 2
 }
 
 /// A local wall-clock time of day. Converted to `Date` only through `Calendar`.
