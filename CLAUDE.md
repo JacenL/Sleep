@@ -13,8 +13,12 @@ Read these before touching the matching area. They are the source of truth:
 - `docs/SCIENCE.md` — the models, equations, parameters, citations, and what
   we may and may not claim. Read before any change in `Packages/SleepScience`.
 - `docs/DESIGN.md` — screens, visual language, copy rules. Read before UI work.
-- `docs/ROADMAP.md` — build order and the definition of done for each
-  milestone. Work on one milestone at a time, in order.
+- `docs/ROADMAP.md` — the current handoff, then build order and the
+  definition of done for each milestone. Work on one milestone at a time, in
+  order.
+- `docs/RESEARCH.md` — the evidence and numerical checks behind the science,
+  with commands that reproduce them. Read it when a rule or a number is
+  questioned.
 
 ## Product direction
 
@@ -38,11 +42,13 @@ debt is the headline sleep number). Two limits on that:
 
 - Swift 6, SwiftUI, iOS 26 deployment target, Xcode 26. iPhone only.
 - Swift Charts for every chart. SwiftData for local storage.
-- HealthKit (read sleep analysis; write only the user's manual entries).
+- HealthKit: read sleep analysis. The app may write only the user's manual
+  entries, and that is not built yet, so today it only reads.
 - The owner has no Apple Watch or other wearable. Phone-only tracking is the
   main path and is fully automatic: nights are detected from the phone's
-  motion and step history (CoreMotion) with nothing for the user to
-  confirm, and corrected by editing afterwards. Shortcuts automations are
+  motion and step history (CoreMotion), and can't start before the app was
+  last open that evening. There is nothing for the user to confirm. Nights
+  are corrected by editing afterwards. Shortcuts automations are
   an optional extra. HealthKit is kept so a wearable added later works with
   no changes.
 - UserNotifications, local only. No push, no server.
@@ -56,16 +62,25 @@ debt is the headline sleep number). Two limits on that:
 ```
 project.yml                 XcodeGen spec
 App/                        app target: SwiftUI views, view models, app wiring
-  Features/Today/           the Energy home screen: schedule, zones, figures
-  Features/Sleep/           calendar heat map, 24h timeline, entry editor
-  Features/Insights/        trends, regularity, how-this-is-calculated
-  Features/Settings/
-  Services/                 HealthKitSleepStore, NotificationScheduler, etc.
-  DesignSystem/             colors, type, spacing, shared components
+  SleepApp, RootView        launch, tabs, refresh on return, app-use recording
+  Features/Today/           Energy, the home screen: sky, curve, schedule, sleep plan
+  Features/Sleep/           last night, timeline, month, blanket, history, day
+                            details, export sheet, entry editor
+  Features/Insights/        averages, regularity, check-ins, phone comparison,
+                            how-this-is-calculated
+  Features/Settings/        settings, setup, reminders, sleep log, delete data
+  Services/                 stores, motion history, detection pass, reminders,
+                            export. AppEnvironment wires them together
+  DesignSystem/             sky, curve, colours, type, shared components
+AppTests/, AppUITests/      app tests, and UI tests with accessibility audits
 Packages/SleepScience/      pure Swift package. No UIKit/SwiftUI/HealthKit imports.
-  Sources/SleepScience/     models, debt ledger, event detection, parameters
+  Sources/SleepScience/     models, debt ledger, night detection, parameters
+  Sources/SleepCurve/       command-line tool for curves and research reports
   Tests/SleepScienceTests/  unit + golden tests
-docs/                       SCIENCE.md, DESIGN.md, ROADMAP.md
+  Verification/             Python checks that don't use the app's code
+Tools/make_icon.swift       redraws the app icon
+docs/                       SCIENCE.md, DESIGN.md, ROADMAP.md, RESEARCH.md
+private-sleep/              git-ignored real data and notes. Never commit it
 ```
 
 The hard boundary: **all science lives in `Packages/SleepScience`** and takes
@@ -88,6 +103,61 @@ A change is not done until the science tests pass and the app builds for the
 simulator. For UI changes, also launch in the simulator and look at the screen
 in both a data-rich and an empty state before calling it finished.
 
+The full app and UI suite takes about 8 minutes split over two simulators.
+Run `build-for-testing` once, then `test-without-building` on each with
+`-only-testing:` and `-skip-testing:`. The UI tests are much the slowest part,
+so run only the ones a change touches while working.
+
+**Invented data in the simulator.** Debug builds take launch arguments:
+
+```
+xcrun simctl launch --terminate-running-process booted com.jasonliang.sleep \
+  -setupOffered YES -fixture regular -tab sleep -previewHour 14.5
+```
+
+| Argument | Effect |
+| --- | --- |
+| `-fixture regular\|short\|irregular\|sparse\|empty` | an invented history, kept in memory |
+| `-fakeMotion YES`, `-completedMotionWeek YES` | runs detection on an invented week, up to now or with every night decided |
+| `-tab sleep`, `-nightsView Month` | opens on a tab or a view of Your nights (`Timeline`, `Month`, `Blanket`) |
+| `-previewHour 14.5`, `-previewDark YES` | a time of day (the sky follows it), or dark mode |
+| `-setupOffered YES` | skips the first-launch setup |
+
+### On the owner's iPhone
+
+Install only when the owner asks or agrees. The phone must be unlocked, and on
+USB or the same Wi-Fi. Find `<id>` with `xcrun devicectl list devices`. Other
+people's devices can appear there, so check that it is the owner's.
+
+```
+# 1. Back up first, every time, into the git-ignored folder
+mkdir -p private-sleep/phone/<name>
+xcrun devicectl device copy from --device <id> --domain-type appDataContainer \
+  --domain-identifier com.jasonliang.sleep --source "Library/Application Support" \
+  --destination private-sleep/phone/<name>
+# 2. Build and install over the top. Never uninstall: that deletes their data
+xcodebuild -project Sleep.xcodeproj -scheme Sleep -configuration Release \
+  -destination 'generic/platform=iOS' -derivedDataPath <temp folder> \
+  -allowProvisioningUpdates build
+xcrun devicectl device install app --device <id> \
+  <temp folder>/Build/Products/Release-iphoneos/Sleep.app
+```
+
+Copy the database again afterwards and check that the rows of `ZSLEEPENTRY` in
+`default.store` are unchanged. If a change adds or alters a stored model, first
+open a private copy of the backup in the simulator with the new build, then
+uninstall it there.
+
+The free developer account's signing lasts 7 days. After that the app won't
+open until it is built and installed again, and its data stays. A rebuild can
+reuse the old profile and keep the old date, so read the date from the build
+and put it in the handoff:
+
+```
+security cms -D -i <temp folder>/Build/Products/Release-iphoneos/Sleep.app/embedded.mobileprovision \
+  | plutil -extract ExpirationDate raw -
+```
+
 ## Scientific rigor rules
 
 These exist because the app's whole value is that its numbers are honest.
@@ -95,10 +165,10 @@ A plausible-looking number with no source is worse than no number.
 
 1. **Every constant has a citation.** Model parameters live only in
    `Parameters.swift`, each with a doc comment naming the paper and the table
-   or equation it came from. `docs/SCIENCE.md` marks some values
-   `UNVERIFIED`: those were written from memory and must be checked against
-   the primary paper before they ship. If you cannot access the paper, leave
-   the tag in place and tell the user; do not silently treat it as confirmed.
+   or equation it came from. A value tagged `UNVERIFIED` in `docs/SCIENCE.md`
+   was written from memory and must be checked against the primary paper
+   before it ships. None has the tag now. If you add a value and cannot access
+   its paper, tag it and tell the user; do not silently treat it as confirmed.
 2. **Never invent a formula.** If the spec does not cover a case, stop and
    ask rather than improvising something reasonable-sounding. Where the app
    needs a display convention that is not science (for example mapping the
@@ -200,7 +270,8 @@ required.
 - **The repo is public.** Never commit anything personal or secret: real
   sleep data, CSV exports, HealthKit dumps, screenshots containing real data,
   signing certificates, provisioning profiles, tokens, or `.env` files. Test
-  fixtures use invented data only. If a file like that needs to exist locally,
+  fixtures use invented data only, and invented times must not sit close to
+  the owner's real ones. If a file like that needs to exist locally,
   add it to `.gitignore` first.
 - **Commit identity** is already set for this repo to GitHub's private
   noreply address. Do not change `user.email`, and do not write the owner's
@@ -226,6 +297,9 @@ required.
 
 - Ask before: adding a dependency, changing a model or a parameter, adding a
   HealthKit data type, or anything that changes what a number on screen means.
-- Commit and push only when asked; see "Git and GitHub" below.
+- Commit and push only when asked; see "Git and GitHub" above.
+- The owner wants tracking hands-free. Don't add a step they must remember.
+- When the owner has to do something by hand, give one step at a time, and
+  don't list the later ones.
 - When a milestone in `docs/ROADMAP.md` is complete, say what was verified
   and how, and what was not.
