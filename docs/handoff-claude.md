@@ -29,8 +29,20 @@ merged. Claude owns `App/Services` and `AppTests` while three agents work.
   the detection pass apply it, and `AppTests/ShortEntryTests.swift` covers it.
   Health's time in bed is now left out when the pass decides what outranks
   motion, since it could join a short entry and make it look like a night.
+- **Four of the five bugs on Codex's list are fixed** (`docs/handoff-codex.md` on
+  `codex/review`). Each was reproduced first. `AppTests/DetectionStorageTests.swift`
+  covers them on a database file.
+  1. After travel, two detected nights could share a date, and replacing one
+     deleted both. A stretch now belongs to the next day only if it starts inside
+     that night's search window.
+  2. Saving or deleting an entry that a pass had just removed didn't count as a
+     correction, so the rejected night came back.
+  3. An empty motion read wiped a provisional night and the bedtime tapped for it.
+     An empty read now changes nothing. The bedtime was also lost after getting up
+     in the night and going back to bed. It now waits until the night is decided.
+  5. An empty read marked a new detection rule as applied.
 
-**Checked.** 140 app tests pass on the iPhone 17 Pro Max simulator, one of them
+**Checked.** 147 app tests pass on the iPhone 17 Pro Max simulator, one of them
 marked as a known issue (below), and 126 science tests. The random tests also
 pass with 40 seeds each. UI tests were not run, since no screen changed. Nothing
 was installed on a phone.
@@ -52,10 +64,17 @@ already counts overlapping time once, so a misfire would add nothing.
 its end is that date's latest wake time. Until midnight the Energy screen counts
 the day from it, and history shows it as the wake time. This was so before.
 
+**A wake-up tap can be ignored** (number 4 on Codex's list). If the owner taps
+"Going to sleep" and the app is opened in the morning before "I'm awake" is tapped,
+motion has already used the bedtime, so the tap answers that no bedtime was logged
+and motion's wake time stays. Suggested: until the night closes at 14:00, the tap
+ends that night. The cost is that a forgotten tap made at noon would count the
+morning as sleep.
+
 ## Next step
 
-Check the five App/Services findings in `docs/handoff-codex.md` on
-`codex/review`, one at a time, and fix those that the spec already settles. That
-branch also changes `NightDetector.swift`, in a different function.
+Get the owner's answers on the two taps above, write them into SCIENCE.md, then
+fix them. `codex/review` also changes `NightDetector.swift`, in other lines. The
+two branches combine without conflicts.
 After the night ending December 19, copy the phone's database, add the owner's
 times to `nights.txt` and run `check.sh`.
