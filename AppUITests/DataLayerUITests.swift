@@ -500,7 +500,8 @@ extension DataLayerUITests {
         continueAfterFailure = true
         let app = XCUIApplication()
         for dark in [false, true] {
-            app.launchArguments = ["-fixture", "irregular", "-previewDark", dark ? "YES" : "NO"]
+            // The sky follows the clock, so check a day sky and a night sky whatever the time is now.
+            app.launchArguments = ["-fixture", "irregular", "-previewDark", dark ? "YES" : "NO", "-previewHour", dark ? "21" : "10.5"]
             app.launch()
             XCTAssertTrue(app.staticTexts["Predicted peak"].waitForExistence(timeout: 8))
             for screen in ["Energy", "Sleep", "Insights"] {

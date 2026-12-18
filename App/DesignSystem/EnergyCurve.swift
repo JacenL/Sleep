@@ -60,7 +60,9 @@ struct EnergyCurve: View {
                 }
                 .mask(alignment: .leading) { Rectangle().frame(width: shown ? geo.size.width : 0).padding(.vertical, -40) }
                 if let cursor {
-                    AlongCurve(position: shown ? x(cursor.time) : 0, points: points, plot: plot, ground: geo.size.height) {
+                    // The line stops at the lower guide. Any further and it crosses that label in the morning.
+                    AlongCurve(position: shown ? x(cursor.time) : 0, points: points, plot: plot,
+                               ground: plot.maxY - plot.height * height(ThreeProcessParameters.published.sleepinessThreshold)) {
                         SkyMarker(sky: sky, date: cursor.time)
                     }
                 }
@@ -99,7 +101,7 @@ struct EnergyCurve: View {
         return ZStack(alignment: .topLeading) {
             Rectangle().fill(.white.opacity(0.16)).frame(width: plot.width, height: 0.5).offset(y: y)
             // The curve always falls toward bedtime, so the upper right and lower left stay clear of it.
-            Text(text).font(.caption2.weight(.medium)).foregroundStyle(.white.opacity(0.8)).fixedSize()
+            Text(text).font(.caption2.weight(.medium)).foregroundStyle(.white.opacity(0.9)).fixedSize()
                 .frame(width: plot.width - 2 * Spacing.card, alignment: height > 0.5 ? .trailing : .leading)
                 .offset(x: Spacing.card, y: y + (height > 0.5 ? -17 : 5))
         }
