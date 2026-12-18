@@ -56,6 +56,16 @@ public enum NightDetector {
         return DateInterval(start: start, end: end)
     }
 
+    /// The night a detected stretch was found for. It can end before midnight, in the evening part of the next day's
+    /// search window, so the day it ends on is not enough. After travel an ordinary night can end in the evening too,
+    /// but it then starts before that window opens.
+    public static func night(of stretch: DateInterval, calendar: Calendar) -> Date {
+        let endDay = calendar.startOfDay(for: stretch.end)
+        let next = calendar.startOfDay(offsetBy: 1, from: endDay)
+        guard let window = window(forNightEndingOn: next, calendar: calendar) else { return endDay }
+        return stretch.start >= window.start ? next : endDay
+    }
+
     /// Detection applies only when the night has no data from a higher-ranked source: no hand marker, and no main
     /// sleep other than HealthKit in-bed and short entries. `day` must be built without detected records.
     public static func needsDetection(_ day: SleepDay) -> Bool {

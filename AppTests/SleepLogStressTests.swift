@@ -75,7 +75,7 @@ struct SleepLogStressTests {
             let entries = try store.entries().filter { $0.origin == .motionDetected && $0.detectionFinal }
             return Dictionary(uniqueKeysWithValues: try (0..<12).map { calendar.startOfDay(offsetBy: -$0, from: today) }
                 .filter(store.hasFinalDetection).map { day in
-                    (day, entries.first { $0.end.map(night(of:)) == day }?.interval)
+                    (day, entries.first { $0.interval.map(night(of:)) == day }?.interval)
                 })
         }
 
@@ -112,10 +112,11 @@ struct SleepLogStressTests {
             }.joined(separator: "\n  ")
         }
 
-        /// The night a detected stretch belongs to. An end from 18:00 on is the start of the next night.
-        func night(of end: Date) -> Date {
-            let day = calendar.startOfDay(for: end)
-            return calendar.component(.hour, from: end) >= 18 && end > calendar.date(bySettingHour: 18, minute: 0, second: 0, of: day)!
+        /// The night a detected stretch belongs to. One that starts from 18:00 on and ends before midnight is the start
+        /// of the next night.
+        func night(of stretch: DateInterval) -> Date {
+            let day = calendar.startOfDay(for: stretch.end)
+            return calendar.startOfDay(for: stretch.start) == day && calendar.component(.hour, from: stretch.start) >= 18
                 ? calendar.startOfDay(offsetBy: 1, from: day) : day
         }
 
@@ -143,7 +144,7 @@ struct SleepLogStressTests {
             case 5:
                 guard let entry = try store.entries().filter({ $0.status == .complete }).randomElement(using: &world.random) else { continue }
                 let span = world.span()
-                if entry.origin == .motionDetected { world.corrected.insert(world.night(of: entry.end!)) }
+                if entry.origin == .motionDetected { world.corrected.insert(world.night(of: entry.interval!)) }
                 try store.update(entry, start: span.start, end: span.end, now: world.now)
                 world.typed[entry.id] = span
                 world.log.append("edit to \(span)")
@@ -151,7 +152,7 @@ struct SleepLogStressTests {
                 guard let entry = try store.entries().randomElement(using: &world.random) else { continue }
                 world.typed[entry.id] = nil
                 world.log.append("delete \(entry.originRaw)")
-                if entry.origin == .motionDetected { world.corrected.insert(world.night(of: entry.end!)) }
+                if entry.origin == .motionDetected { world.corrected.insert(world.night(of: entry.interval!)) }
                 try store.delete(entry)
             case 7:
                 let day = world.calendar.startOfDay(offsetBy: -world.pick(0...3), from: world.calendar.startOfDay(for: world.now))
@@ -175,7 +176,7 @@ struct SleepLogStressTests {
             let found = try world.detected()
             try #require(zip(found, found.dropFirst()).allSatisfy { $0.end <= $1.start }, story)
             // Away from home a date can mean a different night, so this holds only without travel.
-            if !travel { try #require(found.allSatisfy { !world.corrected.contains(world.night(of: $0.end)) }, story) }
+            if !travel { try #require(found.allSatisfy { !world.corrected.contains(world.night(of: $0)) }, story) }
             if !moved {
                 for (night, stretch) in before where try !store.hasFinalDetection(nightEndingOn: night) {
                     let lost = Comment(rawValue: "\(story.rawValue)\nLost \(night) in \(world.calendar.timeZone.identifier)\nBefore\n  \(earlier)\nAfter\n  \(try world.table())")

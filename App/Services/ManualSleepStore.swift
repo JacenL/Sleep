@@ -73,17 +73,24 @@ final class ManualSleepStore: SleepStore {
         return try marks().filter(\.isDetected).compactMap { $0.day(in: cal) }.sorted(by: >)
     }
 
-    /// The night a detected entry was found for. Its stretch can end before midnight, in the evening part of the next
-    /// day's search window, so the end's calendar day alone is not enough.
     private func night(ofDetected entry: SleepEntry) -> Date? {
-        guard let end = entry.end else { return nil }
-        let cal = calendar()
-        let endDay = cal.startOfDay(for: end)
-        let next = cal.startOfDay(offsetBy: 1, from: endDay)
-        if let window = NightDetector.window(forNightEndingOn: next, calendar: cal), end > window.start {
-            return next
-        }
-        return endDay
+        entry.interval.map { NightDetector.night(of: $0, calendar: calendar()) }
+    }
+
+    /// Nights of detected entries removed while the app runs. An editor or list can still hold such an entry, whose
+    /// stored values may no longer be readable.
+    private var removedNights: [PersistentIdentifier: Date] = [:]
+
+    private func removeDetected(_ entry: SleepEntry) {
+        removedNights[entry.persistentModelID] = night(ofDetected: entry)
+        context.delete(entry)
+    }
+
+    /// The user corrected an entry that detection had already removed. It still settles that night.
+    private func rejectRemovedNight(of entry: SleepEntry) throws {
+        guard let night = removedNights[entry.persistentModelID] else { return }
+        try suppressDetection(nightEndingOn: night)
+        try clearDetection(nightEndingOn: night)
     }
 
     // MARK: Typed entries
@@ -101,6 +108,7 @@ final class ManualSleepStore: SleepStore {
     func update(_ entry: SleepEntry, start: Date, end: Date, now: Date = .now) throws {
         // Re-detection may have removed the entry while the editor was open; the user's times still count.
         guard entry.modelContext != nil, !entry.isDeleted else {
+            try rejectRemovedNight(of: entry)
             try add(start: start, end: end, now: now)
             return
         }
@@ -120,6 +128,11 @@ final class ManualSleepStore: SleepStore {
 
     /// Deleting a detected night is a correction: detection never fills that night again.
     func delete(_ entry: SleepEntry) throws {
+        guard entry.modelContext != nil, !entry.isDeleted else {
+            try rejectRemovedNight(of: entry)
+            try context.save()
+            return
+        }
         if entry.origin == .motionDetected, let night = night(ofDetected: entry) {
             try suppressDetection(nightEndingOn: night)
         }
@@ -304,9 +317,7 @@ final class ManualSleepStore: SleepStore {
         for mark in try marks() where mark.isDetected && mark.day(in: cal) == start {
             context.delete(mark)
         }
-        for entry in try detectedEntries(nightEndingOn: start) {
-            context.delete(entry)
-        }
+        for entry in try detectedEntries(nightEndingOn: start) { removeDetected(entry) }
     }
 
     /// Removes a detected entry that typed or logged sleep replaces. A detected "no sleep" mark stays: it is ignored
@@ -314,7 +325,7 @@ final class ManualSleepStore: SleepStore {
     func clearReplacedDetection(nightEndingOn day: Date) throws {
         let start = calendar().startOfDay(for: day)
         for entry in try detectedEntries(nightEndingOn: start) {
-            if let night = entry.interval, try isReplaced(night, nightEndingOn: start) { context.delete(entry) }
+            if let night = entry.interval, try isReplaced(night, nightEndingOn: start) { removeDetected(entry) }
         }
     }
 
@@ -355,6 +366,7 @@ final class ManualSleepStore: SleepStore {
             try context.save()
             return
         }
+        let keptBedtime = existing?.loggedBedtime
         try clearDetection(nightEndingOn: day)
         switch detection {
         case .night(let interval):
@@ -366,7 +378,11 @@ final class ManualSleepStore: SleepStore {
             context.insert(NoSleepMark(day: cal.startOfDay(for: day), calendar: cal, isDetected: true,
                                        detectionFinal: final && !provisional))
         case .undecided:
-            break
+            // The night is still under way, so the bedtime taken from the open entry waits again.
+            if let keptBedtime, try openEntry() == nil,
+               now.timeIntervalSince(keptBedtime) <= DisplayConventions.openEpisodeDiscardThreshold {
+                context.insert(SleepEntry(start: keptBedtime, end: nil, origin: .automation, status: .open, now: now))
+            }
         }
         try context.save()
     }

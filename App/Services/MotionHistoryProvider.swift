@@ -191,11 +191,17 @@ struct NightDetectionService {
     static let historyDays = 7
     private static let scheduleHistoryDays = 28
 
-    /// True only when a motion read completed with permission still granted. `redecide` replaces final detections
-    /// too, for nights whose whole search window is still in the phone's history.
+    struct Outcome: Equatable {
+        /// A motion read completed with permission still granted.
+        var completed = false
+        /// No decided night is still waiting for the current rule because the phone returned nothing.
+        var appliedRule = false
+    }
+
+    /// `redecide` replaces final detections too, for nights whose whole search window is still in the phone's history.
     @discardableResult
-    func run(now: Date, calendar: Calendar, redecide: Bool = false) async throws -> Bool {
-        guard provider.mayRead else { return false }
+    func run(now: Date, calendar: Calendar, redecide: Bool = false) async throws -> Outcome {
+        guard provider.mayRead else { return Outcome() }
         let range = try await combined.records(days: Self.scheduleHistoryDays, endingAt: now, calendar: calendar)
         // Health's time in bed ranks below motion. Left in, it could join a short entry and make it look like a night.
         let higher = range.records.withoutDetections.samples.filter { $0.origin != .healthKit || $0.kind != .inBed }
@@ -230,7 +236,9 @@ struct NightDetectionService {
         guard let earliest = nights.last,
               let firstWindow = NightDetector.window(forNightEndingOn: earliest, calendar: calendar),
               provider.mayRead, let activity = try? await provider.activity(from: firstWindow.start, to: now),
-              provider.mayRead else { return false }
+              provider.mayRead else { return Outcome() }
+        // Nothing at all can't change what earlier reads found.
+        guard !activity.isEmpty else { return Outcome(completed: true, appliedRule: decided.isEmpty) }
         // Closed nights do not use the provisional deadline. Resolve them first
         // so today's deadline includes the same history on first launch and refresh.
         for night in nights.reversed() {
@@ -246,10 +254,10 @@ struct NightDetectionService {
                 wake = schedule.wake
                 usualBedtime = schedule.isDefault ? nil : schedule.onset
             }
-            guard provider.mayRead else { return false }
+            guard provider.mayRead else { return Outcome() }
             let interval = DateInterval(start: window.start, end: min(window.end, now))
-            let steps = activity.isEmpty ? [] : try await provider.steps(in: interval)
-            guard provider.mayRead else { return false }
+            let steps = try await provider.steps(in: interval)
+            guard provider.mayRead else { return Outcome() }
             let detection = NightDetector.detect(nightEndingOn: night, activity: activity, steps: steps,
                                                  habitualWake: wake, now: now, calendar: calendar)
             // Reading history takes a while; the user may have corrected this night in the meantime.
@@ -258,6 +266,6 @@ struct NightDetectionService {
             if detection == .undecided, decided.contains(night) { continue }
             try manualStore.store(detection, nightEndingOn: night, final: final, usualBedtime: usualBedtime, now: now)
         }
-        return true
+        return Outcome(completed: true, appliedRule: true)
     }
 }
