@@ -48,6 +48,9 @@ struct NightlyReport: Sendable {
     let count: Int
     let average: TimeInterval?
     let estimatedCount: Int
+    /// Longest and shortest nights with any sleep. A zero is a different kind of night and is already in the average.
+    let longest: NightSummary?
+    let shortest: NightSummary?
 
     init(days: [SleepDay], calendar: Calendar, allowanceMinutes: Int, incomplete: Bool = false) {
         self.calendar = calendar
@@ -58,10 +61,76 @@ struct NightlyReport: Sendable {
         count = values.count
         average = values.isEmpty ? nil : values.reduce(0, +) / Double(values.count)
         estimatedCount = nights.count(where: \.estimated)
+        let slept = nights.filter { ($0.duration ?? 0) > 0 }
+        longest = slept.max { $0.duration! < $1.duration! }
+        shortest = slept.min { $0.duration! < $1.duration! }
+    }
+
+    /// Nights averaged over a week or a month, for ranges too long to show one bar each.
+    struct Group: Identifiable, Sendable, Equatable {
+        let interval: DateInterval
+        let average: TimeInterval?
+        let count: Int
+        var id: Date { interval.start }
+    }
+
+    enum Grouping: Sendable { case night, week, month }
+
+    var grouping: Grouping {
+        switch nights.count {
+        case ..<46: .night
+        case ..<190: .week
+        default: .month
+        }
+    }
+
+    /// The same mean as the headline average, taken inside each calendar week or month. Dates with no night are left out.
+    func groups(by unit: Calendar.Component) -> [Group] {
+        var result: [Group] = []
+        var values: [TimeInterval] = []
+        var current: DateInterval?
+        func close() {
+            guard let current else { return }
+            result.append(Group(interval: current, average: values.isEmpty ? nil : values.reduce(0, +) / Double(values.count), count: values.count))
+        }
+        for night in nights {
+            if current.map({ night.id >= $0.end }) ?? true {
+                close()
+                current = calendar.dateInterval(of: unit, for: night.id)
+                values = []
+            }
+            if let duration = night.duration { values.append(duration) }
+        }
+        close()
+        return result
     }
 
     var hasRecords: Bool { nights.contains { $0.day.hasData } }
 
+    /// The everyday spreadsheet. Local dates and times are written the way Numbers, Excel and Google Sheets read them,
+    /// and hours are decimal so a column can be averaged (SCIENCE.md section 8).
+    func spreadsheet() -> ExportFile {
+        let posix = Locale(identifier: "en_US_POSIX")
+        func formatter(_ format: String) -> DateFormatter {
+            let formatter = DateFormatter()
+            formatter.locale = posix
+            formatter.calendar = calendar
+            formatter.timeZone = calendar.timeZone
+            formatter.dateFormat = format
+            return formatter
+        }
+        let (date, weekday, moment) = (formatter("yyyy-MM-dd"), formatter("EEE"), formatter("yyyy-MM-dd HH:mm"))
+        func hours(_ seconds: TimeInterval?) -> String { seconds.map { String(format: "%.2f", locale: posix, $0 / 3600) } ?? "" }
+        let rows = nights.map { night in
+            [date.string(from: night.id), weekday.string(from: night.id), hours(night.duration),
+             night.firstBed.map(moment.string) ?? "", night.lastWake.map(moment.string) ?? "",
+             night.day.hasData ? hours(night.napDuration) : "", night.status, night.source]
+        }
+        return ExportFile(name: "Sleep \(rows.first?.first ?? "") to \(rows.last?.first ?? "").csv",
+                          header: ["Date", "Day", "Hours slept", "Bedtime", "Wake time", "Nap hours", "Night", "Source"], rows: rows)
+    }
+
+    /// Every column, with exact instants and the settings behind them, for anyone checking the numbers.
     func csv() -> ExportFile {
         let local = calendar.timeZone
         let stamp = ISO8601DateFormatter()

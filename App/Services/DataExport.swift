@@ -7,12 +7,20 @@ struct ExportFile: Transferable, Identifiable, Sendable, Equatable {
     let name: String
     let text: String
     let rows: Int
+    /// The same cells for a preview, and for pasting into an open spreadsheet.
+    let table: [[String]]
     var id: String { name }
 
     init(name: String, header: [String], rows: [[String]]) {
         self.name = name
         self.rows = rows.count
+        table = [header] + rows
         text = ([header] + rows).map { $0.map(Self.field).joined(separator: ",") }.joined(separator: "\r\n") + "\r\n"
+    }
+
+    /// Tab-separated. Spreadsheet apps split this into cells on paste.
+    var pasteboardText: String {
+        table.map { $0.map { $0.replacing(/[\t\r\n]/, with: " ") }.joined(separator: "\t") }.joined(separator: "\n")
     }
 
     static var transferRepresentation: some TransferRepresentation {
@@ -118,7 +126,7 @@ extension AppEnvironment {
             throw error
         }
         if reminders.usesSystemCenter {
-            for key in ["openOnInsights", Self.setupOfferedKey] { UserDefaults.standard.removeObject(forKey: key) }
+            for key in ["openOnInsights", "nightsView", "exportEveryColumn", Self.setupOfferedKey] { UserDefaults.standard.removeObject(forKey: key) }
         }
         try await reminders.save(.init())
         NotificationCenter.default.post(name: .sleepDataChanged, object: nil)
