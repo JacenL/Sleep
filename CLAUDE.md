@@ -5,6 +5,9 @@ calendar/timeline of it, and predicts daytime alertness ("energy") from
 published biomathematical sleep models. Runs entirely on-device: no server,
 no account, no analytics.
 
+`AGENTS.md` and `GEMINI.md` are links to this file, so every coding agent
+follows the same rules. Edit `CLAUDE.md` only.
+
 Read these before touching the matching area. They are the source of truth:
 
 - `docs/SCIENCE.md` — the models, equations, parameters, citations, and what
@@ -146,6 +149,47 @@ There is no second account and no API budget.
   code alone.
 - Be economical: read only the files a task needs, and do not spawn
   subagents or run broad searches where a targeted read will do.
+- **Near or at a limit, finish up, then restart after it refreshes.** This
+  applies to any agent working here (Claude, Codex, Gemini). When you know the
+  limit is close, start nothing new. Finish the step in hand, leave the build
+  and tests passing, and write the handoff at the top of `docs/ROADMAP.md`:
+  what is done, what is uncommitted, what is left, and the exact next step.
+  If you can schedule your own continuation, set it for just after the reset
+  and carry on from that handoff. If you can't, tell the owner when the limit
+  resets and that "continue" is enough to pick the work up. The rules on
+  asking before a commit, a push or a change of meaning still apply after a
+  restart.
+
+## Working across agents
+
+Claude, Codex, Gemini and others take turns in this one folder. Git carries
+the code, the docs carry the reasoning, and the handoff says where things
+stand. Nothing needed to continue may live only in one agent's own memory
+or chat.
+
+**Picking up:**
+
+1. Read this file, then "Status and handoff" at the top of `docs/ROADMAP.md`.
+2. Run `git status` and `git log --oneline -10`. Treat uncommitted changes as
+   work in progress. Continue them. Never discard or overwrite them.
+3. If `private-sleep/` exists, read `private-sleep/analysis/NOTES.md` before
+   any work on night detection. It holds the owner's real nights and the test
+   results. It is git-ignored and must stay that way.
+4. Run the science tests and a simulator build before changing anything, so
+   you know what was already broken.
+
+**Handing over** (at the end of a session, and near a usage limit):
+
+1. Leave the build and tests passing, or say exactly what fails.
+2. Update "Status and handoff": what changed, what is uncommitted or
+   unpushed, what was checked and how, what was not, and the next step.
+   Replace what is out of date. Don't append a diary.
+3. Put decisions where the next agent will look: science in
+   `docs/SCIENCE.md`, design in `docs/DESIGN.md`, and the owner's standing
+   preferences in this file.
+4. Only one agent edits at a time. If files change under you, stop and ask.
+
+Credit the agent that wrote a commit with its own `Co-Authored-By` line.
 
 ## Git and GitHub
 
