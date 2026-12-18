@@ -183,6 +183,30 @@ struct PhoneSourceTests {
         #expect(!NightDetector.needsDetection(SleepDay(day: day, noSleepMarked: true)))
     }
 
+    @Test func shortEntriesReplaceOnlyTheNightTheyOverlap() {
+        let night = DateInterval(start: clock.date(2026, 5, 1, 23), end: clock.date(2026, 5, 2, 7))
+        func entered(_ start: Date, minutes: Double, _ origin: SleepSample.Origin = .typed) -> SleepEpisode {
+            SleepEpisode(fragments: [DateInterval(start: start, duration: minutes * 60)], quality: .manual, origins: [origin])
+        }
+        let evening = clock.date(2026, 5, 2, 20, 30)
+        for origin in [SleepSample.Origin.typed, .automation] {
+            let short = entered(evening, minutes: 179, origin)
+            #expect(NightDetector.isShortEntry(short))
+            #expect(!NightDetector.replaces(short, night))
+            #expect(NightDetector.needsDetection(SleepDay(day: clock.day(2026, 5, 2), mainSleep: [short])))
+            let long = entered(evening, minutes: 180, origin)
+            #expect(!NightDetector.isShortEntry(long))
+            #expect(NightDetector.replaces(long, night))
+            #expect(!NightDetector.needsDetection(SleepDay(day: clock.day(2026, 5, 2), mainSleep: [short, long])))
+        }
+        // Touching is not overlapping.
+        #expect(!NightDetector.replaces(entered(night.end, minutes: 60), night))
+        #expect(NightDetector.replaces(entered(night.end.addingTimeInterval(-60), minutes: 60), night))
+        // Sleep from a wearable outranks motion however short it is.
+        let worn = entered(evening, minutes: 40, .healthKit)
+        #expect(!NightDetector.isShortEntry(worn))
+    }
+
     // MARK: Section 3.1: detection rule
 
     private func records(_ pairs: [(Date, Bool)]) -> [MotionRecord] {

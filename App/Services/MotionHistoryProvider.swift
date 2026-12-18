@@ -197,7 +197,9 @@ struct NightDetectionService {
     func run(now: Date, calendar: Calendar, redecide: Bool = false) async throws -> Bool {
         guard provider.mayRead else { return false }
         let range = try await combined.records(days: Self.scheduleHistoryDays, endingAt: now, calendar: calendar)
-        let ranked = DayAssigner.days(from: EpisodeMerger.episodes(from: range.records.withoutDetections.samples),
+        // Health's time in bed ranks below motion. Left in, it could join a short entry and make it look like a night.
+        let higher = range.records.withoutDetections.samples.filter { $0.origin != .healthKit || $0.kind != .inBed }
+        let ranked = DayAssigner.days(from: EpisodeMerger.episodes(from: higher),
                                       noSleepDays: range.records.noSleepDays, firstDay: range.firstDay,
                                       lastDay: range.lastDay, calendar: calendar)
         let byDay = Dictionary(ranked.map { ($0.day, $0) }, uniquingKeysWith: { first, _ in first })
@@ -212,7 +214,11 @@ struct NightDetectionService {
             if try manualStore.isDetectionSuppressed(nightEndingOn: night) || !NightDetector.needsDetection(day) {
                 // A higher-ranked source or a correction now covers this night.
                 try manualStore.clearDetection(nightEndingOn: night)
-            } else if try !manualStore.hasFinalDetection(nightEndingOn: night) {
+                continue
+            }
+            // A change of time zone can move a short entry to this date.
+            try manualStore.clearReplacedDetection(nightEndingOn: night)
+            if try !manualStore.hasFinalDetection(nightEndingOn: night) {
                 nights.append(night)
             } else if redecide, let window = NightDetector.window(forNightEndingOn: night, calendar: calendar),
                       window.start >= historyStart {

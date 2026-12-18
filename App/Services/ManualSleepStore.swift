@@ -26,14 +26,7 @@ final class ManualSleepStore: SleepStore {
     }
 
     func currentRecords(in interval: DateInterval) throws -> SleepRecords {
-        let samples = try entries()
-            .filter { $0.status == .complete }
-            .compactMap { entry -> SleepSample? in
-                guard let span = entry.interval, span.intersects(interval) else { return nil }
-                // Typed entries count as sleep; phone-only origins as time in bed (SCIENCE.md rules 5, 5a, 3.1).
-                return SleepSample(interval: span, kind: entry.origin == .typed ? .asleep : .inBed,
-                                   source: Bundle.main.bundleIdentifier ?? "Sleep", origin: entry.origin)
-            }
+        let samples = try entries().compactMap(sample).filter { $0.interval.intersects(interval) }
         let cal = calendar()
         var records = SleepRecords(samples: samples)
         for mark in try marks() {
@@ -46,6 +39,13 @@ final class ManualSleepStore: SleepStore {
             }
         }
         return records
+    }
+
+    /// Typed entries count as sleep; phone-only origins as time in bed (SCIENCE.md rules 5, 5a, 3.1).
+    private func sample(of entry: SleepEntry) -> SleepSample? {
+        guard entry.status == .complete, let span = entry.interval else { return nil }
+        return SleepSample(interval: span, kind: entry.origin == .typed ? .asleep : .inBed,
+                           source: Bundle.main.bundleIdentifier ?? "Sleep", origin: entry.origin)
     }
 
     /// All entries, newest first.
@@ -164,16 +164,37 @@ final class ManualSleepStore: SleepStore {
     /// Resolve lower-ranked records at save time, even if motion access is now
     /// off or the night is older than the available sensor history.
     private func reconcileMainSleep(_ entry: SleepEntry) throws {
-        guard let span = entry.interval else { return }
         let cal = calendar()
-        let episode = SleepEpisode(fragments: [span], quality: .manual, origins: [entry.origin])
-        guard !DayAssigner.isNap(episode, in: cal) else { return }
+        guard let span = entry.interval, span.duration > 0,
+              let episode = try enteredMainSleep().first(where: { $0.span.intersects(span) }) else { return }
         let day = DayAssigner.day(of: episode, in: cal)
-        try clearDetection(nightEndingOn: day)
+        let isShort = NightDetector.isShortEntry(episode)
+        if isShort {
+            try clearReplacedDetection(nightEndingOn: day)
+        } else {
+            try clearDetection(nightEndingOn: day)
+        }
         // Only another hand entry can override an explicit all-nighter.
         guard entry.origin == .typed else { return }
         for mark in try marks() where !mark.isDetected && mark.day(in: cal) == day {
             context.delete(mark)
+            // The user still said they didn't sleep that night, so motion must not fill it around a short entry.
+            if isShort { try suppressDetection(nightEndingOn: day) }
+        }
+    }
+
+    /// Main sleep the user typed or logged, joined into episodes as the rest of the app counts it.
+    private func enteredMainSleep() throws -> [SleepEpisode] {
+        let cal = calendar()
+        let samples = try entries().filter { $0.origin != .motionDetected }.compactMap(sample)
+        return EpisodeMerger.episodes(from: samples).filter { !DayAssigner.isNap($0, in: cal) }
+    }
+
+    /// Whether typed or logged sleep replaces `night`, found by motion for the night ending on `start`.
+    private func isReplaced(_ night: DateInterval, nightEndingOn start: Date) throws -> Bool {
+        let cal = calendar()
+        return try enteredMainSleep().contains {
+            DayAssigner.day(of: $0, in: cal) == start && NightDetector.replaces($0, night)
         }
     }
 
@@ -260,16 +281,15 @@ final class ManualSleepStore: SleepStore {
         return try entries().contains { $0.origin == .motionDetected && $0.detectionFinal && night(ofDetected: $0) == start }
     }
 
-    /// Whether the user or an automation has settled the night: main sleep, a "no sleep" mark, or a removed detection.
+    /// Whether the user or an automation has settled the night whatever motion finds: main sleep of 3 hours or more,
+    /// a "no sleep" mark, or a removed detection.
     func hasHandRecord(nightEndingOn day: Date) throws -> Bool {
         if try isDetectionSuppressed(nightEndingOn: day) { return true }
         let cal = calendar()
         let start = cal.startOfDay(for: day)
         if try marks().contains(where: { !$0.isDetected && $0.day(in: cal) == start }) { return true }
-        return try entries().contains { entry in
-            guard entry.status == .complete, entry.origin != .motionDetected, let span = entry.interval else { return false }
-            let episode = SleepEpisode(fragments: [span], quality: .manual, origins: [entry.origin])
-            return !DayAssigner.isNap(episode, in: cal) && DayAssigner.day(of: episode, in: cal) == start
+        return try enteredMainSleep().contains {
+            DayAssigner.day(of: $0, in: cal) == start && !NightDetector.isShortEntry($0)
         }
     }
 
@@ -289,6 +309,15 @@ final class ManualSleepStore: SleepStore {
         }
     }
 
+    /// Removes a detected entry that typed or logged sleep replaces. A detected "no sleep" mark stays: it is ignored
+    /// while the night has other sleep, and applies again if that entry is deleted.
+    func clearReplacedDetection(nightEndingOn day: Date) throws {
+        let start = calendar().startOfDay(for: day)
+        for entry in try detectedEntries(nightEndingOn: start) {
+            if let night = entry.interval, try isReplaced(night, nightEndingOn: start) { context.delete(entry) }
+        }
+    }
+
     /// Replaces whatever detection had stored for the night with `detection`. A night already stored is updated in
     /// place, so an editor open on it keeps a live entry.
     func store(_ detection: NightDetection, nightEndingOn day: Date, final: Bool, usualBedtime: ClockTime? = nil, now: Date) throws {
@@ -296,6 +325,7 @@ final class ManualSleepStore: SleepStore {
         let existing = try detectedEntries(nightEndingOn: cal.startOfDay(for: day)).first
         var detection = detection
         var bedtime: Date?
+        var usedOpenEntry: SleepEntry?
         if case .night(let found) = detection {
             // A bedtime with no wake-up is enough. It sets the earliest start and motion supplies the rest.
             let open = try openEntry()
@@ -303,13 +333,19 @@ final class ManualSleepStore: SleepStore {
                 guard let night = NightDetector.night(found, notBefore: tap, nightEndingOn: day, calendar: cal) else { continue }
                 detection = .night(night)
                 bedtime = tap
-                if let open, tap == open.start { context.delete(open) }
+                if let open, tap == open.start { usedOpenEntry = open }
                 break
             }
         }
         if case .night(let found) = detection {
             detection = .night(NightDetector.night(found, afterAppUse: try appUses(), usualBedtime: usualBedtime, nightEndingOn: day, calendar: cal))
         }
+        if case .night(let interval) = detection, try isReplaced(interval, nightEndingOn: cal.startOfDay(for: day)) {
+            try clearDetection(nightEndingOn: day)
+            try context.save()
+            return
+        }
+        if let usedOpenEntry { context.delete(usedOpenEntry) }
         if case .night(let interval) = detection, let existing {
             existing.start = interval.start
             existing.end = interval.end

@@ -23,7 +23,8 @@ public enum DisplayConventions {
 
     /// Fragments separated by less wake than this are joined into one episode.
     public static let fragmentJoinGap: TimeInterval = 30 * 60
-    /// Naps: episodes shorter than this that end within `napEndHours` (local clock).
+    /// Naps: episodes shorter than this that end within `napEndHours` (local clock). Typed or logged main sleep
+    /// shorter than this replaces a detected night only where the two overlap (section 3.1, "Short entries").
     public static let napMaximumDuration: TimeInterval = 3 * 3600
     public static let napEndHours: Range<Int> = 10..<20
 

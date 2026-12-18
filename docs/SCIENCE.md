@@ -221,11 +221,22 @@ no night data from a higher-ranked source and no hand entry.
   remove a detected "no sleep" marker. Suppress the original detection
   even if the user moves it to a different day or turns it into a nap.
   Saving a new typed or automation main interval supersedes the motion
-  estimate for that night even after permission is revoked. Logging a
+  estimate for that night even after permission is revoked, unless it is
+  a short entry (below). Logging a
   separate nap preserves the night. Only a hand correction can override
   a hand-set zero. Deleting all data closes the seven wake dates ending
   today to detection, because iOS still holds their motion history.
   Detection resumes with the next wake date.
+- **Short entries** (decided with the owner 2026-12-18, a convention).
+  Typed or logged sleep under 3 h that is not a nap, such as an evening
+  doze or a bedtime tapped by mistake, replaces the motion estimate of the
+  date it ends on only if the two overlap. Otherwise both are kept and
+  counted, and the short entry doesn't stop detection for that night.
+  Typed or logged sleep of 3 h or more always replaces the estimate. Three
+  hours is the limit that already separates a nap from a night (rule 6).
+  It applies to the joined episode, so entries less than 30 min apart count
+  as one (rule 3). If a short typed entry lifts a hand-set "I didn't
+  sleep", motion still doesn't fill that night.
 - **Fall-asleep allowance.** An optional setting, default 0 min, that
   trims the start of automation-logged and motion-detected episodes. It is
   the user's own statement about themselves, not an estimate by the app;

@@ -56,10 +56,22 @@ public enum NightDetector {
         return DateInterval(start: start, end: end)
     }
 
-    /// Detection applies only when the night has no data from a higher-ranked source: no hand entry or hand
-    /// marker, and no main sleep other than HealthKit in-bed. `day` must be built without detected records.
+    /// Detection applies only when the night has no data from a higher-ranked source: no hand marker, and no main
+    /// sleep other than HealthKit in-bed and short entries. `day` must be built without detected records.
     public static func needsDetection(_ day: SleepDay) -> Bool {
-        !day.noSleepMarked && day.mainSleep.allSatisfy(DayAssigner.isHealthKitInBedOnly)
+        !day.noSleepMarked && day.mainSleep.allSatisfy { DayAssigner.isHealthKitInBedOnly($0) || isShortEntry($0) }
+    }
+
+    /// Typed or logged sleep too short to stand for the night by itself (section 3.1, "Short entries").
+    public static func isShortEntry(_ episode: SleepEpisode) -> Bool {
+        episode.origins.isSubset(of: [.typed, .automation])
+            && episode.span.duration < DisplayConventions.napMaximumDuration
+    }
+
+    /// Whether typed or logged main sleep replaces `night`, which motion found for the date that sleep ends on.
+    /// A short entry does so only where the two overlap; otherwise both are kept and counted.
+    public static func replaces(_ entered: SleepEpisode, _ night: DateInterval) -> Bool {
+        !isShortEntry(entered) || IntervalMath.overlapsAny(night, entered.fragments)
     }
 
     /// `activity` must be sorted by start; the last record holds until the window ends or `now`. `steps` may be

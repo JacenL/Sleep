@@ -69,19 +69,38 @@ struct SleepLogStressTests {
             return DateInterval(start: end.addingTimeInterval(-Double(pick(5...660)) * 60), end: end)
         }
 
-        func finalNights() throws -> Set<Date> {
+        /// Recent nights with a final decision, and the stretch motion found, if any.
+        func finalNights() throws -> [Date: DateInterval?] {
             let today = calendar.startOfDay(for: now)
-            return Set(try (0..<12).map { calendar.startOfDay(offsetBy: -$0, from: today) }.filter(store.hasFinalDetection))
+            let entries = try store.entries().filter { $0.origin == .motionDetected && $0.detectionFinal }
+            return Dictionary(uniqueKeysWithValues: try (0..<12).map { calendar.startOfDay(offsetBy: -$0, from: today) }
+                .filter(store.hasFinalDetection).map { day in
+                    (day, entries.first { $0.end.map(night(of:)) == day }?.interval)
+                })
         }
 
-        /// Whether something ranked above motion covers the night. Entries less than 30 minutes apart are one sleep
-        /// (SCIENCE.md section 3, rule 3), so two naps can together replace what motion found.
-        func isSettled(_ night: Date) async throws -> Bool {
+        /// Whether something ranked above motion replaces what it found, `stretch` or no sleep at all. Entries less
+        /// than 30 minutes apart are one sleep (SCIENCE.md section 3, rule 3), so two naps can do it together.
+        func isSettled(_ night: Date, over stretch: DateInterval?) async throws -> Bool {
             if try store.hasHandRecord(nightEndingOn: night) { return true }
             let records = try await combined.records(days: 14, endingAt: now, calendar: calendar)
             let days = DayAssigner.days(from: EpisodeMerger.episodes(from: records.records.withoutDetections.samples),
                                         noSleepDays: records.records.noSleepDays, firstDay: night, lastDay: night, calendar: calendar)
-            return days.contains { !$0.mainSleep.isEmpty }
+            return days.flatMap(\.mainSleep).contains { main in
+                stretch.map { NightDetector.replaces(main, $0) } ?? !NightDetector.isShortEntry(main)
+            }
+        }
+
+        /// Recent closed nights where the rule finds a stretch in the phone's history.
+        func nightsMotionShows() -> [(night: Date, stretch: DateInterval)] {
+            (0..<6).compactMap { offset in
+                let night = calendar.startOfDay(offsetBy: -offset, from: calendar.startOfDay(for: now))
+                guard NightDetector.isFinal(nightEndingOn: night, now: now, calendar: calendar),
+                      case .night(let stretch) = NightDetector.detect(nightEndingOn: night, activity: provider.history, steps: [],
+                                                                      habitualWake: DisplayConventions.defaultHabitualWake,
+                                                                      now: now, calendar: calendar) else { return nil }
+                return (night, stretch)
+            }
         }
 
         /// Every entry in local time, for reading a failure.
@@ -158,14 +177,19 @@ struct SleepLogStressTests {
             // Away from home a date can mean a different night, so this holds only without travel.
             if !travel { try #require(found.allSatisfy { !world.corrected.contains(world.night(of: $0.end)) }, story) }
             if !moved {
-                for night in before where try !store.hasFinalDetection(nightEndingOn: night) {
+                for (night, stretch) in before where try !store.hasFinalDetection(nightEndingOn: night) {
                     let lost = Comment(rawValue: "\(story.rawValue)\nLost \(night) in \(world.calendar.timeZone.identifier)\nBefore\n  \(earlier)\nAfter\n  \(try world.table())")
-                    try #require(try await world.isSettled(night), lost)
+                    try #require(try await world.isSettled(night, over: stretch), lost)
                 }
             }
             if action <= 3 {
                 let marks = try store.detectedNoSleepDays()
                 try #require(Set(marks).isDisjoint(with: try store.noSleepDays()), story)
+                // Every night motion shows is stored, unless something that outranks it replaces it.
+                for (night, stretch) in world.nightsMotionShows() where try !store.hasFinalDetection(nightEndingOn: night) {
+                    let missing = Comment(rawValue: "\(story.rawValue)\nMissing \(night), \(stretch)\n  \(try world.table())")
+                    try #require(try await world.isSettled(night, over: stretch), missing)
+                }
                 try await world.detect()
                 try #require(try world.detected() == found, story)
                 try #require(try store.detectedNoSleepDays() == marks, story)
