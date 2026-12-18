@@ -277,10 +277,24 @@ final class ManualSleepStore: SleepStore {
     /// place, so an editor open on it keeps a live entry.
     func store(_ detection: NightDetection, nightEndingOn day: Date, final: Bool, now: Date) throws {
         let cal = calendar()
-        if case .night(let interval) = detection,
-           let existing = try detectedEntries(nightEndingOn: cal.startOfDay(for: day)).first {
+        let existing = try detectedEntries(nightEndingOn: cal.startOfDay(for: day)).first
+        var detection = detection
+        var bedtime: Date?
+        if case .night(let found) = detection {
+            // A bedtime with no wake-up is enough. It sets the earliest start and motion supplies the rest.
+            let open = try openEntry()
+            for tap in [open?.start, existing?.loggedBedtime].compactMap({ $0 }) {
+                guard let night = NightDetector.night(found, notBefore: tap, nightEndingOn: day, calendar: cal) else { continue }
+                detection = .night(night)
+                bedtime = tap
+                if let open, tap == open.start { context.delete(open) }
+                break
+            }
+        }
+        if case .night(let interval) = detection, let existing {
             existing.start = interval.start
             existing.end = interval.end
+            existing.loggedBedtime = bedtime
             existing.detectionFinal = final
             existing.updatedAt = now
             try context.save()
@@ -289,8 +303,10 @@ final class ManualSleepStore: SleepStore {
         try clearDetection(nightEndingOn: day)
         switch detection {
         case .night(let interval):
-            context.insert(SleepEntry(start: interval.start, end: interval.end, origin: .motionDetected,
-                                      status: .complete, now: now, detectionFinal: final))
+            let entry = SleepEntry(start: interval.start, end: interval.end, origin: .motionDetected,
+                                   status: .complete, now: now, detectionFinal: final)
+            entry.loggedBedtime = bedtime
+            context.insert(entry)
         case .noSleep(let provisional):
             context.insert(NoSleepMark(day: cal.startOfDay(for: day), calendar: cal, isDetected: true,
                                        detectionFinal: final && !provisional))

@@ -4,7 +4,7 @@ import Foundation
 /// "Log bedtime", for a Shortcuts automation such as "When Sleep Focus turns on". Runs without opening the app.
 struct LogBedtimeIntent: AppIntent {
     static let title: LocalizedStringResource = "Log bedtime"
-    static let description = IntentDescription("Records that you are going to bed now.")
+    static let description = IntentDescription("Records that you are going to bed now. Your phone’s motion finds when you get up.")
     static let openAppWhenRun = false
 
     @MainActor

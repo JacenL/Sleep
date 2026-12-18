@@ -79,7 +79,7 @@ struct SleepDataView: View {
         } header: {
             Text("Tracking")
         } footer: {
-            Text("A night with nothing recorded or detected is assumed to be a usual night.")
+            Text("Going to sleep is optional. It tells Sleep you were still up until then, for nights when your phone lies still first. You don’t need to tap again when you wake up. A night with nothing recorded or detected is assumed to be a usual night.")
         }
     }
 

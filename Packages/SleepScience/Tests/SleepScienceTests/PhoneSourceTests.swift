@@ -322,6 +322,18 @@ struct PhoneSourceTests {
         #expect(IntervalMath.majority(of: [span(600, 2400)], within: bounds, window: 300) == [span(600, 2400)])
     }
 
+    @Test func aLoggedBedtimeOnlyMovesTheStartLater() {
+        let found = DateInterval(start: clock.date(2026, 5, 2, 0, 20), end: clock.date(2026, 5, 2, 8))
+        func bounded(_ tap: Date) -> DateInterval? {
+            NightDetector.night(found, notBefore: tap, nightEndingOn: night, calendar: clock.calendar)
+        }
+        #expect(bounded(clock.date(2026, 5, 2, 2)) == DateInterval(start: clock.date(2026, 5, 2, 2), end: found.end))
+        #expect(bounded(clock.date(2026, 5, 1, 23)) == found)
+        #expect(bounded(clock.date(2026, 5, 2, 7, 30)) == nil)
+        #expect(bounded(clock.date(2026, 5, 2, 9)) == nil)
+        #expect(bounded(clock.date(2026, 5, 1, 12)) == nil)
+    }
+
     @Test func aStillSpellUnderWayKeepsTheNightOpen() {
         // Picked up 06:50–07:00, then put down again: at 07:20 the user may have gone back to sleep.
         let history = records([(clock.date(2026, 5, 1, 17), false), (clock.date(2026, 5, 1, 23), true),

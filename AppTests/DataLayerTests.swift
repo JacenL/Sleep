@@ -343,6 +343,31 @@ struct NightDetectionTests {
         }
     }
 
+    @Test func aBedtimeAloneMovesTheDetectedStartAndNeedsNoWakeUp() async throws {
+        // Phone still from 23:00, its owner up until 00:30.
+        let r = rig(week())
+        try r.store.logBedtime(at: date(5, 9, 0, 30))
+        try await r.run(at: date(5, 9, 12))
+        let first = try #require(try r.night(5, 9).entry)
+        #expect(first.start == date(5, 9, 0, 30) && first.origin == .motionDetected)
+        #expect(try r.store.openEntry() == nil)
+        // The bedtime still holds when the closed night is decided for good, and after a rule change.
+        try await r.run(at: date(5, 9, 15))
+        #expect(try r.night(5, 9).entry?.start == date(5, 9, 0, 30))
+        try await NightDetectionService(provider: r.provider, manualStore: r.store, combined: r.combined)
+            .run(now: date(5, 9, 16), calendar: calendar, redecide: true)
+        #expect(try r.night(5, 9).entry?.start == date(5, 9, 0, 30))
+    }
+
+    @Test func aBedtimeAfterTheDetectedNightStaysOpen() async throws {
+        let r = rig(week())
+        let tonight = date(5, 9, 12, 30)
+        try r.store.logBedtime(at: tonight)
+        try await r.run(at: date(5, 9, 13))
+        #expect(try r.store.openEntry()?.start == tonight)
+        #expect(try r.night(5, 9).entry?.start == date(5, 8, 23))
+    }
+
     @Test func automationCannotUndoAHandMarkedAllNighter() async throws {
         let r = rig([])
         try r.store.logBedtime(at: date(5, 8, 23))

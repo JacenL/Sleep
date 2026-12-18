@@ -171,6 +171,15 @@ public enum NightDetector {
         return .undecided
     }
 
+    /// A logged bedtime says the user was still up until then, not that they fell asleep at it. It can move a detected
+    /// start later, never earlier. Nil when it does not belong to this night: after the night, before its search
+    /// window, or so late that less than the shortest night would be left.
+    public static func night(_ night: DateInterval, notBefore bedtime: Date, nightEndingOn day: Date, calendar: Calendar) -> DateInterval? {
+        guard let window = window(forNightEndingOn: day, calendar: calendar), bedtime >= window.start,
+              night.end.timeIntervalSince(bedtime) >= DisplayConventions.detectionMinimumDuration else { return nil }
+        return DateInterval(start: max(night.start, bedtime), end: night.end)
+    }
+
     /// Whether the night's search window has closed, so its decision is final.
     public static func isFinal(nightEndingOn day: Date, now: Date, calendar: Calendar) -> Bool {
         guard let window = window(forNightEndingOn: day, calendar: calendar) else { return true }

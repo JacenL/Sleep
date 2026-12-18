@@ -20,6 +20,8 @@ final class SleepEntry {
     var updatedAt: Date
     /// For motion-detected entries: the night's search window had closed, so re-detection leaves it alone.
     var detectionFinal: Bool = false
+    /// For motion-detected entries: the bedtime the user tapped for this night, kept for when it is detected again.
+    var loggedBedtime: Date?
 
     init(start: Date, end: Date?, origin: SleepSample.Origin, status: Status, now: Date = .now,
          detectionFinal: Bool = false) {
