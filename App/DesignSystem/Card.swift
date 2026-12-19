@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// Surface card. Flat: the step in lightness carries it, with a hairline in dark mode where the step is small.
+/// Surface card. Elevated softly in light mode and rim-lit along its top edge in dark mode.
 struct Card<Content: View>: View {
     @Environment(\.colorScheme) private var scheme
     var padding: CGFloat = Spacing.card
+    var tint: Color? = nil
     @ViewBuilder var content: Content
 
     var body: some View {
@@ -12,8 +13,39 @@ struct Card<Content: View>: View {
             .labeledContentStyle(CardValueStyle())
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(padding)
-            .background(Palette.surface, in: shape)
-            .overlay { if scheme == .dark { shape.strokeBorder(.white.opacity(0.05), lineWidth: 1) } }
+            .background {
+                ZStack {
+                    shape.fill(Palette.surface)
+                        .shadow(
+                            color: scheme == .dark ? .clear : Color(hex: 0x171E34).opacity(0.045),
+                            radius: 12,
+                            y: 5
+                        )
+                    if let tint {
+                        shape.fill(
+                            LinearGradient(
+                                colors: [tint.opacity(scheme == .dark ? 0.14 : 0.06), .clear],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                    }
+                }
+            }
+            .overlay {
+                if scheme == .dark {
+                    shape.strokeBorder(
+                        LinearGradient(
+                            colors: [.white.opacity(0.11), .white.opacity(0.045), .white.opacity(0.015)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 1
+                    )
+                } else {
+                    shape.strokeBorder(Color(hex: 0x171E34).opacity(0.055), lineWidth: 0.5)
+                }
+            }
     }
 }
 
@@ -49,6 +81,7 @@ struct CozyList<Content: View>: View {
         }
         .scrollContentBackground(.hidden)
         .contentMargins(.top, Spacing.s, for: .scrollContent)
+        .contentMargins(.bottom, Spacing.tabBarClearance, for: .scrollContent)
         .background(Palette.background)
     }
 }
@@ -88,7 +121,7 @@ struct TabScreen<Hero: View, Content: View>: View {
                 VStack(spacing: Spacing.cardGap) { content }
                     .padding(.horizontal, Spacing.screenMargin)
                     .padding(.top, ceiling == nil ? Spacing.s : Spacing.l)
-                    .padding(.bottom, Spacing.xl)
+                    .padding(.bottom, Spacing.xl + Spacing.tabBarClearance)
             }
         }
         .background(Palette.background.ignoresSafeArea())

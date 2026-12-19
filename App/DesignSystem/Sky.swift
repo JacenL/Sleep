@@ -38,10 +38,10 @@ struct Sky: Equatable {
 
     init(_ moment: SkyMoment) {
         switch moment {
-        case .dawn: self.init(top: Color(hex: 0x27305C), horizon: Color(hex: 0x8A5360), glow: Color(hex: 0xFFBE96), hill: Color(hex: 0x1D2140), starlight: 0.3)
-        case .day: self.init(top: Color(hex: 0x25456F), horizon: Color(hex: 0x456C98), glow: Color(hex: 0xFFE0AE), hill: Color(hex: 0x17294A), starlight: 0)
-        case .dusk: self.init(top: Color(hex: 0x232A54), horizon: Color(hex: 0x875060), glow: Color(hex: 0xFFAE85), hill: Color(hex: 0x1A1D3B), starlight: 0.35)
-        case .night: self.init(top: Color(hex: 0x0B1023), horizon: Color(hex: 0x2A3763), glow: Color(hex: 0xA9BDFF), hill: Color(hex: 0x0D1226), starlight: 1)
+        case .dawn: self.init(top: Color(hex: 0x212B58), horizon: Color(hex: 0x824B60), glow: Color(hex: 0xFFC094), hill: Color(hex: 0x181D3C), starlight: 0.28)
+        case .day: self.init(top: Color(hex: 0x1C3F6D), horizon: Color(hex: 0x3D6695), glow: Color(hex: 0xFFE3AD), hill: Color(hex: 0x132444), starlight: 0)
+        case .dusk: self.init(top: Color(hex: 0x1D2550), horizon: Color(hex: 0x7F4B60), glow: Color(hex: 0xFFAF84), hill: Color(hex: 0x151836), starlight: 0.36)
+        case .night: self.init(top: Color(hex: 0x070B1D), horizon: Color(hex: 0x22305B), glow: Color(hex: 0xAFC4FF), hill: Color(hex: 0x0A0F22), starlight: 1)
         }
     }
 
@@ -69,12 +69,70 @@ struct Sky: Equatable {
 struct SkyBackground: View {
     let sky: Sky
     /// Stars fill this share of the height, from the top.
-    var starDepth = 0.6
+    var starDepth = 0.65
+    /// Optional horizontal focal position (0...1) for subtle solar/lunar horizon radiance.
+    var focusX: Double? = nil
 
     var body: some View {
-        LinearGradient(colors: [sky.top, sky.horizon], startPoint: .top, endPoint: .bottom)
-            .overlay { if sky.starlight > 0.02 { Stars(depth: starDepth).opacity(sky.starlight) } }
-            .accessibilityHidden(true)
+        let mid = sky.top.mix(with: sky.horizon, by: 0.56)
+        ZStack {
+            LinearGradient(
+                stops: [
+                    .init(color: sky.top, location: 0),
+                    .init(color: mid, location: 0.58),
+                    .init(color: sky.horizon, location: 1),
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            // Soft atmospheric horizon radiance under the energy curve near the sun/moon azimuth.
+            if let focusX {
+                RadialGradient(
+                    colors: [sky.glow.opacity(sky.isNight ? 0.08 : 0.14), sky.glow.opacity(0.02), .clear],
+                    center: UnitPoint(x: focusX, y: 0.72),
+                    startRadius: 12,
+                    endRadius: 240
+                )
+            }
+            if sky.starlight < 0.72 {
+                AtmosphericVeil(opacity: (1 - sky.starlight) * 0.05)
+            }
+            if sky.starlight > 0.02 {
+                Stars(depth: starDepth).opacity(sky.starlight)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Delicate high-altitude atmospheric bands during twilight and daylight, giving sky depth without texture noise.
+private struct AtmosphericVeil: View {
+    let opacity: Double
+
+    var body: some View {
+        Canvas { context, size in
+            let bandOne = Path { path in
+                path.move(to: CGPoint(x: -size.width * 0.1, y: size.height * 0.52))
+                path.addCurve(
+                    to: CGPoint(x: size.width * 1.1, y: size.height * 0.44),
+                    control1: CGPoint(x: size.width * 0.3, y: size.height * 0.43),
+                    control2: CGPoint(x: size.width * 0.72, y: size.height * 0.55)
+                )
+                path.addLine(to: CGPoint(x: size.width * 1.1, y: size.height * 0.64))
+                path.addCurve(
+                    to: CGPoint(x: -size.width * 0.1, y: size.height * 0.66),
+                    control1: CGPoint(x: size.width * 0.7, y: size.height * 0.69),
+                    control2: CGPoint(x: size.width * 0.32, y: size.height * 0.58)
+                )
+                path.closeSubpath()
+            }
+            context.fill(bandOne, with: .linearGradient(
+                Gradient(colors: [.white.opacity(opacity), .clear]),
+                startPoint: CGPoint(x: 0, y: size.height * 0.42),
+                endPoint: CGPoint(x: 0, y: size.height * 0.70)
+            ))
+        }
+        .allowsHitTesting(false)
     }
 }
 
@@ -84,7 +142,11 @@ private struct Stars: View {
     @Environment(\.scenePhase) private var phase
     let depth: Double
 
-    private struct Star { let x, y, radius, light, speed, offset: Double }
+    private struct Star {
+        let x, y, radius, light, speed, offset: Double
+        let tint: Color
+        let sparkle: Bool
+    }
 
     private static let stars: [Star] = {
         var state: UInt64 = 0x5EED
@@ -92,10 +154,22 @@ private struct Stars: View {
             state = state &* 6364136223846793005 &+ 1442695040888963407
             return Double(state >> 33) / Double(1 << 31)
         }
-        return (0..<58).map { _ in
+        let tints: [Color] = [.white, Color(hex: 0xFFF4DE), Color(hex: 0xDCE7FF)]
+        return (0..<58).map { index in
             let y = next()
-            return Star(x: next(), y: y, radius: 0.45 + pow(next(), 3) * 0.95, light: 0.75 * (1 - y * 0.85),
-                        speed: 0.35 + next() * 0.7, offset: next() * 2 * .pi)
+            let x = next()
+            let weight = pow(next(), 3)
+            let radius = 0.45 + weight * 0.95
+            return Star(
+                x: x,
+                y: y,
+                radius: radius,
+                light: 0.72 * (1 - y * 0.86),
+                speed: 0.35 + next() * 0.7,
+                offset: next() * 2 * .pi,
+                tint: tints[index % tints.count],
+                sparkle: y < 0.18 && weight > 0.72
+            )
         }
     }()
 
@@ -105,8 +179,22 @@ private struct Stars: View {
             Canvas { context, size in
                 for star in Self.stars {
                     let breath = reduceMotion ? 1 : 0.72 + 0.28 * sin(seconds * star.speed + star.offset)
-                    let dot = CGRect(x: star.x * size.width, y: star.y * size.height * depth, width: star.radius * 2, height: star.radius * 2)
-                    context.fill(Path(ellipseIn: dot), with: .color(.white.opacity(star.light * breath)))
+                    let cx = star.x * size.width
+                    let cy = star.y * size.height * depth
+                    let alpha = star.light * breath
+                    let dot = CGRect(x: cx, y: cy, width: star.radius * 2, height: star.radius * 2)
+                    context.fill(Path(ellipseIn: dot), with: .color(star.tint.opacity(alpha)))
+                    if star.sparkle {
+                        let mx = cx + star.radius
+                        let my = cy + star.radius
+                        let arm = star.radius * 2.8
+                        var cross = Path()
+                        cross.move(to: CGPoint(x: mx - arm, y: my))
+                        cross.addLine(to: CGPoint(x: mx + arm, y: my))
+                        cross.move(to: CGPoint(x: mx, y: my - arm))
+                        cross.addLine(to: CGPoint(x: mx, y: my + arm))
+                        context.stroke(cross, with: .color(star.tint.opacity(alpha * 0.4)), lineWidth: 0.5)
+                    }
                 }
             }
         }
@@ -122,18 +210,44 @@ struct Moon: View {
     var body: some View {
         let cycle = MoonPhase.cycle(at: date)
         ZStack {
-            Circle().fill(RadialGradient(colors: [Color(hex: 0xF4E7C8).opacity(0.34), .clear], center: .center, startRadius: size * 0.3, endRadius: size * 1.15))
-                .frame(width: size * 2.3, height: size * 2.3)
-            Circle().fill(Color(hex: 0x59658F).opacity(0.42)).frame(width: size, height: size)
+            Circle()
+                .fill(RadialGradient(
+                    colors: [Color(hex: 0xF7E8C6).opacity(0.28), Color(hex: 0xBFD0FF).opacity(0.08), .clear],
+                    center: .center,
+                    startRadius: size * 0.36,
+                    endRadius: size * 1.08
+                ))
+                .frame(width: size * 2.15, height: size * 2.15)
+            // Unlit disc with soft Earthshine gradient so the sphere reads naturally against deep sky.
+            Circle()
+                .fill(LinearGradient(colors: [Color(hex: 0x3C4875).opacity(0.55), Color(hex: 0x242D4E).opacity(0.65)],
+                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+                .overlay(Circle().strokeBorder(.white.opacity(0.08), lineWidth: max(0.5, size * 0.015)))
+                .frame(width: size, height: size)
             ZStack {
-                LinearGradient(colors: [Color(hex: 0xFFF8E6), Color(hex: 0xEBD9B2)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                RadialGradient(
+                    colors: [Color(hex: 0xFFF9EA), Color(hex: 0xF0DFB8), Color(hex: 0xD8C194)],
+                    center: UnitPoint(x: cycle < 0.5 ? 0.62 : 0.38, y: 0.42),
+                    startRadius: size * 0.05,
+                    endRadius: size * 0.65
+                )
                 Canvas { context, box in
-                    // The large dark plains, roughly where they sit.
-                    for (x, y, w, h) in [(0.30, 0.30, 0.24, 0.20), (0.52, 0.26, 0.17, 0.14), (0.62, 0.40, 0.20, 0.17), (0.26, 0.50, 0.22, 0.26), (0.74, 0.34, 0.10, 0.08), (0.46, 0.66, 0.16, 0.12)] {
-                        context.fill(Path(ellipseIn: CGRect(x: box.width * x, y: box.height * y, width: box.width * w, height: box.height * h)),
-                                     with: .color(Color(hex: 0xBBA67C).opacity(0.26)))
+                    // Large dark lunar maria and subtle bright rim detail.
+                    for (x, y, w, h, opacity) in [
+                        (0.30, 0.30, 0.24, 0.20, 0.24),
+                        (0.52, 0.26, 0.17, 0.14, 0.20),
+                        (0.62, 0.40, 0.20, 0.17, 0.25),
+                        (0.26, 0.50, 0.22, 0.26, 0.22),
+                        (0.74, 0.34, 0.10, 0.08, 0.18),
+                        (0.46, 0.66, 0.16, 0.12, 0.20),
+                    ] {
+                        context.fill(
+                            Path(ellipseIn: CGRect(x: box.width * x, y: box.height * y, width: box.width * w, height: box.height * h)),
+                            with: .color(Color(hex: 0x9C8964).opacity(opacity))
+                        )
                     }
-                }.blur(radius: size * 0.018)
+                }
+                .blur(radius: size * 0.016)
             }
             .frame(width: size, height: size)
             .clipShape(LitLimb(cycle: cycle))
@@ -169,16 +283,30 @@ struct LitLimb: Shape {
 struct SkyMarker: View {
     let sky: Sky
     let date: Date
+    var isEmphasized = false
 
     var body: some View {
         ZStack {
-            Circle().fill(RadialGradient(colors: [sky.glow.opacity(0.55), .clear], center: .center, startRadius: 4, endRadius: 27))
-                .frame(width: 54, height: 54)
+            Circle()
+                .fill(RadialGradient(
+                    colors: [sky.glow.opacity(isEmphasized ? 0.65 : 0.45), sky.glow.opacity(0.12), .clear],
+                    center: .center,
+                    startRadius: 4,
+                    endRadius: isEmphasized ? 32 : 25
+                ))
+                .frame(width: 64, height: 64)
             if sky.isNight {
-                Moon(date: date, size: 20)
+                Moon(date: date, size: isEmphasized ? 23 : 20)
             } else {
-                Circle().fill(LinearGradient(colors: [Color(hex: 0xFFF8E6), sky.glow], startPoint: .top, endPoint: .bottom))
-                    .frame(width: 19, height: 19)
+                Circle()
+                    .fill(RadialGradient(
+                        colors: [Color(hex: 0xFFFDF5), sky.glow],
+                        center: UnitPoint(x: 0.42, y: 0.38),
+                        startRadius: 2,
+                        endRadius: 12
+                    ))
+                    .overlay(Circle().strokeBorder(.white.opacity(0.65), lineWidth: 1))
+                    .frame(width: isEmphasized ? 22 : 19, height: isEmphasized ? 22 : 19)
             }
         }
         .accessibilityHidden(true)

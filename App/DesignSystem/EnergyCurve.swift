@@ -1,8 +1,8 @@
 import SleepScience
 import SwiftUI
 
-/// The predicted curve for one waking day, drawn as a hill under the sky. Nothing on it is measured, so it is always a
-/// line over a sky, and recorded sleep is always a bar (DESIGN.md, "Measured vs predicted").
+/// The predicted curve for one waking day, drawn as a luminous ridge under the sky. Nothing on it is measured, so it is
+/// always a line over a sky, and recorded sleep is always a bar (DESIGN.md, "Measured vs predicted").
 struct EnergyCurve: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let forecast: DayForecast
@@ -40,18 +40,45 @@ struct EnergyCurve: View {
         let points = edgeToEdge(forecast.curve.filter { $0.time >= forecast.wake && $0.time <= forecast.bedtime }
             .map { CGPoint(x: x($0.time), y: height($0.alertness)) })
         let shown = drawn || reduceMotion
+        let thresholdHeight = height(ThreeProcessParameters.published.sleepinessThreshold)
+        let firstY = points.first?.y ?? 0.5
         GeometryReader { geo in
             let plot = CGRect(x: 0, y: Self.labelRoom, width: geo.size.width, height: max(1, geo.size.height - Self.labelRoom - 26))
             ZStack(alignment: .topLeading) {
+                // Distant atmospheric ridge for terrain depth behind the predicted curve.
+                let backdropPoints = points.map { CGPoint(x: $0.x, y: min(1, $0.y * 0.84 + 0.10)) }
+                CurveShape(points: backdropPoints, plot: plot, closed: true)
+                    .fill(LinearGradient(
+                        colors: [sky.hill.opacity(0.28), sky.hill.opacity(0.05)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ))
+
                 CurveShape(points: points, plot: plot, closed: true)
-                    .fill(LinearGradient(colors: [sky.hill.opacity(0.35), sky.hill], startPoint: .init(x: 0.5, y: plot.minY / geo.size.height), endPoint: .bottom))
-                guide("Rested peak", at: height(forecast.referencePeak), in: plot)
-                guide("Lower energy", at: height(ThreeProcessParameters.published.sleepinessThreshold), in: plot)
-                // The line is drawn over a hill that is already there.
+                    .fill(LinearGradient(
+                        colors: [sky.hill.opacity(0.48), sky.hill],
+                        startPoint: .init(x: 0.5, y: plot.minY / geo.size.height),
+                        endPoint: .bottom
+                    ))
+
+                guide("Rested peak", at: height(forecast.referencePeak), placeAbove: true, in: plot)
+                // Keep Lower energy clear of both the curve start and the wake/bedtime footer below.
+                guide("Lower energy", at: thresholdHeight, placeAbove: firstY > thresholdHeight + 0.14, in: plot)
+
+                // Soft glow under the remaining portion of the day.
                 Group {
-                    line(points, plot).opacity(0.4)
+                    CurveShape(points: points, plot: plot, closed: true)
+                        .fill(LinearGradient(
+                            colors: [sky.glow.opacity(0.14), sky.glow.opacity(0.02), .clear],
+                            startPoint: .init(x: 0.5, y: plot.minY / geo.size.height),
+                            endPoint: .init(x: 0.5, y: plot.maxY / geo.size.height)
+                        ))
+                        .mask(alignment: .trailing) {
+                            Rectangle().frame(width: geo.size.width * (1 - (cursor.map { x($0.time) } ?? 0.0)))
+                        }
+                    line(points, plot).opacity(0.34)
                     line(points, plot).mask(alignment: .trailing) {
-                        // What is left of the day stays bright.
+                        // What is left of the day stays luminous.
                         Rectangle().frame(width: geo.size.width * (1 - (cursor.map { x($0.time) } ?? 0.0)))
                     }
                     ForEach(labels(width: geo.size.width), id: \.event) { label in
@@ -59,11 +86,13 @@ struct EnergyCurve: View {
                     }
                 }
                 .mask(alignment: .leading) { Rectangle().frame(width: shown ? geo.size.width : 0).padding(.vertical, -40) }
+
                 if let cursor {
                     // The line stops at the lower guide. Any further and it crosses that label in the morning.
                     AlongCurve(position: shown ? x(cursor.time) : 0, points: points, plot: plot,
-                               ground: plot.maxY - plot.height * height(ThreeProcessParameters.published.sleepinessThreshold)) {
-                        SkyMarker(sky: sky, date: cursor.time)
+                               ground: plot.maxY - plot.height * thresholdHeight,
+                               emphasizeBeam: isScrubbing) {
+                        SkyMarker(sky: sky, date: cursor.time, isEmphasized: isScrubbing)
                     }
                 }
             }
@@ -76,7 +105,7 @@ struct EnergyCurve: View {
         }
         // Labels inside the drawing would collide at the largest sizes. The schedule lists the same times in full size.
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .onAppear { withAnimation(.smooth(duration: 1.1)) { drawn = true } }
+        .onAppear { withAnimation(.smooth(duration: 1.05)) { drawn = true } }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Predicted alertness from wake to bedtime")
         .accessibilityChartDescriptor(AlertnessAudioGraph(forecast: forecast))
@@ -91,31 +120,59 @@ struct EnergyCurve: View {
     /// Warm where alertness is predicted high and cool where it is low, by height and not by time.
     private func line(_ points: [CGPoint], _ plot: CGRect) -> some View {
         CurveShape(points: points, plot: plot, closed: false)
-            .stroke(LinearGradient(stops: [.init(color: Color(hex: 0xFFD596), location: 0.15), .init(color: Color(hex: 0xE9B68E), location: 0.5), .init(color: Color(hex: 0x9FB4EE), location: 0.95)],
-                                   startPoint: .top, endPoint: .bottom),
-                    style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+            .stroke(
+                LinearGradient(
+                    stops: [
+                        .init(color: Color(hex: 0xFFD99D), location: 0.12),
+                        .init(color: Color(hex: 0xEBB78B), location: 0.50),
+                        .init(color: Color(hex: 0x9BB2F0), location: 0.94),
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                ),
+                style: StrokeStyle(lineWidth: isScrubbing ? 3.5 : 3, lineCap: .round, lineJoin: .round)
+            )
     }
 
-    private func guide(_ text: String, at height: Double, in plot: CGRect) -> some View {
+    private func guide(_ text: String, at height: Double, placeAbove: Bool, in plot: CGRect) -> some View {
         let y = plot.maxY - plot.height * height
         return ZStack(alignment: .topLeading) {
-            Rectangle().fill(.white.opacity(0.16)).frame(width: plot.width, height: 0.5).offset(y: y)
-            // The curve always falls toward bedtime, so the upper right and lower left stay clear of it.
-            Text(text).font(.caption2.weight(.medium)).foregroundStyle(.white.opacity(0.9)).fixedSize()
+            Path { path in
+                path.move(to: CGPoint(x: 0, y: y))
+                path.addLine(to: CGPoint(x: plot.width, y: y))
+            }
+            .stroke(.white.opacity(0.20), style: StrokeStyle(lineWidth: 0.75, dash: [3, 4]))
+
+            // The curve falls toward bedtime, so Rested peak stays on the upper right and Lower energy on the left.
+            Text(text)
+                .font(.caption2.weight(.medium))
+                .foregroundStyle(.white.opacity(0.9))
+                .fixedSize()
                 .frame(width: plot.width - 2 * Spacing.card, alignment: height > 0.5 ? .trailing : .leading)
-                .offset(x: Spacing.card, y: y + (height > 0.5 ? -17 : 5))
+                .offset(x: Spacing.card, y: y + (placeAbove ? -17 : 5))
         }
     }
 
     private func mark(_ event: EnergyEvent, showsTime: Bool, width: CGFloat, in plot: CGRect) -> some View {
-        let center = CGPoint(x: width * x(event.time), y: plot.maxY - plot.height * height(event.alertness ?? 0))
+        let pointHeight = height(event.alertness ?? 0)
+        let center = CGPoint(x: width * x(event.time), y: plot.maxY - plot.height * pointHeight)
         return ZStack {
-            Circle().fill(sky.hill).overlay(Circle().strokeBorder(.white.opacity(0.95), lineWidth: 2)).frame(width: 10, height: 10)
+            Circle()
+                .fill(.white.opacity(0.18))
+                .frame(width: 18, height: 18)
+                .position(center)
+            Circle()
+                .fill(sky.hill)
+                .overlay(Circle().strokeBorder(.white.opacity(0.95), lineWidth: 2))
+                .frame(width: 10, height: 10)
                 .position(center)
             if showsTime {
-                Text(Formatting.time(event.time)).font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(.white).fixedSize()
+                Text(Formatting.time(event.time))
+                    .font(.caption.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(.white)
+                    .fixedSize()
                     // Late in the day the curve runs down to the mark from the left, so a time above it would sit on the line.
-                    .position(x: min(width - 40, max(40, center.x)), y: center.y + (height(event.alertness ?? 0) < 0.35 ? 18 : -18))
+                    .position(x: min(width - 42, max(42, center.x)), y: center.y + (pointHeight < 0.35 ? 18 : -18))
             }
         }
     }
@@ -134,7 +191,7 @@ struct EnergyCurve: View {
     }
 }
 
-/// The curve in a plot rectangle. Points run 0...1 with y up.
+/// Smooth Catmull-Rom spline in a plot rectangle. Points run 0...1 with y up.
 private struct CurveShape: Shape {
     let points: [CGPoint]
     let plot: CGRect
@@ -143,8 +200,22 @@ private struct CurveShape: Shape {
     func path(in rect: CGRect) -> Path {
         let mapped = points.map { CGPoint(x: plot.minX + plot.width * $0.x, y: plot.maxY - plot.height * $0.y) }
         return Path { path in
-            path.addLines(mapped)
-            guard closed, let first = mapped.first, let last = mapped.last else { return }
+            guard let first = mapped.first else { return }
+            path.move(to: first)
+            if mapped.count == 2 {
+                path.addLine(to: mapped[1])
+            } else if mapped.count > 2 {
+                for index in 0..<(mapped.count - 1) {
+                    let p0 = mapped[max(0, index - 1)]
+                    let p1 = mapped[index]
+                    let p2 = mapped[index + 1]
+                    let p3 = mapped[min(mapped.count - 1, index + 2)]
+                    let c1 = CGPoint(x: p1.x + (p2.x - p0.x) / 6, y: p1.y + (p2.y - p0.y) / 6)
+                    let c2 = CGPoint(x: p2.x - (p3.x - p1.x) / 6, y: p2.y - (p3.y - p1.y) / 6)
+                    path.addCurve(to: p2, control1: c1, control2: c2)
+                }
+            }
+            guard closed, let last = mapped.last else { return }
             path.addLine(to: CGPoint(x: last.x, y: rect.maxY))
             path.addLine(to: CGPoint(x: first.x, y: rect.maxY))
             path.closeSubpath()
@@ -158,6 +229,7 @@ private struct AlongCurve<Content: View>: View, Animatable {
     let points: [CGPoint]
     let plot: CGRect
     let ground: CGFloat
+    var emphasizeBeam = false
     @ViewBuilder let content: Content
 
     nonisolated var animatableData: Double {
@@ -168,9 +240,22 @@ private struct AlongCurve<Content: View>: View, Animatable {
     var body: some View {
         let y = plot.maxY - plot.height * level
         let x = plot.minX + plot.width * position
+        let beamBottom = max(y, ground)
         ZStack {
-            Rectangle().fill(LinearGradient(colors: [.white.opacity(0.55), .white.opacity(0)], startPoint: .top, endPoint: .bottom))
-                .frame(width: 1, height: max(0, ground - y)).position(x: x, y: (y + ground) / 2)
+            Rectangle()
+                .fill(LinearGradient(
+                    colors: [.white.opacity(emphasizeBeam ? 0.78 : 0.48), .white.opacity(0)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                ))
+                .frame(width: emphasizeBeam ? 1.5 : 1, height: max(0, beamBottom - y))
+                .position(x: x, y: (y + beamBottom) / 2)
+            if emphasizeBeam {
+                Circle()
+                    .fill(.white.opacity(0.9))
+                    .frame(width: 5, height: 5)
+                    .position(x: x, y: y)
+            }
             // Whole at waking and at bedtime, where the curve meets the edge of the screen.
             content.position(x: min(plot.maxX - 14, max(plot.minX + 14, x)), y: y)
         }
@@ -228,13 +313,24 @@ struct CurveTimes: View {
     @Environment(\.dynamicTypeSize) private var size
     let forecast: DayForecast
     var body: some View {
-        let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.s)) : AnyLayout(HStackLayout())
+        let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.s)) : AnyLayout(HStackLayout(spacing: Spacing.m))
         layout {
-            Label(Formatting.time(forecast.wake), systemImage: "sunrise.fill").accessibilityLabel("Wake \(Formatting.time(forecast.wake))")
-            if !size.isAccessibilitySize { Spacer() }
-            Label(Formatting.time(forecast.bedtime), systemImage: "bed.double.fill").accessibilityLabel("Usual bedtime \(Formatting.time(forecast.bedtime))")
+            Label(Formatting.time(forecast.wake), systemImage: "sunrise.fill")
+                .accessibilityLabel("Wake \(Formatting.time(forecast.wake))")
+            if !size.isAccessibilitySize {
+                Capsule()
+                    .fill(LinearGradient(
+                        colors: [.white.opacity(0.24), .white.opacity(0.08), .white.opacity(0.24)],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    ))
+                    .frame(height: 1)
+                    .accessibilityHidden(true)
+            }
+            Label(Formatting.time(forecast.bedtime), systemImage: "bed.double.fill")
+                .accessibilityLabel("Usual bedtime \(Formatting.time(forecast.bedtime))")
         }
-        .font(.caption.weight(.medium).monospacedDigit()).labelStyle(.titleAndIcon).foregroundStyle(.white.opacity(0.8))
+        .font(.caption.weight(.medium).monospacedDigit()).labelStyle(.titleAndIcon).foregroundStyle(.white.opacity(0.84))
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
