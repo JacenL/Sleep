@@ -7,15 +7,30 @@ struct EventDetailView: View {
     let planned: Bool
 
     var body: some View {
+        let sky = Sky(at: event.time)
         CozyList {
             Section {
-                VStack(alignment: .leading, spacing: 4) {
-                    SkyMarker(sky: Sky(at: event.time), date: event.time).scaleEffect(1.3).frame(width: 30, height: 44).padding(.leading, 2)
-                    Text((event.kind == .windDown ? "" : "About ") + Formatting.moment(event.time)).font(Typography.largeNumeral)
-                    Text(event.kind.meaning).foregroundStyle(.white.opacity(0.9))
+                VStack(alignment: .leading, spacing: Spacing.m) {
+                    HStack(alignment: .center, spacing: Spacing.m) {
+                        SkyMarker(sky: sky, date: event.time, isEmphasized: true)
+                            .frame(width: 40, height: 40)
+                        Text(event.kind == .windDown ? "Planning prompt" : "Model estimate")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.white.opacity(0.9))
+                            .padding(.horizontal, 10).padding(.vertical, 4)
+                            .background(.white.opacity(0.14), in: Capsule())
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text((event.kind == .windDown ? "" : "About ") + Formatting.moment(event.time))
+                            .font(Typography.largeNumeral)
+                        Text(event.kind.meaning)
+                            .foregroundStyle(.white.opacity(0.9))
+                    }
                 }
-                .foregroundStyle(.white).padding(Spacing.card).frame(maxWidth: .infinity, alignment: .leading)
-                .background(SkyBackground(sky: Sky(at: event.time), starDepth: 0.9))
+                .foregroundStyle(.white)
+                .padding(Spacing.card)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(SkyBackground(sky: sky, starDepth: 0.9))
                 .accessibilityElement(children: .combine)
                 .listRowInsets(EdgeInsets())
             }
