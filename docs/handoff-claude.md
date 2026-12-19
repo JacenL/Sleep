@@ -1,7 +1,9 @@
 # Claude handoff · December 18, 2026
 
-Branch `claude/work`, from `m2-data-layer` at `aa01bf5`. Nothing is pushed or
-merged. Claude owns `App/Services` and `AppTests` while three agents work.
+Branch `claude/work`. It holds everything: Claude's work, Gemini's redesign
+(`m2-data-layer` at `74f3fe6`) and Codex's review (`codex/review` at `d26d7da`).
+Nothing is pushed, and `m2-data-layer` does not have this branch yet. Claude owns
+`App/Services` and `AppTests` while three agents work.
 
 ## Done
 
@@ -68,19 +70,25 @@ and had lost its VoiceOver name, the sleepiness ratings were coloured by how
 alert they are, estimated nights were always striped in the day details, and
 DESIGN.md described effects the app doesn't have.
 
-**Checked with the redesign.** 126 science tests, 153 app tests and all 23 UI
-tests pass on this branch, split over the two simulators. Run
+**Checked with everything merged.** 131 science tests, 153 app tests and all 23 UI
+tests pass, split over the two simulators, with 40 seeds for the random tests. The
+private night check gives the same times with and without Codex's two package
+fixes. Run
 `testAccessibilityAudit` on the iPhone 17e. On the Pro Max it reports text
 contrast that is clearly above 4.5:1, and did so before the redesign.
 `testMonthKeepsItsCaptionClear` fails on the old calendar, as it should.
 
 ## Next step
 
-Codex ran out of its usage limit on December 18 with job 6 unfinished. Its five
-commits on `codex/review` are complete. `check_mccauley.py` in its folder is not
-committed and not checked. Leave it for Codex.
+When the owner asks, fast-forward `m2-data-layer` to this branch in the `sleep`
+folder, while that folder is clean. Move what still matters from here into
+`docs/ROADMAP.md` first and delete this file.
 
-When the owner asks, combine `codex/review` into this branch. Both change
-`NightDetector.swift`, in different lines, and they merge without conflicts.
+Codex ran out of its usage limit on December 18 with job 6 unfinished.
+`check_mccauley.py` in its folder is not committed and not checked. Leave it, and
+`docs/handoff-codex.md`, for Codex. The five app findings listed there are fixed,
+and both of its questions for the owner are answered (SCIENCE.md section 3.1,
+"Wake-up taps", and `MotionHistoryProvider`, which retries after an empty read).
+
 After the night ending December 19, copy the phone's database, add the owner's
 times to `nights.txt` and run `check.sh`.
