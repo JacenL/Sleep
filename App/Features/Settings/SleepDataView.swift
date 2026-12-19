@@ -182,14 +182,20 @@ struct SleepSourceControls: View {
         } else {
             switch model.motionAuthorization {
             case .denied, .restricted:
-                Text("Motion & Fitness is off for Sleep, so nights are not detected. Turn it on in Settings › Privacy & Security › Motion & Fitness.")
-                    .foregroundStyle(Palette.secondaryText)
+                HStack(alignment: .top, spacing: Spacing.m) {
+                    IconBadge(systemName: "figure.walk.motion", tint: Palette.secondaryText, size: 32, symbolSize: 15)
+                    Text("Motion & Fitness is off for Sleep, so nights are not detected. Turn it on in Settings › Privacy & Security › Motion & Fitness.")
+                        .foregroundStyle(Palette.secondaryText)
+                }
             case .notDetermined:
                 Button("Set up Motion & Fitness", systemImage: "iphone.gen3") {
                     Task { await model.requestMotionAccess() }
                 }
             case .authorized:
-                Label("Automatic tracking is on", systemImage: "checkmark.circle")
+                HStack(spacing: Spacing.m) {
+                    IconBadge(systemName: "checkmark.circle.fill", tint: Palette.accent, size: 32, symbolSize: 15)
+                    Text("Automatic tracking is on")
+                }
                 if let run = model.lastDetectionRun {
                     LabeledContent("Detection last ran", value: Formatting.time(run))
                 } else {

@@ -13,9 +13,22 @@ struct SetupButton: View {
 /// Optional, repeatable setup. Until Save the answers are a local draft.
 /// Source permissions are independent choices after saving the plan.
 struct SleepSetupView: View {
-    private enum Step: Int, CaseIterable { case morning, rhythm, target, tracking }
+    private enum Step: Int, CaseIterable {
+        case morning, rhythm, target, tracking
+
+        var sky: SkyMoment {
+            switch self {
+            case .morning: .dawn
+            case .rhythm: .dusk
+            case .target: .night
+            case .tracking: .day
+            }
+        }
+    }
+
     @Environment(Dashboard.self) private var dashboard
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var step = Step.morning
     @State private var preferences: SleepPlan.Preferences
     @State private var answers: SetupAnswers
@@ -53,17 +66,29 @@ struct SleepSetupView: View {
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         if step == .target || step == .rhythm {
-                            Button("Back") { step = step == .target ? .rhythm : .morning }
+                            Button("Back") {
+                                withAnimation(reduceMotion ? nil : .smooth(duration: 0.25)) {
+                                    step = step == .target ? .rhythm : .morning
+                                }
+                            }
                         } else if step == .morning {
                             Button("Cancel") { dismiss() }
                         }
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         switch step {
-                        case .morning: Button("Next") { step = .rhythm }
-                        case .rhythm: Button("Next") { step = .target }
-                        case .target: Button("Save") { save() }.disabled(dashboard.planError != nil)
-                        case .tracking: Button("Done") { dismiss() }
+                        case .morning:
+                            Button("Next") {
+                                withAnimation(reduceMotion ? nil : .smooth(duration: 0.25)) { step = .rhythm }
+                            }
+                        case .rhythm:
+                            Button("Next") {
+                                withAnimation(reduceMotion ? nil : .smooth(duration: 0.25)) { step = .target }
+                            }
+                        case .target:
+                            Button("Save") { save() }.disabled(dashboard.planError != nil)
+                        case .tracking:
+                            Button("Done") { dismiss() }
                         }
                     }
                 }
@@ -159,46 +184,85 @@ struct SleepSetupView: View {
             intro("sun.horizon.fill", "Are you a morning or evening person?",
                   "Picture a week with nothing planned. When would you naturally go to bed and get up?")
             ForEach(IngreCircadianType.allCases, id: \.self) { type in
-                choice(type.title, type.symbol, selected: rhythmAnswered && answers.circadianType == type) { answers.circadianType = type }
+                let tint: Color = (type == .morning || type == .intermediate) ? Palette.energyHigh : Palette.sleep
+                choice(type.title, type.symbol, tint: tint, selected: rhythmAnswered && answers.circadianType == type) {
+                    answers.circadianType = type
+                }
             }
-            choice("Not sure", "questionmark", selected: rhythmAnswered && answers.circadianType == nil) { answers.circadianType = nil }
+            choice("Not sure", "questionmark", tint: Palette.secondaryText, selected: rhythmAnswered && answers.circadianType == nil) {
+                answers.circadianType = nil
+            }
         } footer: {
             Text("This moves your predicted peak earlier or later. In the study behind the energy model, asking this made predictions a little more accurate. If you’re not sure, we’ll use your sleep times instead.")
         }
+        .sensoryFeedback(.selection, trigger: answers.circadianType)
     }
 
-    private func choice(_ title: String, _ symbol: String, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button { action(); rhythmAnswered = true } label: {
+    private func choice(_ title: String, _ symbol: String, tint: Color, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button {
+            withAnimation(reduceMotion ? nil : .snappy(duration: 0.22)) {
+                action()
+                rhythmAnswered = true
+            }
+        } label: {
             HStack(spacing: Spacing.m) {
-                Image(systemName: symbol).foregroundStyle(selected ? Palette.accent : Palette.secondaryText).frame(width: 28).accessibilityHidden(true)
+                IconBadge(systemName: symbol, tint: selected ? Palette.accent : tint, size: 34, symbolSize: 15)
                 Text(title).foregroundStyle(Color.primary).fontWeight(selected ? .semibold : .regular)
                 Spacer()
-                if selected { Image(systemName: "checkmark.circle.fill").foregroundStyle(Palette.accent).accessibilityHidden(true) }
+                if selected {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(Palette.accent)
+                        .transition(.scale.combined(with: .opacity))
+                        .accessibilityHidden(true)
+                }
             }.frame(minHeight: 44).contentShape(Rectangle())
         }
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private func intro(_ symbol: String, _ title: String, _ text: String) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.m) {
+        let sky = Sky(step.sky)
+        return VStack(alignment: .leading, spacing: Spacing.m) {
             HStack(spacing: 6) {
                 ForEach(Step.allCases, id: \.self) { item in
-                    Capsule().fill(item.rawValue <= step.rawValue ? Palette.accent : Palette.accent.opacity(0.18)).frame(height: 5)
+                    Capsule()
+                        .fill(item.rawValue <= step.rawValue ? sky.glow : .white.opacity(0.24))
+                        .frame(height: 5)
                 }
             }
-            .accessibilityElement().accessibilityLabel("Step \(step.rawValue + 1) of \(Step.allCases.count)")
-            Image(systemName: symbol).font(.system(size: 34)).foregroundStyle(Palette.sleep).frame(height: 44).padding(.top, Spacing.m).accessibilityHidden(true)
-            Text(title).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
-            Text(text).foregroundStyle(Palette.secondaryText)
+            .accessibilityElement()
+            .accessibilityLabel("Step \(step.rawValue + 1) of \(Step.allCases.count)")
+
+            Image(systemName: symbol)
+                .font(.system(size: 24, weight: .semibold))
+                .foregroundStyle(sky.glow)
+                .frame(width: 52, height: 52)
+                .background(.white.opacity(0.12), in: Circle())
+                .overlay(Circle().strokeBorder(.white.opacity(0.22), lineWidth: 0.75))
+                .padding(.top, Spacing.xs)
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text(title)
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .accessibilityAddTraits(.isHeader)
+                Text(text)
+                    .foregroundStyle(.white.opacity(0.88))
+            }
         }
-        .padding(.vertical, 10)
-        .listRowSeparator(.hidden, edges: .bottom)
+        .padding(Spacing.card)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(SkyBackground(sky: sky, starDepth: 0.85))
+        .listRowInsets(EdgeInsets())
     }
 
     private func save() {
         do {
             try dashboard.environment.saveWakePreferences(preferences, answers: answers)
-            step = .tracking
+            withAnimation(reduceMotion ? nil : .smooth(duration: 0.25)) {
+                step = .tracking
+            }
             Task { await dashboard.refresh() }
         } catch { self.error = error.localizedDescription }
     }

@@ -53,6 +53,7 @@ struct InsightsView: View {
 /// When you usually sleep, and how steady that is.
 private struct TimingCard: View {
     @Environment(\.dynamicTypeSize) private var size
+    @Environment(\.colorScheme) private var scheme
     let schedule: HabitualSchedule?
     let regularity: SleepRegularity.Result?
 
@@ -62,12 +63,15 @@ private struct TimingCard: View {
                 if let schedule, !schedule.isDefault {
                     VStack(alignment: .leading, spacing: Spacing.m) {
                         CardTitle("Your usual night")
-                        let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.m)) : AnyLayout(HStackLayout(spacing: Spacing.m))
+                        let layout = size.isAccessibilitySize
+                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.m))
+                            : AnyLayout(HStackLayout(spacing: Spacing.m))
                         layout {
-                            figure("Typical bedtime", schedule.onset.description)
-                            figure("Typical wake", schedule.wake.description)
+                            figure("Typical bedtime", schedule.onset.description, icon: "moon.stars.fill", tint: Palette.sleep)
+                            figure("Typical wake", schedule.wake.description, icon: "sunrise.fill", tint: Palette.energyHigh)
                         }
-                        Text("The middle value of your latest \(schedule.daysUsed) recorded nights.").font(.footnote).foregroundStyle(Palette.secondaryText)
+                        Text("The middle value of your latest \(schedule.daysUsed) recorded nights.")
+                            .font(.footnote).foregroundStyle(Palette.secondaryText)
                     }
                     Divider()
                 }
@@ -90,27 +94,74 @@ private struct TimingCard: View {
         }
     }
 
-    private func figure(_ title: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(value).font(Typography.largeNumeral)
-            Text(title).font(.subheadline).foregroundStyle(Palette.secondaryText)
+    private func figure(_ title: String, _ value: String, icon: String, tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if !size.isAccessibilitySize {
+                IconBadge(systemName: icon, tint: tint, size: 28, symbolSize: 13)
+            }
+            Text(value).font(Typography.statNumeral)
+            Text(title).font(.caption).foregroundStyle(Palette.secondaryText)
         }
-        .frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
+        .padding(Spacing.m)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.inset, in: .rect(cornerRadius: 16, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(scheme == .dark ? Color.white.opacity(0.06) : Color(hex: 0x171E34).opacity(0.05), lineWidth: 0.5)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
-/// A plain ruler from 0 to 100. No zones or colours, because no cutoff for this index is established.
+/// A plain calibrated ruler from 0 to 100. No zones or colours, because no cutoff for this index is established.
 private struct RegularityScale: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown = false
     let value: Double
+
     var body: some View {
-        GeometryReader { geo in
-            let x = geo.size.width * min(1, max(0, value / 100))
-            ZStack(alignment: .leading) {
-                Capsule().fill(Palette.sleep.opacity(0.16))
-                Capsule().fill(Palette.sleep).frame(width: max(8, x))
+        let fraction = min(1, max(0, value / 100))
+        VStack(spacing: 4) {
+            GeometryReader { geo in
+                let x = geo.size.width * (shown || reduceMotion ? fraction : 0)
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Palette.inset).frame(height: 10)
+                    // Calibrated quarter ticks.
+                    ForEach([0.25, 0.5, 0.75], id: \.self) { mark in
+                        Rectangle()
+                            .fill(Palette.secondaryText.opacity(0.24))
+                            .frame(width: 1, height: 10)
+                            .offset(x: geo.size.width * mark)
+                    }
+                    Capsule()
+                        .fill(LinearGradient(
+                            colors: [Palette.sleep.opacity(0.65), Palette.sleep],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        ))
+                        .frame(width: max(10, x), height: 10)
+                    Circle()
+                        .fill(Palette.surface)
+                        .overlay(Circle().strokeBorder(Palette.sleep, lineWidth: 2.5))
+                        .frame(width: 14, height: 14)
+                        .offset(x: min(max(0, x - 7), max(0, geo.size.width - 14)))
+                }
+                .animation(reduceMotion ? nil : .smooth(duration: 0.75), value: shown)
             }
+            .frame(height: 14)
+            HStack {
+                Text("0")
+                Spacer()
+                Text("50")
+                Spacer()
+                Text("100")
+            }
+            .font(.caption2.monospacedDigit())
+            .foregroundStyle(Palette.secondaryText.opacity(0.75))
         }
-        .frame(height: 8).padding(.vertical, Spacing.xs).accessibilityHidden(true)
+        .padding(.vertical, Spacing.xs)
+        .onAppear { shown = true }
+        .accessibilityHidden(true)
     }
 }
 
@@ -145,20 +196,33 @@ private struct WeekdayCard: View {
                 VStack(alignment: .leading, spacing: Spacing.m) {
                     VStack(alignment: .leading, spacing: 2) {
                         CardTitle("By day of the week")
-                        Text("Average night before each day, over \(week.nights) nights").font(.subheadline).foregroundStyle(Palette.secondaryText)
+                        Text("Average night before each day, over \(week.nights) nights")
+                            .font(.subheadline).foregroundStyle(Palette.secondaryText)
                     }
                     VStack(spacing: Spacing.s) {
                         ForEach(week.entries, id: \.weekday) { entry in
                             HStack(spacing: Spacing.m) {
-                                Text(calendar.shortStandaloneWeekdaySymbols[entry.weekday - 1]).font(.subheadline).foregroundStyle(Palette.secondaryText)
-                                    .frame(minWidth: 36, alignment: .leading)
+                                Text(calendar.shortStandaloneWeekdaySymbols[entry.weekday - 1])
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundStyle(Palette.secondaryText)
+                                    .frame(minWidth: 38, alignment: .leading)
                                 if !size.isAccessibilitySize {
                                     GeometryReader { geo in
-                                        Capsule().fill(Palette.sleep).frame(width: max(8, geo.size.width * entry.average / max(most, 1)))
-                                            .frame(maxHeight: .infinity)
-                                    }.frame(height: 8)
+                                        ZStack(alignment: .leading) {
+                                            Capsule().fill(Palette.inset).frame(height: 9)
+                                            Capsule()
+                                                .fill(LinearGradient(
+                                                    colors: [Palette.sleep.opacity(0.75), Palette.sleep],
+                                                    startPoint: .leading,
+                                                    endPoint: .trailing
+                                                ))
+                                                .frame(width: max(9, geo.size.width * entry.average / max(most, 1)), height: 9)
+                                        }
+                                        .frame(maxHeight: .infinity)
+                                    }.frame(height: 12)
                                 } else { Spacer() }
-                                Text(Formatting.duration(entry.average)).font(.subheadline.weight(.semibold).monospacedDigit())
+                                Text(Formatting.duration(entry.average))
+                                    .font(.subheadline.weight(.semibold).monospacedDigit())
                                     .frame(minWidth: 74, alignment: .trailing)
                             }
                             .accessibilityElement(children: .combine)
@@ -178,18 +242,30 @@ private struct CheckInCard: View {
             AlertnessCheckView(model: AlertnessChecks(environment: dashboard.environment))
         } label: {
             HStack(spacing: 14) {
-                SkyMarker(sky: Sky(.dusk), date: .now).scaleEffect(1.3).frame(width: 40, height: 40)
-                VStack(alignment: .leading, spacing: 2) {
+                SkyMarker(sky: Sky(.dusk), date: .now, isEmphasized: true)
+                    .frame(width: 40, height: 40)
+                VStack(alignment: .leading, spacing: 3) {
                     Text("How alert do you feel?").font(.headline)
-                    Text("Alertness check-in · takes a few seconds").font(.subheadline)
+                    Text("Alertness check-in · takes a few seconds")
+                        .font(.subheadline)
+                        .foregroundStyle(.white.opacity(0.85))
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).accessibilityHidden(true)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .frame(width: 30, height: 30)
+                    .background(.white.opacity(0.14), in: Circle())
+                    .accessibilityHidden(true)
             }
-            .multilineTextAlignment(.leading).foregroundStyle(.white)
+            .multilineTextAlignment(.leading)
+            .foregroundStyle(.white)
             .padding(Spacing.card)
-            .background(SkyBackground(sky: Sky(.dusk), starDepth: 0.8))
+            .background(SkyBackground(sky: Sky(.dusk), starDepth: 0.85))
             .clipShape(.rect(cornerRadius: Spacing.cardCornerRadius, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: Spacing.cardCornerRadius, style: .continuous)
+                    .strokeBorder(.white.opacity(0.14), lineWidth: 0.75)
+            }
         }
         .buttonStyle(PressableStyle())
         .accessibilityIdentifier("Alertness check-in")

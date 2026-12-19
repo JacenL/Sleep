@@ -21,43 +21,70 @@ private func sleepinessLabel(_ rating: Int) -> String {
 struct AlertnessCheckView: View {
     @Environment(Dashboard.self) private var dashboard
     @Environment(\.scenePhase) private var phase
+    @Environment(\.colorScheme) private var scheme
     @AppStorage("openOnInsights") private var openOnInsights = false
     @State var model: AlertnessChecks
     @State private var selection: Int?
     @State private var saved = false
     @State private var problem: String?
 
+    private func badgeColor(for level: Int) -> Color {
+        switch level {
+        case 1...3: Palette.energyHigh
+        case 4...5: Palette.accent
+        default: Palette.sleep
+        }
+    }
+
     var body: some View {
         CozyList {
             if saved {
                 Section {
-                    Label("Check-in saved", systemImage: "checkmark.circle.fill").font(.headline)
-                    Text("Your rating stays separate from your sleep log and energy forecast.")
-                        .foregroundStyle(Palette.secondaryText)
-                    Button("New check-in") { saved = false }
+                    HStack(spacing: Spacing.m) {
+                        IconBadge(systemName: "checkmark.circle.fill", tint: Palette.accent, size: 38, symbolSize: 18)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Check-in saved").font(.headline)
+                            Text("Your rating stays separate from your sleep log and energy forecast.")
+                                .font(.subheadline).foregroundStyle(Palette.secondaryText)
+                        }
+                    }
+                    .padding(.vertical, Spacing.xs)
+                    Button("New check-in") { withAnimation(.smooth) { saved = false } }
                 }
             } else {
                 Section {
                     ForEach(SleepinessScale.range, id: \.self) { level in
+                        let isSelected = selection == level
+                        let badge = badgeColor(for: level)
                         Button {
-                            selection = level
+                            withAnimation(.snappy(duration: 0.22)) { selection = level }
                         } label: {
                             HStack(spacing: 14) {
-                                Text("\(level)").font(.headline.monospacedDigit())
-                                    .foregroundStyle(Palette.sleep).frame(width: 18)
-                                Text(sleepinessLabel(level)).foregroundStyle(.primary)
+                                Text("\(level)")
+                                    .font(.subheadline.weight(.bold).monospacedDigit())
+                                    .foregroundStyle(isSelected ? Palette.onInk : badge)
+                                    .frame(width: 28, height: 28)
+                                    .background(
+                                        isSelected ? Palette.ink : badge.opacity(scheme == .dark ? 0.16 : 0.11),
+                                        in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    )
+                                Text(sleepinessLabel(level))
+                                    .fontWeight(isSelected ? .semibold : .regular)
+                                    .foregroundStyle(.primary)
                                 Spacer()
-                                if selection == level {
-                                    Image(systemName: "checkmark").foregroundStyle(Palette.sleep)
+                                if isSelected {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .foregroundStyle(Palette.accent)
+                                        .transition(.scale.combined(with: .opacity))
                                 }
                             }
-                            .frame(minHeight: 32)
+                            .frame(minHeight: 38)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("\(level), \(sleepinessLabel(level))")
                         .accessibilityIdentifier("sleepiness-\(level)")
-                        .accessibilityAddTraits(selection == level ? .isSelected : [])
+                        .accessibilityAddTraits(isSelected ? .isSelected : [])
                     }
                 } header: {
                     VStack(alignment: .leading, spacing: 6) {
@@ -67,6 +94,7 @@ struct AlertnessCheckView: View {
                 } footer: {
                     Text("Optional. Save how you feel before looking at Energy. Your rating and any available forecast stay on this iPhone.")
                 }
+                .sensoryFeedback(.selection, trigger: selection)
             }
             Section {
                 NavigationLink {
@@ -93,7 +121,7 @@ struct AlertnessCheckView: View {
                     do {
                         try model.save(rating: selection, snapshot: dashboard.error == nil ? dashboard.snapshot : nil)
                         self.selection = nil
-                        saved = true
+                        withAnimation(.smooth) { saved = true }
                     } catch { problem = error.localizedDescription }
                 }.disabled(selection == nil)
             }
@@ -151,22 +179,32 @@ private struct AlertnessHistoryView: View {
 }
 
 private struct CheckInRow: View {
+    @Environment(\.colorScheme) private var scheme
     let entry: AlertnessCheck
 
     var body: some View {
         let zone = TimeZone(identifier: entry.zone) ?? .current
         let format = Date.FormatStyle(date: .abbreviated, time: .shortened, timeZone: zone)
-        VStack(alignment: .leading, spacing: 5) {
-            Text(entry.recordedAt.formatted(format) + (zone == .current ? "" : " · " + entry.zone))
-                .font(.caption).foregroundStyle(Palette.secondaryText)
-            Text("\(entry.rating) · \(sleepinessLabel(entry.rating))").font(.headline)
-            if let fraction = entry.restedFraction {
-                Text("Predicted energy · \(fraction.formatted(.percent.precision(.fractionLength(0)))) of rested peak")
-                if entry.limitedHistory { Text("Limited sleep history").font(.caption) }
-            } else {
-                Text("No waking forecast available")
+        HStack(alignment: .top, spacing: Spacing.m) {
+            Text("\(entry.rating)")
+                .font(.subheadline.weight(.bold).monospacedDigit())
+                .foregroundStyle(Palette.sleep)
+                .frame(width: 28, height: 28)
+                .background(Palette.sleep.opacity(scheme == .dark ? 0.16 : 0.11), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .padding(.top, 2)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(entry.recordedAt.formatted(format) + (zone == .current ? "" : " · " + entry.zone))
+                    .font(.caption).foregroundStyle(Palette.secondaryText)
+                Text("\(entry.rating) · \(sleepinessLabel(entry.rating))").font(.headline)
+                if let fraction = entry.restedFraction {
+                    Text("Predicted energy · \(fraction.formatted(.percent.precision(.fractionLength(0)))) of rested peak")
+                    if entry.limitedHistory { Text("Limited sleep history").font(.caption).foregroundStyle(Palette.secondaryText) }
+                } else {
+                    Text("No waking forecast available").foregroundStyle(Palette.secondaryText)
+                }
             }
-        }.font(.subheadline).accessibilityElement(children: .combine)
+        }
+        .font(.subheadline).accessibilityElement(children: .combine)
     }
 }
 
