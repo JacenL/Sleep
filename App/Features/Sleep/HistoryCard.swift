@@ -72,44 +72,46 @@ private struct WeekBars: View {
             let most = max(max(8, targetHours) * 3600, nights.compactMap(\.duration).max() ?? 0)
             let maxBarHeight: CGFloat = 50
             let targetY = maxBarHeight * min(1, (targetHours * 3600) / most)
-            ZStack(alignment: .bottom) {
-                // Subtle dashed target guide across the mini week bars.
-                Path { path in
-                    let y = maxBarHeight - targetY + 14
-                    path.move(to: CGPoint(x: 0, y: y))
-                    path.addLine(to: CGPoint(x: 112, y: y))
-                }
-                .stroke(Palette.secondaryText.opacity(0.24), style: StrokeStyle(lineWidth: 0.75, dash: [2, 3]))
-                .frame(width: 112, height: maxBarHeight + 16)
-
-                HStack(alignment: .bottom, spacing: 6) {
+            VStack(spacing: 5) {
+                HStack(alignment: .bottom, spacing: 4) {
                     ForEach(Array(nights.enumerated()), id: \.element.id) { index, night in
-                        let isLatest = index == nights.count - 1
-                        VStack(spacing: 5) {
+                        Group {
                             if let duration = night.duration {
                                 RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                    .fill(LinearGradient(
-                                        colors: [Palette.sleep, Palette.sleep.opacity(0.76)],
-                                        startPoint: .top,
-                                        endPoint: .bottom
-                                    ))
+                                    .fill(LinearGradient(colors: [Palette.sleep, Palette.sleep.opacity(0.76)], startPoint: .top, endPoint: .bottom))
                                     .frame(width: 11, height: max(4, maxBarHeight * duration / most))
                                     .scaleEffect(y: grown || reduceMotion ? 1 : 0.08, anchor: .bottom)
                                     .animation(.smooth(duration: 0.5).delay(Double(index) * 0.03), value: grown)
                             } else {
-                                Capsule()
-                                    .fill(Palette.secondaryText.opacity(0.35))
-                                    .frame(width: 8, height: 2.5)
+                                Capsule().fill(Palette.secondaryText.opacity(0.35)).frame(width: 8, height: 2.5)
                             }
-                            Text(night.id, format: .dateTime.weekday(.narrow))
-                                .font(.caption2.weight(isLatest ? .bold : .regular))
-                                .foregroundStyle(isLatest ? Color.primary : Palette.secondaryText)
-                        }
+                        }.frame(width: 13)
+                    }
+                }
+                .frame(height: maxBarHeight, alignment: .bottom)
+                // Measured up from the foot of the bars, so it stays on the target whatever the label size.
+                .background(alignment: .bottom) {
+                    Line().stroke(Palette.secondaryText.opacity(0.45), style: StrokeStyle(lineWidth: 0.75, dash: [2, 3]))
+                        .frame(height: 0.75).offset(y: -targetY)
+                }
+                HStack(spacing: 4) {
+                    ForEach(Array(nights.enumerated()), id: \.element.id) { index, night in
+                        let isLatest = index == nights.count - 1
+                        Text(night.id, format: .dateTime.weekday(.narrow))
+                            .font(.caption2.weight(isLatest ? .bold : .regular))
+                            .foregroundStyle(isLatest ? Color.primary : Palette.secondaryText)
+                            .fixedSize().frame(width: 13)
                     }
                 }
             }
             .onAppear { grown = true }
             .accessibilityHidden(true)
         }
+    }
+}
+
+private struct Line: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { $0.move(to: CGPoint(x: 0, y: rect.midY)); $0.addLine(to: CGPoint(x: rect.maxX, y: rect.midY)) }
     }
 }
