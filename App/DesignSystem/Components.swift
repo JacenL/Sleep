@@ -58,6 +58,8 @@ struct SegmentedPillPicker<Option: Hashable & RawRepresentable>: View where Opti
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var namespace
+    /// Spoken by VoiceOver for the group. Not shown.
+    let title: String
     let options: [Option]
     @Binding var selection: Option
 
@@ -72,6 +74,7 @@ struct SegmentedPillPicker<Option: Hashable & RawRepresentable>: View where Opti
                 } label: {
                     Text(option.rawValue)
                         .font(.subheadline.weight(isSelected ? .semibold : .medium))
+                        .lineLimit(1).minimumScaleFactor(0.7)
                         .foregroundStyle(isSelected ? Color.primary : Palette.secondaryText)
                         .frame(maxWidth: .infinity, minHeight: 36)
                         .background {
@@ -101,6 +104,10 @@ struct SegmentedPillPicker<Option: Hashable & RawRepresentable>: View where Opti
                 lineWidth: 0.75
             )
         }
+        // The options share one row, so past this size words would break. Apple's segmented control doesn't grow either.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(title)
         .sensoryFeedback(.selection, trigger: selection)
     }
 }

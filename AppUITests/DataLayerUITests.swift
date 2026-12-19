@@ -138,6 +138,7 @@ final class DataLayerUITests: XCTestCase {
         app.tabBars.buttons["Sleep"].tap()
         XCTAssertTrue(app.staticTexts["Estimated sleep debt"].waitForExistence(timeout: 5))
         keepScreenshot(app, named: "sleep")
+        XCTAssertTrue(app.otherElements["View"].exists)
         app.buttons["Month"].tap()
         app.swipeUp()
         keepScreenshot(app, named: "month")

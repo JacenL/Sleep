@@ -76,7 +76,7 @@ struct NightlyHistoryView: View {
             let selected = Binding(get: { model.period }, set: { (next: NightlyHistory.Period) in
                 if next == .custom { editingRange = true } else { model.period = next }
             })
-            SegmentedPillPicker(options: values, selection: selected)
+            SegmentedPillPicker(title: "Time range", options: values, selection: selected)
             Button { editingRange = true } label: {
                 let r = model.range(now: .now)
                 HStack(spacing: 6) {

@@ -12,7 +12,7 @@ struct NightsCard: View {
     var body: some View {
         Card(padding: 14) {
             VStack(spacing: 14) {
-                SegmentedPillPicker(options: Mode.allCases, selection: $mode)
+                SegmentedPillPicker(title: "View", options: Mode.allCases, selection: $mode)
                 Group {
                     switch mode {
                     case .timeline: Timeline(data: data)
