@@ -79,15 +79,23 @@ struct MonthView: View {
                     .disabled(model.isCurrent())
             }
             .padding(.vertical, -5)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 6) {
-                ForEach(Array(model.weekdays.enumerated()), id: \.offset) { _, name in
-                    Text(name)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(Palette.secondaryText)
+            Grid(horizontalSpacing: 4, verticalSpacing: 6) {
+                GridRow {
+                    ForEach(Array(model.weekdays.enumerated()), id: \.offset) { _, name in
+                        Text(name)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Palette.secondaryText)
+                            .frame(maxWidth: .infinity)
+                    }
                 }.accessibilityHidden(true)
-                ForEach(0..<(model.padding + model.dayCount), id: \.self) { index in
-                    if index < model.padding { Color.clear.accessibilityHidden(true) }
-                    else { cell(model.date(index - model.padding)) }
+                ForEach(0..<(model.padding + model.dayCount + 6) / 7, id: \.self) { week in
+                    GridRow {
+                        ForEach(0..<7, id: \.self) { weekday in
+                            let index = week * 7 + weekday - model.padding
+                            if index < 0 || index >= model.dayCount { Color.clear.frame(height: 1).accessibilityHidden(true) }
+                            else { cell(model.date(index)).frame(maxWidth: .infinity) }
+                        }
+                    }
                 }
             }.font(.caption)
             if let error = model.error {

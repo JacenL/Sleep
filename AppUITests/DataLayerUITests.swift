@@ -163,6 +163,23 @@ final class DataLayerUITests: XCTestCase {
         keepScreenshot(app, named: "empty-sleep")
     }
 
+    /// The grid once reserved too little height when the app opened on it, and drew the last week over the caption.
+    /// Dates to come are hidden from VoiceOver and from here, so this measures the room left for them.
+    @MainActor
+    func testMonthKeepsItsCaptionClear() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-fixture", "irregular", "-tab", "sleep", "-nightsView", "Month"]
+        app.launch()
+        let caption = app.staticTexts["A full ring meets your target."]
+        XCTAssertTrue(caption.waitForExistence(timeout: 8))
+        let today = app.buttons[Date.now.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))].firstMatch
+        XCTAssertTrue(today.waitForExistence(timeout: 5))
+        let calendar = Calendar.current
+        let monthEnd = try XCTUnwrap(calendar.dateInterval(of: .month, for: .now)).end.addingTimeInterval(-1)
+        let weeksLeft = calendar.component(.weekOfMonth, from: monthEnd) - calendar.component(.weekOfMonth, from: .now)
+        XCTAssertGreaterThanOrEqual(caption.frame.minY - today.frame.maxY, CGFloat(weeksLeft) * 20)
+    }
+
     @MainActor
     func testNightlyHistoryAndCSV() {
         let app = XCUIApplication()
