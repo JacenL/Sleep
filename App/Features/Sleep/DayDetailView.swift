@@ -115,26 +115,34 @@ struct DayDetailView: View {
         Section {
             VStack(alignment: .leading, spacing: Spacing.l) {
                 let night = NightSummary(day: model.record)
-                VStack(alignment: .leading, spacing: 2) {
-                    if let duration = night.duration, duration > 0 {
-                        DurationText(duration, size: 44)
-                        Text(model.record.mainSleep.count > 1 ? "overnight, in \(model.record.mainSleep.count) parts" : "overnight")
-                            .font(.subheadline).foregroundStyle(Palette.secondaryText)
-                    } else {
-                        Text(model.record.nightStatus).font(.title3.weight(.semibold))
+                HStack(alignment: .top, spacing: Spacing.m) {
+                    IconBadge(systemName: "moon.zzz.fill", tint: Palette.sleep, size: 40, symbolSize: 18)
+                    VStack(alignment: .leading, spacing: 2) {
+                        if let duration = night.duration, duration > 0 {
+                            DurationText(duration, size: 42)
+                            Text(model.record.mainSleep.count > 1 ? "overnight, in \(model.record.mainSleep.count) parts" : "overnight")
+                                .font(.subheadline).foregroundStyle(Palette.secondaryText)
+                        } else {
+                            Text(model.record.nightStatus).font(.title3.weight(.semibold))
+                        }
                     }
                 }.accessibilityElement(children: .combine)
                 if !model.record.episodes.isEmpty { NightStrip(day: model.record) }
             }
             .padding(.vertical, Spacing.s)
             ForEach(model.record.episodes, id: \.start) { episode in
-                VStack(alignment: .leading, spacing: 2) {
-                    LabeledContent {
-                        Text(Formatting.duration(episode.asleepDuration)).monospacedDigit()
-                    } label: {
-                        Text((model.record.naps.contains(episode) ? "Nap · " : "") + "\(Formatting.time(episode.start)) – \(Formatting.time(episode.end))").monospacedDigit()
+                let isNap = model.record.naps.contains(episode)
+                HStack(alignment: .top, spacing: Spacing.m) {
+                    IconBadge(systemName: isNap ? "powersleep" : "bed.double.fill",
+                              tint: isNap ? Palette.energyHigh : Palette.sleep, size: 30, symbolSize: 13)
+                    VStack(alignment: .leading, spacing: 2) {
+                        LabeledContent {
+                            Text(Formatting.duration(episode.asleepDuration)).monospacedDigit()
+                        } label: {
+                            Text((isNap ? "Nap · " : "") + "\(Formatting.time(episode.start)) – \(Formatting.time(episode.end))").monospacedDigit()
+                        }
+                        Text(SleepDataViewModel.originText(episode.origins)).font(.footnote).foregroundStyle(Palette.secondaryText)
                     }
-                    Text(SleepDataViewModel.originText(episode.origins)).font(.footnote).foregroundStyle(Palette.secondaryText)
                 }.accessibilityElement(children: .combine)
             }
         } footer: {
@@ -149,7 +157,9 @@ struct DayDetailView: View {
             ForEach(model.entries) { entry in
                 Button { editing = .entry(entry) } label: {
                     HStack {
+                        IconBadge(systemName: "square.and.pencil", tint: Palette.accent, size: 28, symbolSize: 13)
                         Text("\(Formatting.time(entry.start)) – \(Formatting.time(entry.end ?? entry.start))")
+                            .monospacedDigit()
                         Spacer()
                         Image(systemName: "pencil").foregroundStyle(Palette.secondaryText).accessibilityHidden(true)
                     }.contentShape(Rectangle())
@@ -218,7 +228,8 @@ private struct NightStrip: View {
                 ForEach(day.episodes, id: \.start) { episode in
                     ForEach(episode.fragments, id: \.start) { fragment in
                         let span = axis.span(fragment, on: day.day, calendar: calendar)
-                        SleepBar().frame(width: max(5, geo.size.width * (span.upperBound - span.lowerBound)), height: 14)
+                        SleepBar(striped: episode.quality == .estimated)
+                            .frame(width: max(5, geo.size.width * (span.upperBound - span.lowerBound)), height: 14)
                             .offset(x: geo.size.width * span.lowerBound)
                     }
                 }
