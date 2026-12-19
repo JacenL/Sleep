@@ -28,14 +28,6 @@ struct AlertnessCheckView: View {
     @State private var saved = false
     @State private var problem: String?
 
-    private func badgeColor(for level: Int) -> Color {
-        switch level {
-        case 1...3: Palette.energyHigh
-        case 4...5: Palette.accent
-        default: Palette.sleep
-        }
-    }
-
     var body: some View {
         CozyList {
             if saved {
@@ -55,17 +47,17 @@ struct AlertnessCheckView: View {
                 Section {
                     ForEach(SleepinessScale.range, id: \.self) { level in
                         let isSelected = selection == level
-                        let badge = badgeColor(for: level)
                         Button {
                             withAnimation(.snappy(duration: 0.22)) { selection = level }
                         } label: {
                             HStack(spacing: 14) {
+                                // One colour for every level, so the form doesn't favour an answer.
                                 Text("\(level)")
                                     .font(.subheadline.weight(.bold).monospacedDigit())
-                                    .foregroundStyle(isSelected ? Palette.onInk : badge)
+                                    .foregroundStyle(isSelected ? Palette.onInk : Palette.sleep)
                                     .frame(width: 28, height: 28)
                                     .background(
-                                        isSelected ? Palette.ink : badge.opacity(scheme == .dark ? 0.16 : 0.11),
+                                        isSelected ? Palette.ink : Palette.sleep.opacity(scheme == .dark ? 0.16 : 0.11),
                                         in: RoundedRectangle(cornerRadius: 8, style: .continuous)
                                     )
                                 Text(sleepinessLabel(level))

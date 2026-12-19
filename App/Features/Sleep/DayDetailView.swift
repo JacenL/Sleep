@@ -222,13 +222,14 @@ private struct NightStrip: View {
     var body: some View {
         let calendar = Calendar.current
         let axis = NightAxis(day.episodes.map { (day.day, $0.span) }, calendar: calendar)
+        let mixed = day.episodes.contains { $0.quality == .estimated } && day.episodes.contains { $0.quality != .estimated }
         GeometryReader { geo in
             ZStack(alignment: .topLeading) {
                 Capsule().fill(Palette.inset).frame(height: 14)
                 ForEach(day.episodes, id: \.start) { episode in
                     ForEach(episode.fragments, id: \.start) { fragment in
                         let span = axis.span(fragment, on: day.day, calendar: calendar)
-                        SleepBar(striped: episode.quality == .estimated)
+                        SleepBar(striped: mixed && episode.quality == .estimated)
                             .frame(width: max(5, geo.size.width * (span.upperBound - span.lowerBound)), height: 14)
                             .offset(x: geo.size.width * span.lowerBound)
                     }

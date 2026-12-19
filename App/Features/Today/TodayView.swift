@@ -153,7 +153,7 @@ private struct EnergyHero: View {
             Rectangle().fill(.white.opacity(0.10)).frame(height: 0.75)
             layout {
                 if let live = forecast.nowPercent {
-                    figure("Now", percent(live), detail: scrubbed.map { _ in nil } ?? nil)
+                    figure("Now", percent(live), detail: nil)
                 } else if let peakSample {
                     figure("Peak time", Formatting.time(peakSample.time), detail: nil)
                 }

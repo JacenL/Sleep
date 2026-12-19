@@ -133,8 +133,8 @@ Top to bottom:
    up until then (SCIENCE.md 3.1). Having the app open in the evening says
    the same without a tap, so never present the button as needed.
 3. **Today's schedule**: one row per event in time order, like a timetable.
-   Past rows step back, and the next one has a pulsing beacon stop and a
-   countdown pill. Tapping a row opens a short explanation with its source.
+   Past rows step back, and the next one has a glowing dot and a
+   countdown. Tapping a row opens a short explanation with its source.
 4. **Sleep plan** for the next night.
 5. **Last night**: one line with the times, which opens the night for
    editing. If the night is unknown it says the usual one is assumed. It
@@ -153,7 +153,7 @@ sleep anywhere in the app.
 
 1. **Last night**, under the night sky: the moon arcs cleanly above the
    overnight duration, target progress capsule, bedtime-to-wake horizon span,
-   and a capsule pill naming the source. If today has no known night, show
+   and one line naming the source. If today has no known night, show
    the latest one with its date. Tap to review or edit.
 2. **Your nights**, one card with three views. The last one used is
    remembered.
