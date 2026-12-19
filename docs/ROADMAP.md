@@ -5,13 +5,14 @@
 **Where things stand.** M0 and M1 are on `main`. Everything since is on
 `m2-data-layer`, which holds the working app: automatic tracking, the Energy,
 Sleep and Insights screens, reminders, export and settings. `main` moves only
-when the owner accepts M2. The code is pushed. Run `git status` for anything
-newer.
+when the owner accepts M2. The work of December 18 by Claude, Gemini and Codex
+is combined there and not pushed yet. Compare with `origin/m2-data-layer`.
 
-**On the iPhone.** The current code was installed on December 18 with the
-owner's entries unchanged, and it runs there. The free signing profile
-expires just before 1 AM Eastern on **December 24**. Rebuilding on
-December 18 kept that date, so check the date of any new build (CLAUDE.md,
+**On the iPhone.** A build from before the redesign and the tracking fixes below
+was installed on December 18, with the owner's entries unchanged. Until it is
+replaced, a short evening entry there can erase that night's detection. The free
+signing profile expires just before 1 AM Eastern on **December 24**. Rebuilding
+on December 18 kept that date, so check the date of any new build (CLAUDE.md,
 "On the owner's iPhone"). If it runs out, the app stops opening until it is
 installed again. The data stays, and nights from the last seven days are
 filled in from the phone's own motion history.
@@ -19,7 +20,13 @@ filled in from the phone's own motion history.
 **Next step.** Check new nights. Copy the phone's database, compare the
 detected start and end with what the owner remembers, and write the result in
 `private-sleep/analysis/NOTES.md`. The first night that can benefit from the
-app-use rule ends on December 19.
+app-use rule ends on December 19. Ask for their times before they look at the app,
+add them to `private-sleep/analysis/nights.txt` and run `check.sh` there.
+
+**Codex's unfinished job.** Its limit ran out on December 18 during job 6, the
+McCauley check. `check_mccauley.py` in its folder is not committed and not
+checked. `docs/handoff-codex.md` is its handoff and stays until that job is done.
+The five app findings in it are fixed, and both its questions are answered.
 
 **Waiting on the owner.** Don't act on these without an answer.
 
@@ -41,8 +48,23 @@ app-use rule ends on December 19.
   records the times in the `AppUse` table. The detection rule version did not
   change, so earlier nights keep their times. Whether it helps on real nights
   is still open.
+- **Short entries and mistaken taps can't cost a night.** The owner approved both
+  rules (SCIENCE.md section 3.1, "Short entries" and "Wake-up taps"). Typed sleep
+  under 3 hours replaces a detected night only where the two overlap, and logged
+  taps that short never do. "I'm awake" works after motion has used the bedtime.
+  `NightDetector.isShortEntry` and `replaces`, and
+  `ManualSleepStore.bedtimeAwaitingWake` hold them.
+- **Nights, corrections and bedtimes survive between passes.** Travel no longer
+  deletes a second night, a rejected night stays rejected, and an empty motion
+  read changes nothing and is tried again. `DetectionStorageTests` covers them.
+- **Detection can't reach into unknown time** at either end, and the low-confidence
+  warning ends at the next recorded night. Both were already the written rules.
+- **Health allowed later** is read from the start again, so earlier nights are not
+  missed. Tested with a scripted Health only.
 - **Redesign** of Energy, Sleep, Insights and Settings, with a new app icon.
   DESIGN.md describes the result.
+- **Model research.** SAFTE and Rajdev stay on hold, and every parameter in use
+  was checked against its primary source (RESEARCH.md). No number changed.
 - **Export** defaults to eight plain spreadsheet columns, with a preview and
   a copy to paste. Include every column gives the full file.
 
@@ -61,9 +83,13 @@ app-use rule ends on December 19.
 
 ### How it was checked
 
-- The current code passes 125 science tests, 113 app tests and 22 UI tests.
-  17 of the UI tests ran just before two small label changes on Energy that
-  they don't cover. Real data is never used in a test.
+- The combined code passes 131 science tests, 153 app tests and 23 UI tests.
+  Real data is never used in a test.
+- Random sleep logs and detections are played with fixed seeds, over travel and
+  clock changes (`SleepLogStressTests`, `RandomizedTrackingTests`).
+  `TEST_RUNNER_STRESS_SEEDS=40` before `xcodebuild` runs more of the first kind.
+- The private night check gives the same times on the owner's real nights with
+  and without the two package fixes.
 - The published equations were checked against an independent calculation, and
   every command in RESEARCH.md was rerun on December 18 with the same results.
 - Database upgrades are tested on disk, and were tried on a private copy of
@@ -82,6 +108,12 @@ VoiceOver, and reminders on the phone.
 - **The accessibility audit depends on the sky,** which follows the clock. It
   now always checks one day sky and one night sky. At 7:30 it still flags
   "Rested peak", which meets 4.5:1 in `PaletteTests`.
+- **The contrast audit on the iPhone 17 Pro Max** flags text that is clearly above
+  4.5:1, and did before the redesign. Run `testAccessibilityAudit` on another size.
+- **A lazy grid guesses its height.** When weeks differed, the month calendar drew
+  its last week over the caption, but only when the app opened on that view.
+- **A short evening entry is that date's latest wake time,** so Energy counts the day
+  from it until midnight. That follows from rule 6 and is not a new fault.
 - **The clipping audit** enlarges text, the page moves, and it then compares
   old positions with new ones. The test lets the page settle with one pass and
   requires the next to be clean. A label that is really cut off is still caught.
