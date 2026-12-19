@@ -1,6 +1,6 @@
 # Roadmap
 
-## Status and handoff (2026-12-18)
+## Status and handoff (2026-12-19)
 
 **Where things stand.** M0 and M1 are on `main`. Everything since is on
 `m2-data-layer`, which holds the working app: automatic tracking, the Energy,
@@ -8,14 +8,14 @@ Sleep and Insights screens, reminders, export and settings. `main` moves only
 when the owner accepts M2. The work of December 18 by Claude, Gemini and Codex
 is combined there and not pushed yet. Compare with `origin/m2-data-layer`.
 
-**On the iPhone.** A build from before the redesign and the tracking fixes below
-was installed on December 18, with the owner's entries unchanged. Until it is
-replaced, a short evening entry there can erase that night's detection. The free
-signing profile expires just before 1 AM Eastern on **December 24**. Rebuilding
-on December 18 kept that date, so check the date of any new build (CLAUDE.md,
-"On the owner's iPhone"). If it runs out, the app stops opening until it is
-installed again. The data stays, and nights from the last seven days are
-filled in from the phone's own motion history.
+**On the iPhone.** The combined work, including the redesign and the tracking
+fixes below, was installed early on December 19. The owner's data was unchanged
+straight after the install. Opening the new version on the phone is not
+confirmed yet. The free signing profile expires just before 1 AM Eastern on
+**December 24**. Rebuilding on December 18 kept that date, so check the date of
+any new build (CLAUDE.md, "On the owner's iPhone"). If it runs out, the app
+stops opening until it is installed again. The data stays, and nights from the
+last seven days are filled in from the phone's own motion history.
 
 **Next step.** Check new nights. Copy the phone's database, compare the
 detected start and end with what the owner remembers, and write the result in
