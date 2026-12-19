@@ -89,16 +89,28 @@ struct ReminderSettingsView: View {
     @ViewBuilder private var status: some View {
         Section {
             if scheduler.access == .denied {
-                Label("Notifications are off in iOS", systemImage: "bell.slash")
+                HStack(spacing: Spacing.m) {
+                    IconBadge(systemName: "bell.slash.fill", tint: Palette.secondaryText)
+                    Text("Notifications are off in iOS")
+                }
                 Button("Open notification settings") {
                     if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
                 }
             } else if scheduler.paused && scheduler.enabled {
-                Label("Paused until you log waking up", systemImage: "bed.double")
+                HStack(spacing: Spacing.m) {
+                    IconBadge(systemName: "bed.double.fill", tint: Palette.sleep)
+                    Text("Paused until you log waking up")
+                }
             } else if !scheduler.enabled {
-                Label("Reminders are off", systemImage: "bell.slash")
+                HStack(spacing: Spacing.m) {
+                    IconBadge(systemName: "bell.slash", tint: Palette.secondaryText)
+                    Text("Reminders are off")
+                }
             } else {
-                Label("Reminders are on", systemImage: "bell.badge")
+                HStack(spacing: Spacing.m) {
+                    IconBadge(systemName: "bell.badge.fill", tint: Palette.accent)
+                    Text("Reminders are on")
+                }
             }
             if let error = scheduler.error {
                 Text(error).font(.footnote)

@@ -194,6 +194,8 @@ struct SettingsLink: View {
 
 struct EmptyHistory: View {
     @Environment(Dashboard.self) private var dashboard
+    @Environment(\.colorScheme) private var scheme
+
     var body: some View {
         if let error = dashboard.error {
             ContentUnavailableView("Couldn’t load sleep", systemImage: "exclamationmark.circle", description: Text(error))
@@ -201,11 +203,32 @@ struct EmptyHistory: View {
         } else if dashboard.snapshot == nil {
             ProgressView().padding(.top, 120)
         } else {
+            let sky = Sky(.night)
             VStack(alignment: .leading, spacing: Spacing.l) {
                 ZStack {
-                    SkyBackground(sky: Sky(.night), starDepth: 0.95)
-                    Moon(date: .now, size: 64)
-                }.frame(height: 190).clipShape(.rect(cornerRadius: Spacing.cardCornerRadius, style: .continuous))
+                    SkyBackground(sky: sky, starDepth: 0.95)
+                    // Gentle rolling horizon hill matching the app's signature silhouette.
+                    EmptyHorizon()
+                        .fill(LinearGradient(colors: [sky.hill.opacity(0.65), sky.hill], startPoint: .top, endPoint: .bottom))
+                        .overlay {
+                            EmptyHorizonStroke()
+                                .stroke(
+                                    LinearGradient(colors: [Color(hex: 0xFFD99D), Color(hex: 0x9BB2F0)], startPoint: .leading, endPoint: .trailing),
+                                    style: StrokeStyle(lineWidth: 2, lineCap: .round)
+                                )
+                                .opacity(0.45)
+                        }
+                    Moon(date: .now, size: 68)
+                        .offset(y: -14)
+                }
+                .frame(height: 204)
+                .clipShape(.rect(cornerRadius: Spacing.cardCornerRadius, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: Spacing.cardCornerRadius, style: .continuous)
+                        .strokeBorder(.white.opacity(scheme == .dark ? 0.10 : 0.15), lineWidth: 1)
+                }
+                .shadow(color: Color(hex: 0x090C15).opacity(scheme == .dark ? 0.35 : 0.12), radius: 16, y: 8)
+
                 VStack(alignment: .leading, spacing: Spacing.s) {
                     Text("Start with last night").font(.title2.weight(.semibold))
                     Text("Your phone can work out when you were in bed from when it lay still. You can also connect Health or add nights yourself. Everything stays on this iPhone.")
@@ -213,6 +236,45 @@ struct EmptyHistory: View {
                 }.padding(.horizontal, Spacing.xs)
                 SetupButton().buttonStyle(PrimaryButtonStyle())
             }.padding(.bottom, Spacing.s)
+        }
+    }
+}
+
+private struct EmptyHorizon: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { path in
+            path.move(to: CGPoint(x: 0, y: rect.height * 0.78))
+            path.addCurve(
+                to: CGPoint(x: rect.width * 0.62, y: rect.height * 0.64),
+                control1: CGPoint(x: rect.width * 0.22, y: rect.height * 0.76),
+                control2: CGPoint(x: rect.width * 0.42, y: rect.height * 0.64)
+            )
+            path.addCurve(
+                to: CGPoint(x: rect.width, y: rect.height * 0.86),
+                control1: CGPoint(x: rect.width * 0.80, y: rect.height * 0.64),
+                control2: CGPoint(x: rect.width * 0.90, y: rect.height * 0.76)
+            )
+            path.addLine(to: CGPoint(x: rect.width, y: rect.height))
+            path.addLine(to: CGPoint(x: 0, y: rect.height))
+            path.closeSubpath()
+        }
+    }
+}
+
+private struct EmptyHorizonStroke: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { path in
+            path.move(to: CGPoint(x: 0, y: rect.height * 0.78))
+            path.addCurve(
+                to: CGPoint(x: rect.width * 0.62, y: rect.height * 0.64),
+                control1: CGPoint(x: rect.width * 0.22, y: rect.height * 0.76),
+                control2: CGPoint(x: rect.width * 0.42, y: rect.height * 0.64)
+            )
+            path.addCurve(
+                to: CGPoint(x: rect.width, y: rect.height * 0.86),
+                control1: CGPoint(x: rect.width * 0.80, y: rect.height * 0.64),
+                control2: CGPoint(x: rect.width * 0.90, y: rect.height * 0.76)
+            )
         }
     }
 }

@@ -26,9 +26,18 @@ struct TrackingChecksView: View {
             }
             if model.checks.isEmpty {
                 Section("Before you start") {
-                    Label("Note when you got into bed and got up before looking at the phone estimate.", systemImage: "note.text")
-                    Label("Choose a date after its 2 PM detection cutoff. Only recent nights have motion history.", systemImage: "clock")
-                    Label("Include ordinary nights and nights when your phone missed sleep.", systemImage: "calendar")
+                    HStack(alignment: .top, spacing: Spacing.m) {
+                        IconBadge(systemName: "note.text", tint: Palette.accent, size: 30, symbolSize: 13)
+                        Text("Note when you got into bed and got up before looking at the phone estimate.")
+                    }
+                    HStack(alignment: .top, spacing: Spacing.m) {
+                        IconBadge(systemName: "clock", tint: Palette.sleep, size: 30, symbolSize: 13)
+                        Text("Choose a date after its 2 PM detection cutoff. Only recent nights have motion history.")
+                    }
+                    HStack(alignment: .top, spacing: Spacing.m) {
+                        IconBadge(systemName: "calendar", tint: Palette.energyHigh, size: 30, symbolSize: 13)
+                        Text("Include ordinary nights and nights when your phone missed sleep.")
+                    }
                 }
             } else {
                 ComparisonSummary(report: model.comparison)

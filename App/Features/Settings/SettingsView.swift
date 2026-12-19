@@ -14,9 +14,15 @@ struct SettingsView: View {
                 Text("Nights are estimated time in bed, from when your phone lay still. In the evening, having Sleep open counts as being up.")
             }
             Section {
-                Button(model.openBedtime == nil ? "Going to sleep" : "I'm awake",
-                       systemImage: model.openBedtime == nil ? "moon.zzz" : "sun.horizon") {
+                Button {
                     Task { await model.toggleTracking() }
+                } label: {
+                    HStack(spacing: Spacing.m) {
+                        IconBadge(systemName: model.openBedtime == nil ? "moon.zzz.fill" : "sun.horizon.fill",
+                                  tint: model.openBedtime == nil ? Palette.sleep : Palette.energyHigh)
+                        Text(model.openBedtime == nil ? "Going to sleep" : "I'm awake")
+                            .foregroundStyle(.primary)
+                    }
                 }
                 if let bedtime = model.openBedtime {
                     Text("Bedtime logged at \(Formatting.time(bedtime))").foregroundStyle(Palette.secondaryText)
@@ -40,13 +46,25 @@ struct SettingsView: View {
             }
             Section("Your data") {
                 HistoryLink()
-                NavigationLink { SleepDataView(model: SleepDataViewModel(env: model.env)) } label: { Label("Sleep log", systemImage: "list.bullet") }
-                NavigationLink { YourDataView(environment: model.env) } label: { Label("Export or delete data", systemImage: "externaldrive") }
+                NavigationLink { SleepDataView(model: SleepDataViewModel(env: model.env)) } label: {
+                    Label { Text("Sleep log") } icon: {
+                        Image(systemName: "list.bullet").foregroundStyle(Palette.accent)
+                    }
+                }
+                NavigationLink { YourDataView(environment: model.env) } label: {
+                    Label { Text("Export or delete data") } icon: {
+                        Image(systemName: "externaldrive").foregroundStyle(Palette.accent)
+                    }
+                }
             }
             Section {
                 NavigationLink {
                     TrackingChecksView(model: TrackingChecks(environment: model.env))
-                } label: { Label("Check phone estimates", systemImage: "iphone") }
+                } label: {
+                    Label { Text("Check phone estimates") } icon: {
+                        Image(systemName: "iphone").foregroundStyle(Palette.accent)
+                    }
+                }
                 MethodLink()
             } header: { Text("How it works") } footer: {
                 Text("Everything stays on this iPhone. No account, no ads, no analytics.")

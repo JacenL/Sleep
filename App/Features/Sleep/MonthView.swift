@@ -57,6 +57,8 @@ final class MonthModel {
 }
 
 struct MonthView: View {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State var model: MonthModel
     let need: Double
     /// Changes when the log does, so the month reloads after an edit.
@@ -65,18 +67,23 @@ struct MonthView: View {
     private struct Key: Hashable { let month: Date; let revision: Date }
 
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 10) {
             HStack {
-                Button { model.move(by: -1) } label: { arrow("Previous month", "chevron.left", .leading) }
+                Button { model.move(by: -1) } label: { arrow("Previous month", "chevron.left") }
                 Spacer()
-                Text(model.first, format: .dateTime.month(.wide).year()).font(.headline)
+                Text(model.first, format: .dateTime.month(.wide).year())
+                    .font(.headline)
+                    .contentTransition(.numericText())
                 Spacer()
-                Button { model.move(by: 1) } label: { arrow("Next month", "chevron.right", .trailing) }
+                Button { model.move(by: 1) } label: { arrow("Next month", "chevron.right") }
                     .disabled(model.isCurrent())
             }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 12) {
+            .padding(.vertical, -5)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 6) {
                 ForEach(Array(model.weekdays.enumerated()), id: \.offset) { _, name in
-                    Text(name).foregroundStyle(Palette.secondaryText)
+                    Text(name)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Palette.secondaryText)
                 }.accessibilityHidden(true)
                 ForEach(0..<(model.padding + model.dayCount), id: \.self) { index in
                     if index < model.padding { Color.clear.accessibilityHidden(true) }
@@ -86,31 +93,53 @@ struct MonthView: View {
             if let error = model.error {
                 Text(error).font(.footnote)
             } else if model.hasLoaded, !model.days.contains(where: \.hasData) {
-                Text("No sleep recorded this month.").font(.footnote)
+                Text("No sleep recorded this month.").font(.footnote).foregroundStyle(Palette.secondaryText)
             }
             Text("A full ring meets your target.").font(.caption).foregroundStyle(Palette.secondaryText)
         }
         .task(id: Key(month: model.first, revision: revision)) { await model.load() }
     }
 
-    private func arrow(_ title: String, _ symbol: String, _ edge: Alignment) -> some View {
-        Label(title, systemImage: symbol).labelStyle(.iconOnly)
-            .frame(minWidth: 44, minHeight: 44, alignment: edge).contentShape(Rectangle())
+    private func arrow(_ title: String, _ symbol: String) -> some View {
+        Label(title, systemImage: symbol)
+            .labelStyle(.iconOnly)
+            .font(.subheadline.weight(.semibold))
+            .frame(width: 32, height: 32)
+            .background(Palette.inset, in: Circle())
+            .overlay {
+                Circle().strokeBorder(scheme == .dark ? Color.white.opacity(0.08) : Color(hex: 0x171E34).opacity(0.05), lineWidth: 0.5)
+            }
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
     }
 
     @ViewBuilder private func cell(_ date: Date) -> some View {
         if let day = model.days.first(where: { $0.day == date }) {
+            let fraction = need > 0 ? min(1, day.totalSleep / (need * 3600)) : 0
+            let metTarget = day.totalSleep >= need * 3600 && day.hasData
             DayLink(day: day) {
-                VStack(spacing: 3) {
+                VStack(spacing: 2) {
                     ZStack {
-                        Circle().fill(Palette.sleep.opacity(day.hasData ? 0.12 : 0))
-                        Circle().stroke(Palette.secondaryText.opacity(0.16), lineWidth: 3.5)
-                        Circle().trim(from: 0, to: min(1, day.totalSleep / (need * 3600)))
-                            .stroke(Palette.sleep, style: .init(lineWidth: 3.5, lineCap: .round)).rotationEffect(.degrees(-90))
-                        Text(date, format: .dateTime.day()).font(.footnote.weight(.semibold))
-                    }.frame(width: 36, height: 36)
+                        Circle()
+                            .fill(Palette.sleep.opacity(metTarget ? (scheme == .dark ? 0.22 : 0.14) : day.hasData ? 0.08 : 0))
+                        Circle()
+                            .stroke(Palette.secondaryText.opacity(0.16), lineWidth: 3.5)
+                        Circle()
+                            .trim(from: 0, to: fraction)
+                            .stroke(
+                                Palette.sleep,
+                                style: .init(lineWidth: 3.5, lineCap: .round)
+                            )
+                            .rotationEffect(.degrees(-90))
+                            .animation(reduceMotion ? nil : .smooth(duration: 0.6), value: fraction)
+                        Text(date, format: .dateTime.day())
+                            .font(.footnote.weight(metTarget ? .bold : .semibold))
+                            .foregroundStyle(Color.primary)
+                    }.frame(width: 34, height: 34)
                     Text(day.hasData ? Formatting.compactDuration(day.totalSleep) : "–")
-                        .font(.caption2.monospacedDigit()).foregroundStyle(Palette.secondaryText).minimumScaleFactor(0.65)
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(Palette.secondaryText)
+                        .minimumScaleFactor(0.65)
                 }.contentShape(Rectangle())
             }
             .buttonStyle(PressableStyle())

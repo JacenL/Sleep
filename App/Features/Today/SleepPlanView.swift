@@ -30,10 +30,16 @@ struct SleepPlanLink: View {
                     }
                     if let next = data.plan.week(data.preferences).first {
                         NightPath(night: next)
-                        Text((next.source == .recent ? "Based on your recent wake times" :
-                                next.source == .usual ? "Based on your usual wake time from setup" : "Based on your chosen wake time")
-                             + " · wind down " + Formatting.moment(next.windDown))
-                            .font(.footnote).foregroundStyle(Palette.secondaryText)
+                        HStack(spacing: 6) {
+                            Image(systemName: "moon.stars")
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(Palette.sleep)
+                                .accessibilityHidden(true)
+                            Text((next.source == .recent ? "Based on your recent wake times" :
+                                    next.source == .usual ? "Based on your usual wake time from setup" : "Based on your chosen wake time")
+                                 + " · wind down " + Formatting.moment(next.windDown))
+                                .font(.footnote).foregroundStyle(Palette.secondaryText)
+                        }
                     } else {
                         Text("Choose a wake time to plan your next night.").foregroundStyle(Palette.secondaryText)
                     }
@@ -49,17 +55,29 @@ struct SleepPlanLink: View {
 /// Bed to wake, with the length of the night between them.
 private struct NightPath: View {
     @Environment(\.dynamicTypeSize) private var size
+    @Environment(\.colorScheme) private var scheme
     let night: SleepPlan.Night
 
     var body: some View {
         if size.isAccessibilitySize { PlanTimes(night: night) } else {
             HStack(alignment: .center, spacing: Spacing.m) {
                 stop("Bed", night.bed, .leading)
-                HStack(spacing: Spacing.s) {
-                    Capsule().fill(Palette.sleep.opacity(0.35)).frame(height: 3)
-                    Text(Formatting.duration(night.wake.timeIntervalSince(night.bed))).font(.footnote.weight(.medium))
-                        .foregroundStyle(Palette.secondaryText).fixedSize()
-                    Capsule().fill(Palette.sleep.opacity(0.35)).frame(height: 3)
+                HStack(spacing: 6) {
+                    Capsule()
+                        .fill(LinearGradient(colors: [Palette.sleep.opacity(0.45), Palette.sleep.opacity(0.22)], startPoint: .leading, endPoint: .trailing))
+                        .frame(height: 3)
+                    Text(Formatting.duration(night.wake.timeIntervalSince(night.bed)))
+                        .font(.caption.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(Palette.sleep)
+                        .padding(.horizontal, 10).padding(.vertical, 4)
+                        .background(Palette.inset, in: Capsule())
+                        .overlay {
+                            Capsule().strokeBorder(scheme == .dark ? Color.white.opacity(0.08) : Color(hex: 0x171E34).opacity(0.06), lineWidth: 0.5)
+                        }
+                        .fixedSize()
+                    Capsule()
+                        .fill(LinearGradient(colors: [Palette.sleep.opacity(0.22), Palette.energyHigh.opacity(0.45)], startPoint: .leading, endPoint: .trailing))
+                        .frame(height: 3)
                 }
                 stop("Wake", night.wake, .trailing)
             }
@@ -67,7 +85,7 @@ private struct NightPath: View {
     }
 
     private func stop(_ label: String, _ date: Date, _ side: HorizontalAlignment) -> some View {
-        VStack(alignment: side, spacing: 1) {
+        VStack(alignment: side, spacing: 2) {
             Text(Formatting.time(date)).font(Typography.statNumeral)
             Text("\(label) · \(date.formatted(.dateTime.weekday(.abbreviated)))").font(.caption).foregroundStyle(Palette.secondaryText)
         }.fixedSize().accessibilityElement(children: .combine)
@@ -117,7 +135,8 @@ private struct SleepPlanView: View {
                 let week = plan.week(preferences)
                 Section {
                     if let next = week.first {
-                        PlanTimes(night: next)
+                        NightPath(night: next)
+                            .padding(.vertical, Spacing.xs)
                         LabeledContent("Wind down", value: Formatting.moment(next.windDown))
                         if next.bed < Date.now {
                             Text("This bedtime has passed. Less than the planned time remains before waking.")
@@ -168,6 +187,7 @@ private struct SleepPlanView: View {
                             VStack(alignment: .leading, spacing: 5) {
                                 PlanTimes(night: night)
                             }
+                            .padding(.vertical, 2)
                         }
                     }
                 }

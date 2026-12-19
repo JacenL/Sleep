@@ -8,6 +8,7 @@ struct NightlyHistoryView: View {
     @State private var preparing = false
     @State private var editingRange = false
     @Environment(\.scenePhase) private var phase
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         ScrollView {
@@ -15,9 +16,16 @@ struct NightlyHistoryView: View {
                 rangeControl
                 if let report = currentReport {
                     if report.incomplete {
-                        Label("A sleep source couldn’t be read. This report is partial.", systemImage: "exclamationmark.circle")
-                            .font(.callout)
-                        Button("Try again") { Task { await model.load() } }
+                        Card(padding: Spacing.m, tint: Palette.energyHigh) {
+                            HStack(spacing: Spacing.m) {
+                                IconBadge(systemName: "exclamationmark.circle", tint: Palette.energyHigh)
+                                Text("A sleep source couldn’t be read. This report is partial.")
+                                    .font(.callout)
+                                Spacer()
+                                Button("Try again") { Task { await model.load() } }
+                                    .font(.subheadline.weight(.semibold))
+                            }
+                        }
                     }
                     if report.hasRecords {
                         NightlyOverview(report: report)
@@ -68,10 +76,7 @@ struct NightlyHistoryView: View {
             let selected = Binding(get: { model.period }, set: { (next: NightlyHistory.Period) in
                 if next == .custom { editingRange = true } else { model.period = next }
             })
-            Picker("Time range", selection: selected) {
-                ForEach(values, id: \.self) { Text($0.rawValue).tag($0) }
-            }
-            .pickerStyle(.segmented)
+            SegmentedPillPicker(options: values, selection: selected)
             Button { editingRange = true } label: {
                 let r = model.range(now: .now)
                 HStack(spacing: 6) {
@@ -81,7 +86,14 @@ struct NightlyHistoryView: View {
                         Text(r.lowerBound..<r.upperBound, format: .interval.day().month(.abbreviated).year())
                     }
                     Image(systemName: "chevron.down").font(.caption2.bold())
-                }.font(.subheadline.weight(.medium)).frame(minHeight: 44)
+                }
+                .font(.subheadline.weight(.medium))
+                .padding(.horizontal, 12).padding(.vertical, 6)
+                .background(Palette.surface, in: Capsule())
+                .overlay {
+                    Capsule().strokeBorder(scheme == .dark ? Color.white.opacity(0.08) : Color(hex: 0x171E34).opacity(0.06), lineWidth: 0.5)
+                }
+                .frame(minHeight: 44)
             }.accessibilityHint("Choose a custom date range")
         }.padding(.top, 10)
     }
@@ -136,6 +148,7 @@ private struct HistoryDates: View {
 
 private struct NightlyOverview: View {
     @Environment(\.dynamicTypeSize) private var size
+    @Environment(\.colorScheme) private var scheme
     let report: NightlyReport
 
     var body: some View {
@@ -176,13 +189,18 @@ private struct NightlyOverview: View {
 
     private func extreme(_ title: String, _ night: NightSummary) -> some View {
         DayLink(day: night.day) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.caption).foregroundStyle(Palette.secondaryText)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.caption.weight(.medium)).foregroundStyle(Palette.secondaryText)
                 Text(Formatting.duration(night.duration ?? 0)).font(Typography.rowNumeral)
                 Text(Formatting.day(night.id)).font(.caption).foregroundStyle(Palette.secondaryText)
             }
             .padding(Spacing.m).frame(maxWidth: .infinity, alignment: .leading)
-            .background(Palette.inset, in: .rect(cornerRadius: 14, style: .continuous)).contentShape(Rectangle())
+            .background(Palette.inset, in: .rect(cornerRadius: 16, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(scheme == .dark ? Color.white.opacity(0.06) : Color(hex: 0x171E34).opacity(0.05), lineWidth: 0.5)
+            }
+            .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle()).foregroundStyle(Color.primary)
     }
@@ -190,6 +208,7 @@ private struct NightlyOverview: View {
 
 /// Averages by week or month. Tap one for its dates and how many nights it holds.
 private struct GroupBars: View {
+    @Environment(\.colorScheme) private var scheme
     let groups: [NightlyReport.Group]
     let unit: Calendar.Component
     @State private var selection: Date?
@@ -204,7 +223,13 @@ private struct GroupBars: View {
             ForEach(groups) { group in
                 if let average = group.average {
                     BarMark(x: .value("Start", group.interval.start, unit: unit), y: .value("Average hours", average / 3600), width: .ratio(0.62))
-                        .cornerRadius(4).foregroundStyle(Palette.sleep.opacity(selected == nil || selected == group ? 1 : 0.4))
+                        .cornerRadius(5)
+                        .foregroundStyle(LinearGradient(
+                            colors: [Palette.sleep, Palette.sleep.opacity(0.75)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ))
+                        .opacity(selected == nil || selected == group ? 1 : 0.38)
                 }
             }
         }
@@ -212,7 +237,7 @@ private struct GroupBars: View {
         .chartYScale(domain: 0...most)
         .chartYAxis {
             AxisMarks(position: .trailing, values: [0, most / 2, most]) { value in
-                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5)).foregroundStyle(Palette.secondaryText.opacity(0.25))
+                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [2, 3])).foregroundStyle(Palette.secondaryText.opacity(0.25))
                 if let number = value.as(Double.self) { AxisValueLabel { Text("\(Int(number)) h").foregroundStyle(Palette.secondaryText) } }
             }
         }
@@ -224,7 +249,7 @@ private struct GroupBars: View {
         .chartXSelection(value: $selection)
         // Axis dates collide at the largest sizes. Selecting a bar prints its date and hours in full size.
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .frame(height: 160)
+        .frame(height: 164)
         .sensoryFeedback(.selection, trigger: selected?.id)
         .accessibilityIdentifier("group-bars")
         if let selected {
@@ -237,7 +262,12 @@ private struct GroupBars: View {
                 Spacer()
                 Text(selected.average.map(Formatting.duration) ?? "No nights").font(Typography.rowNumeral)
             }
-            .padding(Spacing.m).background(Palette.inset, in: .rect(cornerRadius: 14, style: .continuous))
+            .padding(Spacing.m)
+            .background(Palette.inset, in: .rect(cornerRadius: 16, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(scheme == .dark ? Color.white.opacity(0.06) : Color(hex: 0x171E34).opacity(0.05), lineWidth: 0.5)
+            }
         }
     }
 }
@@ -272,7 +302,7 @@ struct NightBars: View {
         .chartYScale(domain: 0...maxHours)
         .chartYAxis {
             AxisMarks(position: .trailing, values: [0.0, maxHours / 2, maxHours]) { value in
-                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5)).foregroundStyle(Palette.secondaryText.opacity(0.25))
+                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [2, 3])).foregroundStyle(Palette.secondaryText.opacity(0.25))
                 if let number = value.as(Double.self) {
                     AxisValueLabel { Text("\(Int(number)) h").foregroundStyle(Palette.secondaryText) }
                 }
@@ -302,7 +332,7 @@ struct NightBars: View {
                 proxy.selectXValue(at: tap.location.x)
             }
         }
-        .frame(height: 160)
+        .frame(height: 164)
         .sensoryFeedback(.selection, trigger: selected)
         .onAppear { withAnimation(reduceMotion ? nil : .smooth(duration: 0.7)) { grown = true } }
         .accessibilityElement(children: .ignore)
@@ -322,21 +352,31 @@ struct NightBars: View {
             let night = nights[selected]
             HStack(spacing: 8) {
                 DayLink(day: night.day) {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: Spacing.m) {
+                        VStack(alignment: .leading, spacing: 3) {
                             Text(Formatting.day(night.id)).font(.subheadline.weight(.semibold))
                             Text(night.status).font(.caption).foregroundStyle(Palette.secondaryText)
                         }
                         Spacer(minLength: 2)
                         Text(value(night).map(Formatting.duration) ?? "—").font(Typography.rowNumeral)
                         Chevron()
-                    }.frame(minHeight: 44).contentShape(Rectangle())
+                    }
+                    .padding(.horizontal, Spacing.m).padding(.vertical, Spacing.s)
+                    .frame(minHeight: 48)
+                    .background(Palette.inset, in: .rect(cornerRadius: 14, style: .continuous))
+                    .contentShape(Rectangle())
                 }.buttonStyle(PressableStyle()).foregroundStyle(Color.primary)
                 Button { selection = nil } label: {
-                    Image(systemName: "xmark").font(.footnote.weight(.semibold)).foregroundStyle(Palette.secondaryText).frame(minWidth: 44, minHeight: 44)
+                    Image(systemName: "xmark")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Palette.secondaryText)
+                        .frame(width: 36, height: 36)
+                        .background(Palette.inset, in: Circle())
+                        .frame(minWidth: 44, minHeight: 44)
                         .contentShape(Rectangle())
                 }.accessibilityLabel("Clear selection")
             }
+            .transition(.opacity.combined(with: .offset(y: -4)))
         }
     }
 
@@ -355,7 +395,11 @@ struct NightBars: View {
 
     private var bars: some View {
         let striped = scheme == .dark ? Self.darkStripes : Self.lightStripes
-        let solid = AnyShapeStyle(Palette.sleep)
+        let solid = AnyShapeStyle(LinearGradient(
+            colors: [Palette.sleep, Palette.sleep.opacity(0.76)],
+            startPoint: .top,
+            endPoint: .bottom
+        ))
         let known = nights.filter { $0.duration != nil }
         func isEstimate(_ night: NightSummary) -> Bool { night.estimated || (includesNaps && night.day.containsEstimatedSleep) }
         let mixed = known.contains(where: isEstimate) && !known.allSatisfy(isEstimate)
@@ -364,12 +408,12 @@ struct NightBars: View {
                 let night = nights[index]
                 let estimate = mixed && isEstimate(night)
                 if let seconds = value(night), seconds > 0 {
-                    RectangleMark(xStart: .value("Night", Double(index) - 0.32),
-                                  xEnd: .value("Night", Double(index) + 0.32),
+                    RectangleMark(xStart: .value("Night", Double(index) - 0.30),
+                                  xEnd: .value("Night", Double(index) + 0.30),
                                   yStart: .value("Baseline", 0.0), yEnd: .value("Hours", grown || reduceMotion ? seconds / 3600 : 0.02))
-                        .cornerRadius(4)
+                        .cornerRadius(5)
                         .foregroundStyle(estimate ? striped : solid)
-                        .opacity(selected == nil || selected == index ? 1.0 : 0.4)
+                        .opacity(selected == nil || selected == index ? 1.0 : 0.38)
                 } else {
                     PointMark(x: .value("Night", Double(index)), y: .value("Hours", 0.0))
                         .symbol {
@@ -388,13 +432,13 @@ struct NightBars: View {
     private static func stripes(_ scheme: ColorScheme) -> AnyShapeStyle {
         let tile = Canvas { context, size in
             context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Palette.sleep))
-            for x in [-6.0, 0.0, 6.0] {
+            for x in [-8.0, 0.0, 8.0] {
                 var stripe = Path()
                 stripe.move(to: CGPoint(x: x - 2, y: -2))
-                stripe.addLine(to: CGPoint(x: x + 8, y: 8))
-                context.stroke(stripe, with: .color(.white.opacity(0.45)), lineWidth: 1.5)
+                stripe.addLine(to: CGPoint(x: x + 10, y: 10))
+                context.stroke(stripe, with: .color(.white.opacity(0.35)), lineWidth: 1.6)
             }
-        }.frame(width: 6, height: 6).environment(\.colorScheme, scheme)
+        }.frame(width: 8, height: 8).environment(\.colorScheme, scheme)
         let renderer = ImageRenderer(content: tile)
         renderer.scale = 3
         guard let image = renderer.uiImage else { return AnyShapeStyle(Palette.sleep) }
@@ -414,7 +458,7 @@ private struct NightRows: View {
                 if i == nights.count - 1 || !calendar.isDate(night.id, equalTo: nights[i+1].id, toGranularity: .month) {
                     Text(night.id, format: .dateTime.month(.wide).year())
                         .font(.title3.bold()).frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.top, 12).padding(.bottom, 8).accessibilityAddTraits(.isHeader)
+                        .padding(.top, 14).padding(.bottom, 8).accessibilityAddTraits(.isHeader)
                 }
                 DayLink(day: night.day) {
                     let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
@@ -423,10 +467,14 @@ private struct NightRows: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(night.id, format: .dateTime.weekday(.abbreviated)).font(.caption).foregroundStyle(Palette.secondaryText)
                             Text(night.id, format: .dateTime.day()).font(Typography.statNumeral)
-                        }.frame(minWidth: 36, alignment: .leading)
+                        }
+                        .frame(minWidth: 38, alignment: .leading)
+                        .padding(.vertical, 6)
+                        .padding(.horizontal, 4)
+                        .background(Palette.inset, in: .rect(cornerRadius: 10, style: .continuous))
                         VStack(alignment: .leading, spacing: 3) {
                             if let bed = night.firstBed, let wake = night.lastWake {
-                                Text(Formatting.time(bed) + " – " + Formatting.time(wake)).font(.subheadline.weight(.medium))
+                                Text(Formatting.time(bed) + " – " + Formatting.time(wake)).font(.subheadline.weight(.semibold))
                             }
                             Text(detail(night)).font(.caption).foregroundStyle(Palette.secondaryText)
                         }
@@ -434,10 +482,10 @@ private struct NightRows: View {
                         Text(night.duration.map(Formatting.duration) ?? "—").font(Typography.rowNumeral)
                         if !type.isAccessibilitySize { Chevron() }
                     }.monospacedDigit().multilineTextAlignment(.leading)
-                        .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
-                        .padding(.vertical, 2).contentShape(Rectangle())
+                        .frame(maxWidth: .infinity, minHeight: 62, alignment: .leading)
+                        .padding(.vertical, 4).contentShape(Rectangle())
                 }.buttonStyle(PressableStyle()).foregroundStyle(Color.primary)
-                Divider().padding(.leading, type.isAccessibilitySize ? 0 : 48)
+                Divider().padding(.leading, type.isAccessibilitySize ? 0 : 54)
             }
         }
     }
@@ -490,12 +538,15 @@ private struct ExportNights: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Spacing.l) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("^[\(file.rows) row](inflect: true), one per night").font(.title3.weight(.semibold))
-                        Group {
-                            if export.start == export.end { Text(Formatting.longDay(export.start)) }
-                            else { Text(export.start..<export.end, format: .interval.day().month(.abbreviated).year()) }
-                        }.font(.subheadline).foregroundStyle(Palette.secondaryText)
+                    HStack(spacing: Spacing.m) {
+                        IconBadge(systemName: "tablecells", tint: Palette.sleep, size: 40, symbolSize: 18)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("^[\(file.rows) row](inflect: true), one per night").font(.title3.weight(.semibold))
+                            Group {
+                                if export.start == export.end { Text(Formatting.longDay(export.start)) }
+                                else { Text(export.start..<export.end, format: .interval.day().month(.abbreviated).year()) }
+                            }.font(.subheadline).foregroundStyle(Palette.secondaryText)
+                        }
                     }
                     if export.partial {
                         Label("Partial report. A sleep source couldn’t be read.", systemImage: "exclamationmark.circle")
@@ -536,6 +587,7 @@ private struct ExportNights: View {
 
 /// The last few rows, laid out like the sheet they become.
 private struct SheetPreview: View {
+    @Environment(\.colorScheme) private var scheme
     let table: [[String]]
 
     var body: some View {
@@ -550,12 +602,17 @@ private struct SheetPreview: View {
                                 .padding(.horizontal, 10).padding(.vertical, 9).fixedSize()
                         }
                     }
+                    .background(index == 0 ? Palette.inset : Color.clear)
                     if index < rows.count - 1 { Divider() }
                 }
             }
         }
         .scrollIndicators(.hidden)
-        .background(Palette.surface, in: .rect(cornerRadius: 14, style: .continuous))
+        .background(Palette.surface, in: .rect(cornerRadius: 16, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(scheme == .dark ? Color.white.opacity(0.08) : Color(hex: 0x171E34).opacity(0.06), lineWidth: 0.75)
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Preview. Columns: " + table[0].joined(separator: ", "))
     }

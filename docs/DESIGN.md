@@ -16,20 +16,27 @@
 
 ## Visual language
 
-- Mood: cosy and unhurried, like a room with one lamp on. Warm paper grey
-  in light mode, blue-black in dark mode. Quiet surfaces, large figures and
-  very few colours. If a screen needs a second card style, cut content first.
-- Surfaces: flat, one step lighter than the background, 22 pt corners. A
-  hairline edge in dark mode and no shadows. `Card` for cards, `CozyList`
-  for lists, `RowLinks` for grouped links, `TabScreen` for the three tabs.
+- Mood: cosy and unhurried, like a room with one lamp on. Warm linen paper
+  in light mode, deep obsidian-indigo in dark mode. Quiet surfaces, large
+  figures and very few colours. If a screen needs a second card style, cut
+  content first.
+- Surfaces: elevated one step lighter than the background, 24 pt corners.
+  Light mode uses a soft ambient shadow and subtle border; dark mode uses a
+  directional top-leading specular edge gradient. `Card` for cards, `CozyList`
+  for lists, `RowLinks` for grouped links (with soft icon medallions),
+  `TabScreen` for the three tabs, `SegmentedPillPicker` for sliding pill
+  switchers.
 - **The sky** (`Sky.swift`) is the app's one piece of scenery. It runs edge
-  to edge at the top of Energy and Sleep and blends continuously through
-  the day, so 18:10 and 18:40 look different. It is always dark enough for
-  white text (`PaletteTests` checks every half hour). The curve's two guide
-  labels are 90% white, because Apple's contrast audit fails dimmer ones
-  over a day sky. That audit always checks one day sky and one night sky.
+  to edge at the top of Energy and Sleep, blends continuously through the
+  day with subtle horizon radiance, atmospheric cirrus bands by day and
+  layered starlight at night, and tracks the live or scrubbed cursor azimuth.
+  It is always dark enough for white text (`PaletteTests` checks every half
+  hour). The curve's two guide labels are 90% white, because Apple's contrast
+  audit fails dimmer ones over a day sky. That audit always checks one day
+  sky and one night sky.
 - **The moon** is drawn at its real phase for the date, from Meeus's mean
-  new moon (`MoonPhase.swift` in the science package). It is scenery. The
+  new moon (`MoonPhase.swift` in the science package), with subtle
+  Earthshine on the unlit limb and lunar maria shading. It is scenery. The
   app makes no claim that the moon affects sleep.
 - Two data hues only, defined once in `DesignSystem/Palette.swift` as asset
   colours with light and dark variants:
@@ -45,8 +52,9 @@
   exception: section headers and footers in system lists keep the system
   grey, which darkens with the Increase Contrast setting.
 - Controls and links use the blue accent, set at the root.
-- App icon: the predicted curve as a hill with the moon on its peak, with
-  dark and tinted versions. `swift Tools/make_icon.swift` redraws all three.
+- App icon: the predicted curve as a layered hill with stars and the crescent
+  moon on its peak, with dark and tinted versions. `swift Tools/make_icon.swift`
+  redraws all three.
 - Type: SF Pro for words, SF Pro Rounded for figures only. Large figures
   use monospaced digits so values do not jitter, with small units beside
   them (`DurationText`).
@@ -112,19 +120,21 @@ and from actual sleep. The planner never writes a sleep entry.
 Top to bottom:
 
 1. **The sky** holds one answer: what comes next, when, and how long until
-   then. Before waking it says when the day starts. Under it is the
-   predicted curve from waking to bedtime, with the sun or moon at the
-   current time, then two figures: now, and today's predicted peak. Drag
-   sideways along the curve and the headline becomes that moment. Vertical
-   drags still scroll. There are no axis numbers, only two labelled guides.
-   The line under the sun stops at the lower guide, clear of its label.
-2. **Good night** appears from wind-down until waking. It is optional and
-   can be undone. It says you were still up until then (SCIENCE.md 3.1).
-   Having the app open in the evening says the same without a tap, so never
-   present the button as needed.
+   then. Before waking it says when the day starts. Under it is the smooth
+   Catmull-Rom predicted curve over a layered terrain hill with a soft
+   remaining-day aura, the sun or moon at the current time, a wake-to-bed
+   horizon track, and a balanced two-column metric dock: now, and today's
+   predicted peak. Drag sideways along the curve and the headline, beam,
+   and sky horizon radiance follow together. Vertical drags still scroll.
+   There are no axis numbers, only two dashed labelled guides. The line
+   under the sun stops at the lower guide, clear of its label.
+2. **Good night** appears from wind-down until waking in a softly tinted
+   nocturnal card. It is optional and can be undone. It says you were still
+   up until then (SCIENCE.md 3.1). Having the app open in the evening says
+   the same without a tap, so never present the button as needed.
 3. **Today's schedule**: one row per event in time order, like a timetable.
-   Past rows step back, and the next one has a filled stop and a countdown.
-   Tapping a row opens a short explanation with its source.
+   Past rows step back, and the next one has a pulsing beacon stop and a
+   countdown pill. Tapping a row opens a short explanation with its source.
 4. **Sleep plan** for the next night.
 5. **Last night**: one line with the times, which opens the night for
    editing. If the night is unknown it says the usual one is assumed. It
@@ -141,9 +151,10 @@ sleep anywhere in the app.
 
 ### Sleep
 
-1. **Last night**, under the night sky: overnight duration, the target,
-   bedtime and wake time, and one line naming the source. If today has no
-   known night, show the latest one with its date. Tap to review or edit.
+1. **Last night**, under the night sky: the moon arcs cleanly above the
+   overnight duration, target progress capsule, bedtime-to-wake horizon span,
+   and a capsule pill naming the source. If today has no known night, show
+   the latest one with its date. Tap to review or edit.
 2. **Your nights**, one card with three views. The last one used is
    remembered.
    - **Timeline**: one row per day, newest first, over a clock axis cut to
@@ -189,8 +200,9 @@ detection is always "detected from phone motion", never "you slept" or
   Keep the check-in above the chart if Open on Insights is enabled.
   Show the median bedtime and wake time separately, matching the habitual
   schedule calculation. Those nights may span more than 14 calendar days.
-- Regularity index with a one-sentence explanation, on a plain 0 to 100
-  ruler with no zones, because no cutoff is established.
+- Regularity index with a one-sentence explanation, on a plain calibrated
+  0 to 100 ruler with quarter ticks and no zones, because no cutoff is
+  established.
 - Average night by day of the week, once every weekday has two nights.
 - Sleep debt over time (line), with nightly surplus/deficit bars beneath.
 - **How this is calculated**: plain-language description of the model,

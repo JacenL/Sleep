@@ -15,7 +15,10 @@ struct YourDataView: View {
                 NavigationLink {
                     NightlyHistoryView(model: NightlyHistory(environment: environment))
                 } label: {
-                    Label("Sleep history", systemImage: "tablecells")
+                    HStack(spacing: Spacing.m) {
+                        IconBadge(systemName: "tablecells", tint: Palette.sleep)
+                        Text("Sleep history")
+                    }
                 }
             } footer: {
                 Text("The easiest export. One row per night for any dates, including available Health data.")
@@ -24,7 +27,10 @@ struct YourDataView: View {
                 ForEach(files) { file in
                     ShareLink(item: file, preview: SharePreview(file.name)) {
                         LabeledContent { Text("^[\(file.rows) row](inflect: true)") } label: {
-                            Label(title(file), systemImage: "square.and.arrow.up")
+                            HStack(spacing: Spacing.m) {
+                                IconBadge(systemName: "square.and.arrow.up", tint: Palette.accent, size: 30, symbolSize: 13)
+                                Text(title(file))
+                            }
                         }
                     }.disabled(file.rows == 0)
                 }

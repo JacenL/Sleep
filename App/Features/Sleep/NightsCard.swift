@@ -10,20 +10,20 @@ struct NightsCard: View {
     let data: Dashboard.Snapshot
 
     var body: some View {
-        Card(padding: Spacing.l) {
-            VStack(spacing: Spacing.l) {
-                Picker("View", selection: $mode) {
-                    ForEach(Mode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                }.pickerStyle(.segmented)
-                switch mode {
-                case .timeline: Timeline(data: data)
-                case .month:
-                    MonthView(model: MonthModel(environment: dashboard.environment), need: data.ledger.sleepNeedHours, revision: data.createdAt)
-                case .blanket: BlanketView(environment: dashboard.environment, recent: data.days)
+        Card(padding: 14) {
+            VStack(spacing: 14) {
+                SegmentedPillPicker(options: Mode.allCases, selection: $mode)
+                Group {
+                    switch mode {
+                    case .timeline: Timeline(data: data)
+                    case .month:
+                        MonthView(model: MonthModel(environment: dashboard.environment), need: data.ledger.sleepNeedHours, revision: data.createdAt)
+                    case .blanket: BlanketView(environment: dashboard.environment, recent: data.days)
+                    }
                 }
+                .transition(.opacity)
             }
         }
-        .sensoryFeedback(.selection, trigger: mode)
     }
 }
 
@@ -59,7 +59,10 @@ private struct Timeline: View {
                 .font(.caption2.weight(.medium)).foregroundStyle(Palette.secondaryText).accessibilityHidden(true)
             }
             ForEach(Array(nights.enumerated()), id: \.element.day) { index, day in
-                DayLink(day: day) { row(day, axis, usual, mixed, calendar, delay: Double(index) * 0.03) }.buttonStyle(PressableStyle())
+                DayLink(day: day) {
+                    row(day, axis, usual, mixed, calendar, delay: Double(index) * 0.025)
+                }
+                .buttonStyle(PressableStyle())
             }
             Text(caption(usual: usual != nil, mixed: mixed, allEstimated: !episodes.isEmpty && episodes.allSatisfy { $0.quality == .estimated }))
                 .font(.caption).foregroundStyle(Palette.secondaryText)
@@ -82,24 +85,32 @@ private struct Timeline: View {
                 Text(day.day, format: .dateTime.day()).font(Typography.rowNumeral)
             }.frame(width: size.isAccessibilitySize ? nil : Metrics.label, alignment: .leading)
             if day.episodes.isEmpty {
-                Text(day.nightStatus).font(.footnote).foregroundStyle(Palette.secondaryText)
+                Text(day.nightStatus)
+                    .font(.footnote)
+                    .foregroundStyle(Palette.secondaryText)
                 Spacer(minLength: 0)
             } else {
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {
                         ForEach(axis.ticks, id: \.self) { tick in
-                            Rectangle().fill(Palette.secondaryText.opacity(0.14)).frame(width: 1, height: 44)
-                                .offset(x: geo.size.width * axis.position(hours: Double(tick)))
+                            Path { path in
+                                let x = geo.size.width * axis.position(hours: Double(tick))
+                                path.move(to: CGPoint(x: x, y: 2))
+                                path.addLine(to: CGPoint(x: x, y: 42))
+                            }
+                            .stroke(Palette.secondaryText.opacity(0.14), style: StrokeStyle(lineWidth: 0.75, dash: [2, 3]))
                         }
                         if let band = usual.flatMap({ axis.span(from: $0.onset, to: $0.wake, on: day.day, calendar: calendar) }) {
-                            Rectangle().fill(Palette.sleep.opacity(0.11)).frame(width: geo.size.width * (band.upperBound - band.lowerBound), height: 44)
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .fill(Palette.sleep.opacity(0.10))
+                                .frame(width: geo.size.width * (band.upperBound - band.lowerBound), height: 28)
                                 .offset(x: geo.size.width * band.lowerBound)
                         }
                         ForEach(day.episodes, id: \.start) { episode in
                             ForEach(episode.fragments, id: \.start) { fragment in
                                 let span = axis.span(fragment, on: day.day, calendar: calendar)
                                 SleepBar(striped: mixed && episode.quality == .estimated)
-                                    .frame(width: max(5, geo.size.width * (span.upperBound - span.lowerBound)), height: 12)
+                                    .frame(width: max(6, geo.size.width * (span.upperBound - span.lowerBound)), height: 13)
                                     .scaleEffect(x: grown || reduceMotion ? 1 : 0.02, anchor: .leading)
                                     .offset(x: geo.size.width * span.lowerBound)
                                     .animation(.smooth(duration: 0.55).delay(delay), value: grown)
@@ -108,7 +119,11 @@ private struct Timeline: View {
                     }.frame(height: geo.size.height)
                 }.frame(height: 44)
                 VStack(alignment: .trailing, spacing: 1) {
-                    Text(Formatting.duration(day.totalSleep)).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(Formatting.duration(day.totalSleep))
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Color.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                     // A nap alone must not read as a short night.
                     if day.mainSleep.isEmpty {
                         Text("Nap only").font(.caption2).foregroundStyle(Palette.secondaryText)
