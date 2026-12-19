@@ -152,8 +152,15 @@ public enum NightDetector {
         }
         let search = DateInterval(start: window.start, end: searchEnd)
         // A nudge lasting seconds must not cut a block below the minimum length.
-        let still = IntervalMath.majority(of: confirmed + interior, within: search,
-                                          window: DisplayConventions.detectionSmoothingWindow)
+        let smoothed = IntervalMath.majority(of: confirmed + interior, within: search,
+                                            window: DisplayConventions.detectionSmoothingWindow)
+        // A clipped majority window can spill into unknown time. Section 3.1
+        // permits continuity through a gap, but neither endpoint can rely on it.
+        let still = smoothed.compactMap { span -> DateInterval? in
+            let start = gaps.first { $0.start <= span.start && span.start < $0.end }?.end ?? span.start
+            let end = gaps.first { $0.start < span.end && span.end <= $0.end }?.start ?? span.end
+            return start < end ? DateInterval(start: start, end: end) : nil
+        }
 
         var stretches: [DateInterval] = []
         for interval in still {

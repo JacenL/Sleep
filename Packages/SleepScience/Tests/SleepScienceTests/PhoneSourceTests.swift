@@ -524,6 +524,17 @@ extension PhoneSourceTests {
         #expect(detect(history) == .night(DateInterval(start: start, end: end)))
     }
 
+    @Test func smoothingCannotExtendSleepIntoUnknownWindowEdges() throws {
+        let window = try #require(NightDetector.window(forNightEndingOn: night, calendar: clock.calendar))
+        let start = window.start.addingTimeInterval(60)
+        let end = window.end.addingTimeInterval(-60)
+        // At the search edges a clipped five-minute vote can hide a minute of missing data.
+        let history = [MotionRecord(start: window.start, state: .unknown),
+                       MotionRecord(start: start, state: .still),
+                       MotionRecord(start: end, state: .unknown)]
+        #expect(detect(history) == .night(DateInterval(start: start, end: end)))
+    }
+
     @Test func enclosedUnknownKeepsContinuityUnlessStepsConflict() {
         let start = clock.date(2026, 5, 1, 23)
         let end = clock.date(2026, 5, 2, 7)
