@@ -52,7 +52,7 @@ extension EnergyEvent.Kind {
     var meaning: String {
         switch self {
         case .dailyPeak: "The time today when your predicted alertness is highest."
-        case .lowEnergy: "Your predicted alertness is likely low from here on."
+        case .lowEnergy: "Your predicted alertness may be low around this time."
         case .morningPeak: "A likely high point before the middle of the day."
         case .afternoonDip: "A likely low point between two higher stretches."
         case .eveningPeak: "A likely second high point later in the day."

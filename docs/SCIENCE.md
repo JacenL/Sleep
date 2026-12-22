@@ -676,10 +676,11 @@ users see. When a morning peak qualifies, the daily peak is still emitted
 only once: if it coincides with a qualifying peak, emit the qualifying peak
 and not a duplicate.
 
-Low energy fires only after short or missed sleep: a rested regular day
-bottoms out near 8.8 before bed. Its copy must respect section 10: it is a
-prediction ("Your predicted alertness is likely low from here on"). It must
-never say "impaired" and never give driving or safety advice.
+A rested regular example bottoms out near 8.8 before bed. Low energy marks
+the first qualifying awake sample. Alertness may rise again later, as the
+[short-night example](SCIENTIFIC_AUDIT.md#reproduced-examples) shows. Keep
+copy local to that time ("Your predicted alertness may be low around this
+time"). Never say "impaired" or give driving or safety advice.
 
 "Inertia cleared" was removed with sleep inertia (section 4).
 
