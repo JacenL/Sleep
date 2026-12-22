@@ -53,8 +53,8 @@ public struct ThreeProcessParameters: Sendable, Equatable {
     public var includeSleepInertia: Bool = false
     /// Initial magnitude of sleep inertia. Ingre eq 1.6 ("Wc = −5.72"); 2004 p.A76 gives 5.7, subtracted.
     public var inertiaMagnitude: Double = -5.72
-    /// Recovery rate of sleep inertia, per hour. Ingre eq 1.6 ("Wd = −1.51"). 2004 prints 0.65692, which is
-    /// 1.51/ln 10; Ingre's natural-log value is used.
+    /// Recovery rate of sleep inertia, per hour. Ingre eq 1.6 ("Wd = −1.51"). Use the rate and equation from
+    /// the same paper. The conversion from the 2004 rate is unconfirmed.
     public var inertiaDecayRate: Double = -1.51
 
     /// Level on the 1–21 scale at which predicted sleepiness becomes a risk: "'7' to a sleepiness threshold

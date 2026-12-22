@@ -1,8 +1,11 @@
 # Sleep research and product decisions
 
-Research as of December 16, 2026, with the phone tracking and SAFTE notes
-updated on December 18. [SCIENCE.md](SCIENCE.md) has the rules the app
-follows. This page has the evidence and checks behind them.
+The December 16 review includes tracking and SAFTE updates from December 18.
+The [December 21 review](#timing-and-the-limits-of-a-nap-timer) covers naps,
+[activities](#activities-and-alertness), [other apps](#product-comparison) and
+[iPhone capabilities](#iphone-capabilities). [SCIENCE.md](SCIENCE.md) describes
+the calculations. The [audit](SCIENTIFIC_AUDIT.md) distinguishes the working
+app from the uncommitted journal draft and the proposed changes.
 
 ## What the checks establish
 
@@ -1006,3 +1009,319 @@ A primary clarification of the phase origin and sampling, with a matched
 parameter set and time-stamped predictions for one protocol, would let
 us retry. I found no correction resolving the discrepancies. No constants
 were imported from later versions.
+
+## Naps and daily context · December 21, 2026
+
+### Timing and the limits of a nap timer
+
+- [Dutheil et al. 2021](https://www.mdpi.com/1660-4601/18/19/10212)
+  (DOI 10.3390/ijerph181910212, PMID 34639511, results and limitations).
+  Across 11 studies and 381 participants, the pooled standardized difference
+  for alertness was 0.29 (95% CI 0.10–0.48). The studies were largely lab
+  comparisons with quiet controls, vulnerable to publication bias. Immediate
+  results varied. This effect size cannot be converted to energy points.
+- [Brooks & Lack 2006](https://pubmed.ncbi.nlm.nih.gov/16796222/)
+  (DOI 10.1093/sleep/29.6.831, abstract). After restricted sleep, 24 healthy
+  young adults tried four actual lengths of sleep and a control. Ten minutes
+  gave early benefits, 20 showed delayed benefits, and 30 brought initial
+  impairment. A clock cannot time ten minutes of actual sleep.
+- [Leong et al. 2023](https://academic.oup.com/sleep/article/46/4/zsad025/7034889)
+  (DOI 10.1093/sleep/zsad025, methods and results). Randomized within-person
+  comparison in 32 young habitual short sleepers, with polysomnography.
+  All three lengths improved some self-reports, only 30 minutes improved
+  memory encoding, and 30 and 60 minutes produced some initial grogginess.
+  Task, testing delay and prior sleep matter. Neither trial selects a
+  personal best length or establishes a trigger threshold for this app.
+- [Aritake-Okada et al. 2010](https://pubmed.ncbi.nlm.nih.gov/20674617/)
+  (DOI 10.1016/j.neures.2010.07.2040, abstract). In 22 young men on a
+  repeated nap protocol over 28 hours, reported sleep exceeded measured
+  sleep on average, with time-dependent discrepancies. A constrained
+  protocol and narrow population give no correction factor for our diary.
+
+**Model review.** The existing three-process calculation integrates separate
+sleep and wake segments. Moving a nap changes the trajectory, including when
+a person is modelled as asleep. [Ingre et al. 2014](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0108679)
+(DOI 10.1371/journal.pone.0108679, comparison of 5b–5d) found the
+published inertia term worsened fit in an airline sample despite a
+post-waking discrepancy. Keep W off, explain the omission and avoid
+using the immediate rise to prescribe a nap. The existing
+[parameter audit](#parameter-audit) identified an incorrect claimed
+conversion in commentary. Correct the text only.
+
+**Engineering decision.** Keep minutes without a time as an editable note
+on a civil date. Guessing a position invents sleep onset and could double
+count overlapping sleep. Debt is computed on merged intervals and skips
+unknown nights. Leave notes out of both calculations. Given a reported
+wake time, subtract elapsed minutes, show the interval before saving and
+use the existing manual sleep path only for an isolated qualifying nap.
+These checks protect the log. They do not validate recall.
+
+### Can quiet rest establish sleep?
+
+[Kanady, Drummond & Mednick](https://onlinelibrary.wiley.com/doi/10.1111/j.1365-2869.2010.00858.x)
+(DOI 10.1111/j.1365-2869.2010.00858.x, PMID 20626612, abstract) compared
+actigraphy against simultaneous polysomnography (PSG) for 30 nap and 27
+rest participants. Across settings, nap-condition sleep sensitivity was
+92–96% and wake specificity only 40–67%. Some settings overestimated total
+sleep. High sensitivity can coexist with calling quiet wake sleep. These are
+epoch results from a worn sensor. They supply no phone threshold.
+
+[Fino et al.](https://pubmed.ncbi.nlm.nih.gov/31674096/) (DOI
+10.1111/jsr.12935, PMID 31674096, abstract) compared four iPhone setups
+against home PSG over two nights in 21 healthy people sleeping alone.
+Time in bed correlated across all four. Sleep/wake results differed and
+one system underestimated wake. These older overnight systems differ both
+from their current versions and our phone-history detector. Together the
+studies argue for testing against **awake rest**, especially with a phone
+off the body. Neither validates our automatic nights or a nap classifier.
+
+[De Zambotti et al. 2022](https://doi.org/10.1016/j.sleh.2022.02.006)
+(PMID 35513978, [methods paper](https://www.research.unipd.it/retrieve/19d91f1c-d9c4-4f45-8b43-93aa3a28c082/2022_deZambotti_etal_sleepTech_rigorous_performance_SleepHealth.pdf))
+distinguish agreement with a reference from general claims about a tracker.
+For any future nap detector report false positives per observed awake-rest
+period, missed reported naps, signed errors and absolute errors on matched
+intervals, and coverage. Retain missing reference periods as unknown.
+An optional diary can assess agreement with recall. Only suitable independent
+sleep measurements can answer whether the person was physiologically asleep.
+Do not turn a timer, a second app or a phone pickup into that reference.
+
+### Activities and alertness
+
+This was a targeted review of human studies, expanded from the saved leads.
+It is not a systematic search. I distinguished subjective sleepiness,
+perceived energy, performance on a particular task and subsequent sleep.
+An acute effect on one outcome does not give us a coefficient on another.
+A result from a measured exposure also needs an input the phone can observe.
+Abstract-only findings below are limited to what the abstract reports.
+
+#### Meals
+
+- [Monk et al. 1996](https://pubmed.ncbi.nlm.nih.gov/8877121/)
+  (DOI 10.3109/07420529609037076, abstract) replaced lunch with hourly
+  liquid supplements. Five of twelve participants showed a clear vigilance
+  dip and seven did not. Grouping on the observed dip in this small study
+  supports neither a universal dip nor inference of meal time from it.
+- [Reyner et al. 2012](https://pubmed.ncbi.nlm.nih.gov/22155490/)
+  (DOI 10.1016/j.physbeh.2011.11.025, abstract) compared two lunches
+  within 12 young men after a restricted night. The larger lunch increased
+  simulated lane drifting and EEG signs of sleepiness during monotonous
+  driving. Subjective sleepiness showed only a trend. Both energy content
+  and macronutrient amounts differed. There was no significant interaction
+  with time that could identify an onset or duration for an app adjustment.
+
+A dip can occur without a distinct lunch and a meal can amplify some
+outcomes. Preserve both possibilities. Record an optional relative size
+and the time the person ate. An unspecified meal is distinct from a usual
+one. No caloric conversion, guessed lunch, dip insertion or safety advice.
+
+#### Movement and subsequent sleep
+
+- [Bergouignan et al. 2016](https://link.springer.com/article/10.1186/s12966-016-0437-z)
+  (DOI 10.1186/s12966-016-0437-z, methods and results) randomized the order
+  of sitting, one 30-minute walk and six five-minute walks for 30 sedentary
+  adults. Both walking conditions increased perceived energy. Only the
+  distributed walks reduced end-of-day fatigue versus sitting. There was
+  no significant cognitive test difference. This does not imply equivalent
+  cognition or a general effect of all workouts.
+- [Stutz, Eiholzer & Spengler 2019](https://link.springer.com/article/10.1007/s40279-018-1015-0)
+  (DOI 10.1007/s40279-018-1015-0, review abstract) found little support for
+  general sleep disruption in 23 studies of evening exercise. Vigorous
+  effort close to bedtime was a possible exception. Moderator findings
+  were sensitive to removing a single study.
+- [Leota et al. 2025](https://pubmed.ncbi.nlm.nih.gov/40234380/)
+  (DOI 10.1038/s41467-025-58271-x, indexed abstract) associated later,
+  harder exercise with later sleep onset and shorter sleep in 14,689 active
+  wearable users. Many nights improve precision within this selected sample.
+  Self-selection, schedules, unmeasured exposures and device estimates
+  still limit causal inference. Strain and relative timing differ from
+  a tap labelled exercise.
+
+The review and cohort ask different questions about a single bout and
+naturally varying strain. Neither supplies a general workout penalty or an
+evening cutoff. Show completed workouts as context, distinguish a manual
+point from an interval, and never add workout duration to sleep pressure.
+
+#### Caffeine models and dose
+
+- [Kløve & Petersen 2025](https://pubmed.ncbi.nlm.nih.gov/40335666/)
+  (DOI 10.1007/s00213-025-06775-1, abstract) pooled 31 attention trials
+  with 1,455 participants. Standardized benefits were 0.27 for accuracy
+  and 0.28 for reaction time, with different dose-response shapes. Neither
+  is a change on the app's alertness scale.
+- [Gardiner et al. 2023](https://eprints.leedsbeckett.ac.uk/id/eprint/9625/1/TheEffectOfCaffeineOnSubsequentSleepASystematicReviewAndMetaanalysisPV-WEAKLEY.pdf)
+  (DOI 10.1016/j.smrv.2023.101764, PMID 36870101, review abstract) pooled
+  24 studies and found 45 minutes less total sleep on average. Doses,
+  timing and participants varied. Subtracting that mean from observed
+  sleep would also count an effect already present in the sleep record.
+- [Gardiner et al. 2025](https://academic.oup.com/sleep/article/48/4/zsae230/7815486)
+  (DOI 10.1093/sleep/zsae230, methods, results and limitations) used
+  placebo and 100 or 400 mg at 4, 8 or 12 hours before bed in a randomized
+  crossover with partial home PSG and diaries. Among 23 male moderate
+  users they detected disruption with 400 mg and no significant difference
+  with 100 mg. Perception did not capture all objective changes. Small
+  sample, single doses and the tested timings rule out a universal personal
+  deadline or inference of no effect at the lower dose.
+- [Ramakrishnan et al. 2016](https://pmc.ncbi.nlm.nih.gov/articles/PMC5020365/)
+  (DOI 10.5665/sleep.6164, PMID 27397562, model and evaluation) combine
+  a dose- and time-dependent multiplier with their own underlying model.
+  They assessed group-average psychomotor vigilance lapses **and mean
+  reaction time** across 14 conditions. The multiplier has no established
+  interpretation when applied to our higher-is-better score or percentage.
+- [Puckeridge et al. 2011](https://pubmed.ncbi.nlm.nih.gov/21176782/)
+  (DOI 10.1016/j.jtbi.2010.12.018, abstract) model sleep timing and fatigue.
+  Their subjective comparison under total deprivation used a very different
+  exposure from an everyday drink (see Ramakrishnan, introduction). This is
+  a direct counterexample to describing all caffeine models as lapse models.
+
+Record caffeine time only. A missing entry can mean an unlogged drink.
+Do not assume dose from a beverage, promise a clearance time or combine two
+models' outputs. Reconsider only with an agreed outcome, usable exposure
+history, a published model reproduced in its original units and independent
+held-out comparison against sleep and clock baselines.
+
+#### Other exposures and the outcome to keep
+
+[Souman et al. 2018](https://www.sciencedirect.com/science/article/pii/S0166432817311002)
+(DOI 10.1016/j.bbr.2017.09.016, PMID 28912014, review abstract) found mixed
+spectral results, few positive reaction-time studies and generally small
+samples. Outdoor time would miss intensity at the eye, spectrum and prior
+exposure. Defer light, mood, hydration, food composition and passive step
+tags. This is a scope choice, with no claim of zero effects.
+
+[Van Dongen et al. 2003](https://www.med.upenn.edu/uep/assets/user-content/documents/VanDongen_etal_Sleep_26_2_2003.pdf)
+(DOI 10.1093/sleep/26.2.117, PMID 12683469, results and figures 1–3)
+found cumulative performance loss
+with repeated restriction while sleepiness ratings changed less after an
+initial response. Keep the [existing five-minute rating](#optional-alertness-check-ins)
+as a report of felt sleepiness. Preserve its original forecast. A person
+may drink coffee because they feel sleepy, then log only unusually tired
+days. Even complete timestamp matching cannot fix this selection or reverse
+causation. Offer a dated sequence, without effect estimates, automatic
+attribution, daily questionnaires or personalized prescriptions.
+
+[Banks et al. 2010](https://pubmed.ncbi.nlm.nih.gov/20815182/)
+(DOI 10.1093/sleep/33.8.1013, abstract) randomized one recovery opportunity
+after five restricted nights. Some outcomes remained below baseline even
+after ten hours in bed. This limits claims about the debt ledger. It does
+not establish a nap discount. [Phillips et al. 2017](https://researchnow.flinders.edu.au/files/137290951/Phillips_Irregular_P2017.pdf)
+(DOI 10.1038/s41598-017-03171-4, regularity definition and methods) compare
+states 24 hours apart. Placing recalled minutes at a guessed time would
+also invent agreement or disagreement with neighboring days.
+
+### Product comparison
+
+These are vendor descriptions accessed for this review, not hands-on tests
+or validation of a current algorithm. The last column is a design judgment
+for a phone-only user. None of the vendors' cutoffs or scores is an input.
+
+| Product and source | Useful behavior | Tradeoff for this app |
+| --- | --- | --- |
+| RISE · [nap entry](https://help.risescience.com/hc/en-us/articles/40611116762647-How-do-I-log-a-nap-in-RISE), [debt](https://help.risescience.com/hc/en-us/articles/40621805049495-How-do-naps-affect-my-sleep-debt), [exercise](https://help.risescience.com/hc/en-us/articles/40672649303191-Does-exercise-affect-my-Energy-Schedule) | Home entry takes two times. Naps can reduce debt. Exercise can appear in the current zone while the underlying schedule stays put. | Two times invite guesses. Offer minutes alone and a path to add one time. Describe an observed workout without assigning a benefit. |
+| Oura · [detection](https://support.ouraring.com/hc/en-us/articles/1500009653181-Nap-Detection), [tags](https://support.ouraring.com/hc/en-us/articles/360038676993-Using-Tags) | Detected naps appear on a timeline and can be removed. Timed tags can carry an end or comment. | Detection uses ring signals unavailable here. Make the source and correction route visible. Recurring tags risk implying that an event occurred. |
+| WHOOP · [journal](https://www.whoop.com/us/en/thelocker/the-whoop-journal/), [experiments](https://www.whoop.com/us/en/thelocker/guide-to-self-experimentation-whoop-journal/) | Select behaviors, answer for yesterday and compare recovery on yes and no days. | Explicit negatives are valuable but a daily survey adds work. With occasional logging we do not have negative days. Keep missing days unknown. |
+| AutoSleep · [Lights Off](https://autosleepapp.tantsissa.com/today/lights-off) | A timestamp captures intent separately from watch-derived onset, making a latency comparison possible. | Retain that distinction. With only one timestamp there is no latency estimate. |
+| Sleep Cycle · [tracking](https://support.sleepcycle.com/hc/en-us/articles/7858653607580-About-Sleep-Tracking) | Offers microphone or accelerometer tracking and a morning report. | Extra recording brings privacy and placement costs. Historical independent results above do not justify adding bedroom audio or scoring stages. |
+| Bevel · [quick actions](https://help.bevel.health/en/articles/10576641), [journal](https://help.bevel.health/en/articles/11968449) | Customizable in-app actions reduce navigation. Their own help explains confounding in recovery associations. | Keep a small menu and fixed personal Shortcuts. Avoid an association score that needs a caveat after the fact. |
+| PowerNap · [developer listing](https://apps.apple.com/us/app/powernap-nap-timer-alarm/id6837203025) | Describes a watch-triggered timer, a Lock Screen status and a movement requirement to stop. | An explicit finish time is useful. An inferred start or forced walking would make timing unpredictable or inaccessible here. |
+
+The opportunity is continuity. Someone can start with a rest window, leave
+it alone, later record remembered minutes and finally place them on the
+sleep timeline without entering a second nap. Each transition should say
+what will count. The [interaction plan](FEATURES.md) covers corrections.
+
+### iPhone capabilities
+
+Scope is public iPhone APIs for the project's iOS 26 target. I checked the
+Apple references below and inspected Xcode 26.6's iPhoneOS 26.5 SDK, including
+the AlarmKit Swift interface and HealthKit's HKQuery.h. This is documentation
+and interface verification. Device behavior, signing and availability of
+individual Shortcuts in a particular configuration still need testing.
+
+#### Clock and Shortcuts
+
+**No documented subscription to timers independently started in Clock was
+found.** [AlarmManager.alarms](https://developer.apple.com/documentation/alarmkit/alarmmanager/alarms)
+enumerates the current client. [Activity.activities](https://developer.apple.com/documentation/activitykit/activity/activities)
+lists this app's Live Activities. [Delivered notifications](https://developer.apple.com/documentation/usernotifications/unusernotificationcenter/getdeliverednotifications%28completionhandler%3A%29)
+are also scoped to this app. [iOS sandboxing](https://support.apple.com/guide/security/security-of-runtime-process-sec15bfe098e/web)
+prevents reading Clock's private store. The [iOS 26 event triggers](https://support.apple.com/guide/shortcuts/event-triggers-apd932ff833f/9.0/ios/26)
+describe alarm events, including stopping and snoozing. They list no timer
+creation trigger. Opening Clock reveals neither the action nor its purpose.
+Treat this as a public API boundary for this release.
+
+A user can deliberately run one shortcut containing two actions. Ask for
+a duration once, start a rest in Sleep without an alarm and pass the same
+duration to Clock's [Start Timer](https://support.apple.com/en-us/101583).
+The shortcut owns the sequence. Sleep cannot verify the second action,
+track edits, pause or cancel it. Never silently run both wake mechanisms.
+[Control Center](https://support.apple.com/guide/shortcuts/run-shortcuts-from-control-center-apd06a9201d4/ios)
+can run a configured shortcut without a new extension. Use an
+[AppShortcutsProvider](https://developer.apple.com/documentation/appintents/appshortcutsprovider)
+for discovery. On protected writes prefer
+[local device authentication](https://developer.apple.com/documentation/appintents/intentauthenticationpolicy/requireslocaldeviceauthentication).
+[Ordinary authentication](https://developer.apple.com/documentation/appintents/intentauthenticationpolicy/requiresauthentication)
+can be satisfied by another device. A Lock Screen entry point may still ask
+for unlock. Keep an in-app route for every operation.
+
+#### Wake alert versus visible status
+
+- [Apple's AlarmKit example](https://developer.apple.com/documentation/alarmkit/scheduling-an-alarm-with-alarmkit)
+  requires a purpose string and authorization. Use a one-time
+  [fixed Date](https://developer.apple.com/documentation/alarmkit/alarm/schedule-swift.enum/fixed%28_%3A%29)
+  with [alarm configuration](https://developer.apple.com/documentation/alarmkit/alarmmanager/alarmconfiguration/alarm%28schedule%3Aattributes%3Astopintent%3Asecondaryintent%3Asound%3A%29)
+  for a wake alert. A fixed instant survives time-zone changes. The
+  countdown presentation needs a widget extension. A scheduled alert
+  without countdown avoids that dependency. Keep the ID for
+  [cancel](https://developer.apple.com/documentation/alarmkit/alarmmanager/cancel%28id%3A%29)
+  or [stop](https://developer.apple.com/documentation/alarmkit/alarmmanager/stop%28id%3A%29).
+- [Apple Developer Technical Support FAQ, Q1–8](https://developer.apple.com/forums/thread/797158)
+  describes scheduling limits, expected persistence across reboot or app
+  exit, Focus behavior and the stop intent. It also warns of silent failure
+  for hidden or individually locked apps and unpredictable priority of
+  simultaneous alarms. Treat this as implementation guidance subject to OS
+  changes. Explain it before opting in. Screen lock and requiring Face ID
+  for the app itself are different cases. Test them separately. A missing
+  alarm or a stop callback does not establish waking or any sleep.
+- [WidgetKit controls](https://developer.apple.com/documentation/widgetkit/creating-controls-to-perform-actions-across-the-system)
+  can open the app from the Lock Screen, Control Center and supported Action
+  buttons. [Widget interactions](https://developer.apple.com/documentation/widgetkit/adding-interactivity-to-widgets-and-live-activities)
+  normally run in the extension process. A genuine
+  [LiveActivityIntent](https://developer.apple.com/documentation/appintents/liveactivityintent)
+  runs in the app process. Avoid an extension opening its own sleep store.
+- [Live Activities](https://developer.apple.com/documentation/activitykit/displaying-live-data-with-live-activities)
+  are suitable for an ongoing, bounded rest. Apple describes up to eight
+  active hours and possible Lock Screen retention for four more.
+  [Availability](https://developer.apple.com/documentation/activitykit/activityauthorizationinfo/areactivitiesenabled)
+  can change. Use system time rendering and a stale date. Dismissal,
+  expiry and silence are presentation events. Do not promise a background
+  callback or use a persistent activity as a meal menu.
+
+#### Health and persistence
+
+- [Authorization](https://developer.apple.com/documentation/healthkit/authorizing-access-to-health-data)
+  is type-specific and a completed request cannot establish read access.
+  [Locking](https://developer.apple.com/documentation/healthkit/protecting-user-privacy)
+  can prevent reading. Read [workouts](https://developer.apple.com/documentation/healthkit/hkworkout)
+  only on opt-in for the visible day. Apple's
+  [strictEndDate](https://developer.apple.com/documentation/healthkit/hkqueryoptions/strictenddate)
+  and the installed header both specify end ≥ day start and end < next day
+  start. A workout ending exactly at midnight belongs to the new date.
+  It may be missing, edited, or written by another app. No independent
+  confirmation of exertion follows.
+- Health defines [dietary caffeine](https://developer.apple.com/documentation/healthkit/hkquantitytypeidentifier/dietarycaffeine),
+  [energy consumed](https://developer.apple.com/documentation/healthkit/hkquantitytypeidentifier/dietaryenergyconsumed)
+  and [time in daylight](https://developer.apple.com/documentation/healthkit/hkquantitytypeidentifier/timeindaylight).
+  These are samples requiring a source. A dietary total need not identify
+  a meal or consumption time. No additional read types are approved.
+- [ModelContainer](https://developer.apple.com/documentation/swiftdata/modelcontainer)
+  can migrate compatible schema changes. Compatibility must be checked on
+  disk. [ModelContext.transaction](https://developer.apple.com/documentation/swiftdata/modelcontext/transaction%28block%3A%29)
+  saves pending changes after its closure, and
+  [rollback](https://developer.apple.com/documentation/swiftdata/modelcontext/rollback%28%29)
+  acts on unsaved changes. It cannot undo a nested successful save.
+  [Automatic group selection](https://developer.apple.com/documentation/swiftdata/modelconfiguration/groupcontainer-swift.struct/automatic)
+  can move the default root when entitlements change. Keep one app-owned
+  store and no new App Group. With the project's
+  [Personal Team](https://developer.apple.com/help/account/basics/about-your-developer-account)
+  verify each target can be provisioned before depending on it. See the
+  [transaction and recovery plan](TECHNICAL_PLAN.md).

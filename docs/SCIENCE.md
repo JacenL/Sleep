@@ -434,8 +434,8 @@ That is the same curve, shifted by half a period. U's trough is at p − 3
 W(τ) = Wc · e^(Wd·τ)                                Ingre eq 1.6
 ```
 
-The 2004 paper prints W's decay as 0.65692, which equals 1.51 / ln 10. This
-looks like a base-10 vs base-e discrepancy, so Ingre 2014's −1.51 is used.
+The 2004 paper prints 0.65692. A log-base conversion is unconfirmed.
+Use Ingre 2014’s −1.51 with its matching equation (see the parameter audit).
 Tassi & Muzet 2000 report that, without major sleep deprivation, inertia
 rarely exceeds 30 min. With these parameters W takes about 1 h 37 min to
 rise above −0.5, which is another reason W is off.
@@ -517,10 +517,13 @@ that. "Not sure" keeps v1. The same model and phase set the rested peak.
 - The paper's fifth answer, extreme morning type, had no reported phase.
   We don't offer it. Our wording is our own. The paper printed none.
 
-**Questions we don't ask.** Age, caffeine and planned naps. We found no
+**Inputs excluded from v1.** Age, caffeine and planned naps. We found no
 published evidence that age improves this model. Published caffeine models
-predict reaction-time lapses with a different model and need every dose and
-time. A nap counts once it is logged.
+address several outcomes, including vigilance, subjective fatigue and sleep
+timing. We found no validated way to translate an optional caffeine timestamp
+into a change on this alertness scale. See the
+[model comparison](RESEARCH.md#caffeine-models-and-dose). Only a nap placed
+on the sleep timeline enters the calculation, subject to section 3.
 
 **Known limitation.** Under sustained restriction this model's S settles to
 a new steady state within a few days, whereas laboratory data show deficits
