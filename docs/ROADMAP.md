@@ -1,14 +1,20 @@
 # Roadmap
 
-## Status and handoff (2026-12-19)
+## Status and handoff (2026-12-22)
 
 **Where things stand.** M0 and M1 are on `main`. Everything since is on
 `m2-data-layer`, which holds the working app: automatic tracking, the Energy,
 Sleep and Insights screens, reminders, export and settings. `main` moves only
-when the owner accepts M2. The work of December 18 by Claude, Gemini and Codex
-is combined there and not pushed yet. Compare with `origin/m2-data-layer`.
+when the owner accepts M2. Everything since December 18 by Claude, Gemini and
+Codex is combined there and not pushed yet. Compare with `origin/m2-data-layer`.
 
-**On the iPhone.** The combined work, including the redesign and the tracking
+**New on December 22, not on the iPhone yet.** Naps logged by length, Day log,
+Start a nap with an optional wake alarm, and the Repeated short nights card in
+Insights. [PROGRESS.md](PROGRESS.md) says what exists, how it was checked, what
+wasn't and why. Two stored records are new, so a private copy of the phone's
+database must be opened with this build before it is installed (CLAUDE.md).
+
+**On the iPhone.** The work of December 18, including the redesign and the tracking
 fixes below, was installed early on December 19. The owner's data was unchanged
 straight after the install. Opening the new version on the phone is not
 confirmed yet. The free signing profile expires just before 1 AM Eastern on
@@ -23,10 +29,10 @@ detected start and end with what the owner remembers, and write the result in
 app-use rule ends on December 19. Ask for their times before they look at the app,
 add them to `private-sleep/analysis/nights.txt` and run `check.sh` there.
 
-**Codex's unfinished job.** Its limit ran out on December 18 during job 6, the
-McCauley check. `check_mccauley.py` in its folder is not committed and not
-checked. `docs/handoff-codex.md` is its handoff and stays until that job is done.
-The five app findings in it are fixed, and both its questions are answered.
+**Codex's last job is finished.** The McCauley check, its job 6, was completed
+here on December 22 ([results](RESEARCH.md#mccauley-results)). `sleep-codex` still
+holds uncommitted first drafts of that and of the nap work. Newer versions of
+both are here, so don't merge them.
 
 **Waiting on the owner.** Don't act on these without an answer.
 
@@ -75,15 +81,16 @@ The five app findings in it are fixed, and both its questions are answered.
 | M0 · App | Native iOS 26 tabs, SwiftData, Swift Charts, iPhone only, dark and light, signed installs | Speed and smoothness on the phone |
 | M1 · Calculations | Three-process forecast, debt ledger, event times, regularity, sensitivity report, diary comparison | Accuracy for one person, especially after repeated short nights |
 | M2 · Tracking | Automatic nights from motion, steps and app use, running on the owner's iPhone. Automatic zeros, corrections, merging, denied access, Shortcuts actions, reading Health | Accuracy on new nights, running the Shortcuts actions on a phone, live Health data and its background delivery. Writing hand entries to Health is allowed but not built |
-| M2b · Model choice | 40 three-process scenarios compared. The morning or evening question selects a published variant. A restricted SAFTE calculation shows how a dip can arise | SAFTE's version, phase adjustment and sleep rules, then a full comparison and the owner's choice |
+| M2b · Model choice | 40 three-process scenarios compared. The morning or evening question selects a published variant. A restricted SAFTE calculation shows how a dip can arise. McCauley 2013 is reproduced and used only for repeated short nights | SAFTE's version, phase adjustment and sleep rules, then a full comparison and the owner's choice |
 | M3 · Energy | Predicted curve to drag along, the model's own events with explanations, rested comparison, forecast inputs, a seven-day sleep plan | Time ranges, only if justified |
 | M4 · Sleep | Last night, timeline, month, blanket, history up to any range, export, debt contributions, day details with editing and past curves | Health stages, if a wearable is added |
+| Naps and Day log | Naps by length or time, activities, planned rest with a wake alarm, optional workouts, three shortcuts | All of it on the phone: the alarm, Siri, a real workout |
 | M5 · Notifications | Optional local reminders, quiet hours, a 48-hour schedule, delivery in the simulator | Delivery on the phone, renewal over several days, Focus and travel |
 | M6 · Insights and settings | Averages, timing, regularity, weekday averages, alertness check-ins, phone comparison, one Settings screen, four-step setup, delete all, app icon | VoiceOver heard on a phone, the Shortcuts guide |
 
 ### How it was checked
 
-- The combined code passes 131 science tests, 153 app tests and 23 UI tests.
+- The combined code passes 149 science tests, 209 app tests and 33 UI tests.
   Real data is never used in a test.
 - Random sleep logs and detections are played with fixed seeds, over travel and
   clock changes (`SleepLogStressTests`, `RandomizedTrackingTests`).
@@ -110,6 +117,8 @@ VoiceOver, and reminders on the phone.
   "Rested peak", which meets 4.5:1 in `PaletteTests`.
 - **The contrast audit on the iPhone 17 Pro Max** flags text that is clearly above
   4.5:1, and did before the redesign. Run `testAccessibilityAudit` on another size.
+- **A simulator can be set to dark.** Until December 22 that turned the light
+  audits dark. `-previewDark NO` now forces light, whatever the setting.
 - **A lazy grid guesses its height.** When weeks differed, the month calendar drew
   its last week over the caption, but only when the app opened on that view.
 - **A short evening entry is that date's latest wake time,** so Energy counts the day

@@ -1,7 +1,7 @@
 # Naps, Day log, planned rest and repeated short nights: status
 
-Updated December 22, 2026 · `sleep-claude`, branch `claude/work`, based on
-`4a9d9d8` · committed there, **not pushed, merged or installed**
+Updated December 22, 2026 · combined into `m2-data-layer` · **not pushed, not
+on the iPhone**
 
 Resume here. [Plan](IMPLEMENTATION_PLAN.md) · [features](FEATURES.md) ·
 [engineering](TECHNICAL_PLAN.md) · [design as built](DESIGN.md#naps-and-day-log)
@@ -111,7 +111,5 @@ repeated short nights has never been compared with a real reaction test.
 
 ## Next steps
 
-1. Combine with `m2-data-layer` when asked, as CLAUDE.md describes, and move
-   what still matters into ROADMAP.md.
-2. When an install is agreed: back up, open a private copy of the backup in the
-   simulator with this build, then install and try the alarm.
+When an install is agreed: back up, open a private copy of the backup in the
+simulator with this build, then install and try the alarm.
