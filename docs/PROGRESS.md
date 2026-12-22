@@ -1,7 +1,7 @@
 # Naps, Day log, planned rest and repeated short nights: status
 
-Updated December 22, 2026 · combined into `m2-data-layer` · **not pushed, not
-on the iPhone**
+Updated December 22, 2026 · combined into `m2-data-layer` · installed on the
+iPhone that day · **not pushed**
 
 Resume here. [Plan](IMPLEMENTATION_PLAN.md) · [features](FEATURES.md) ·
 [engineering](TECHNICAL_PLAN.md) · [design as built](DESIGN.md#naps-and-day-log)
@@ -103,13 +103,14 @@ Xcode 26.6, iOS 26.5 simulators (iPhone 17 Pro Max and iPhone 17e), December 21 
   notes only, a refused nap, a running and a finished rest. Light, dark and
   large text between them, though not every screen in every one.
 
-Not checked: anything on the iPhone, Siri phrases, shortcuts while locked, a
-real workout, VoiceOver by ear, the alarm with Silent mode, Focus, a restart or
-a hidden app, and opening a private copy of the owner's database with this
-build. That last one is required before any install (CLAUDE.md). The estimate for
+- A private copy of the phone's database opened twice with this build before the
+  install, and the app was launched once on the phone. No earlier entry changed.
+
+Not checked: any of the new features used on the iPhone, Siri phrases, shortcuts
+while locked, a real workout, VoiceOver by ear, and the alarm with Silent mode,
+Focus, a restart or a hidden app. The estimate for
 repeated short nights has never been compared with a real reaction test.
 
 ## Next steps
 
-When an install is agreed: back up, open a private copy of the backup in the
-simulator with this build, then install and try the alarm.
+Try a planned rest with the wake alarm on the phone.

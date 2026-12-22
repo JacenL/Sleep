@@ -8,20 +8,19 @@ Sleep and Insights screens, reminders, export and settings. `main` moves only
 when the owner accepts M2. Everything since December 18 by Claude, Gemini and
 Codex is combined there and not pushed yet. Compare with `origin/m2-data-layer`.
 
-**New on December 22, not on the iPhone yet.** Naps logged by length, Day log,
+**New on December 22, and on the iPhone.** Naps logged by length, Day log,
 Start a nap with an optional wake alarm, and the Repeated short nights card in
 Insights. [PROGRESS.md](PROGRESS.md) says what exists, how it was checked, what
-wasn't and why. Two stored records are new, so a private copy of the phone's
-database must be opened with this build before it is installed (CLAUDE.md).
+wasn't and why.
 
-**On the iPhone.** The work of December 18, including the redesign and the tracking
-fixes below, was installed early on December 19. The owner's data was unchanged
-straight after the install. Opening the new version on the phone is not
-confirmed yet. The free signing profile expires just before 1 AM Eastern on
-**December 24**. Rebuilding on December 18 kept that date, so check the date of
-any new build (CLAUDE.md, "On the owner's iPhone"). If it runs out, the app
-stops opening until it is installed again. The data stays, and nights from the
-last seven days are filled in from the phone's own motion history.
+**On the iPhone.** `c47dd32` was installed on December 22 and opens. A private copy
+of the database was opened with it first. Every earlier sleep entry was unchanged
+after the install and after the first launch.
+
+The free signing was renewed that day and lasts until about 5:20 PM Eastern on
+**December 29**. If it runs out, the app stops opening until it is installed again.
+The data stays, and nights from the last seven days are filled in from the
+phone's own motion history. To renew it: CLAUDE.md, "On the owner's iPhone".
 
 **Next step.** Check new nights. Copy the phone's database, compare the
 detected start and end with what the owner remembers, and write the result in

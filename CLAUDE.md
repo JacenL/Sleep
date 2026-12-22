@@ -153,9 +153,14 @@ open a private copy of the backup in the simulator with the new build, then
 uninstall it there.
 
 The free developer account's signing lasts 7 days. After that the app won't
-open until it is built and installed again, and its data stays. A rebuild can
-reuse the old profile and keep the old date, so read the date from the build
-and put it in the handoff:
+open until it is built and installed again, and its data stays. A rebuild
+reuses the old profile and keeps the old date for as long as Xcode has it cached.
+To get a new one, an Apple account must be signed in to Xcode. With the owner's
+yes, move the file for `com.jasonliang.sleep` out of
+`~/Library/Developer/Xcode/UserData/Provisioning Profiles`, then build into a new
+folder. An old build folder gets the new profile without being signed again. Check
+the signature with `codesign --verify --deep --strict`, read the date from the
+build and put it in the handoff:
 
 ```
 security cms -D -i <temp folder>/Build/Products/Release-iphoneos/Sleep.app/embedded.mobileprovision \
