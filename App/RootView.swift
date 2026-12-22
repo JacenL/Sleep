@@ -177,7 +177,9 @@ struct RootView: View {
         .tint(Palette.accent)
         .labeledContentStyle(ReadableValueStyle())
         #if DEBUG
-        .preferredColorScheme(UserDefaults.standard.bool(forKey: "previewDark") ? .dark : nil)
+        // NO means light, not "whatever the simulator is set to", or a light check can quietly run in dark.
+        .preferredColorScheme(UserDefaults.standard.object(forKey: "previewDark") == nil ? nil
+            : UserDefaults.standard.bool(forKey: "previewDark") ? .dark : .light)
         #endif
         .task(id: phase) {
             guard phase == .active else { return }

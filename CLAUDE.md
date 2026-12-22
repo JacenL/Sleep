@@ -124,7 +124,7 @@ xcrun simctl launch --terminate-running-process booted com.jasonliang.sleep \
 | `-fixture regular\|short\|irregular\|sparse\|empty` | an invented history, kept in memory |
 | `-fakeMotion YES`, `-completedMotionWeek YES` | runs detection on an invented week, up to now or with every night decided |
 | `-tab sleep`, `-nightsView Month` | opens on a tab or a view of Your nights (`Timeline`, `Month`, `Blanket`) |
-| `-previewHour 14.5`, `-previewDark YES` | a time of day (the sky follows it), or dark mode |
+| `-previewHour 14.5`, `-previewDark YES` | a time of day (the sky follows it), or dark mode. `NO` forces light |
 | `-setupOffered YES` | skips the first-launch setup |
 
 ### On the owner's iPhone
