@@ -78,8 +78,10 @@ final class AlertnessChecks {
         // An unpaired report is more useful than matching a stale day or time zone.
         // Open bedtimes aren't finished intervals in the forecast. A Shortcut
         // may also have opened one since refresh. Preserve the rating either way.
+        // The same goes for sleep added, edited or deleted since the curve was drawn.
         if let snapshot, snapshot.zone == calendar.timeZone,
            (0...SleepinessScale.recallInterval).contains(now.timeIntervalSince(snapshot.createdAt)),
+           snapshot.handChanges == nil || snapshot.handChanges == manual.handChanges,
            (try? manual.openEntry() == nil) == true {
             reading = snapshot.forecast?.checkInReading(at: now, calendar: calendar)
         }

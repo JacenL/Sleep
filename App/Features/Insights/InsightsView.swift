@@ -292,6 +292,7 @@ struct MethodLink: View {
                     Text("If you say whether you’re a morning or evening person, the model uses the daily rhythm published for that group. In the study behind the model, this fitted people’s own ratings a little better. It’s still a group average.")
                     Text("Without an answer, the model shifts your daily rhythm using your typical sleep midpoint. This is an approximation.")
                     Text("The model can understate the effects of repeated short nights and doesn’t account for caffeine, illness or light exposure.")
+                    Text("A nap counts once it has a wake time. Naps logged by length alone, meals, caffeine, exercise and planned rests stay in Day log and change no numbers.")
                     Text("The percentage compares predicted alertness above the model’s minimum with a simulated rested peak on the same scale. We cap it at 105%. This is a display choice. It can’t measure performance.")
                     Text("Times are estimates sampled every five minutes. Wind down is a reminder 90 minutes before planned bedtime, or usual bedtime when there’s no plan for that night. It doesn’t predict hormone levels.")
                 }

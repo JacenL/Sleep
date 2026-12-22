@@ -128,18 +128,20 @@ Top to bottom:
    and sky horizon radiance follow together. Vertical drags still scroll.
    There are no axis numbers, only two dashed labelled guides. The line
    under the sun stops at the lower guide, clear of its label.
-2. **Good night** appears from wind-down until waking in a softly tinted
+2. **The quick row** (`JournalBar`): Nap, Log and Day log. It is there from
+   the first frame and with no history. See "Naps and Day log".
+3. **Good night** appears from wind-down until waking in a softly tinted
    nocturnal card. It is optional and can be undone. It says you were still
    up until then (SCIENCE.md 3.1). Having the app open in the evening says
    the same without a tap, so never present the button as needed.
-3. **Today's schedule**: one row per event in time order, like a timetable.
+4. **Today's schedule**: one row per event in time order, like a timetable.
    Past rows step back, and the next one has a glowing dot and a
    countdown. Tapping a row opens a short explanation with its source.
-4. **Sleep plan** for the next night.
-5. **Last night**: one line with the times, which opens the night for
+5. **Sleep plan** for the next night.
+6. **Last night**: one line with the times, which opens the night for
    editing. If the night is unknown it says the usual one is assumed. It
    never asks a question.
-6. **Forecast inputs** and the method.
+7. **Forecast inputs** and the method.
 
 The zones shown are exactly those the chosen model emits (SCIENCE.md
 section 7). If the model produces only a daily peak and a wind-down, the
@@ -155,6 +157,7 @@ sleep anywhere in the app.
    overnight duration, target progress capsule, bedtime-to-wake horizon span,
    and one line naming the source. If today has no known night, show
    the latest one with its date. Tap to review or edit.
+   The quick row from Energy follows it.
 2. **Your nights**, one card with three views. The last one used is
    remembered.
    - **Timeline**: one row per day, newest first, over a clock axis cut to
@@ -192,6 +195,33 @@ Estimated nights (automation-logged or motion-detected) carry the
 time in bed" or "Logged by automation · time in bed". Wording for
 detection is always "detected from phone motion", never "you slept" or
 "sleep detected" as a claim.
+
+### Naps and Day log
+
+Nothing here is ever asked for. Someone who never opens it loses nothing.
+
+- **Log a nap** asks for the length first, with nothing selected. The four
+  lengths offered save scrolling and are not recommendations. "Length only" is
+  the default and keeps a note with a date and no time. "Just woke" uses the
+  moment the form opened. "Pick time" counts only once a time is picked. Show
+  the resulting start and end before saving. If the nap can't be placed, give
+  the reason in the form, with Keep length only and a link to that day. The
+  receipt's View opens the note in Day log, or a placed nap on its day in Sleep.
+- **Log** saves an activity at once, with one tap in a menu. The receipt has
+  Undo and goes away by itself.
+- **Day log** shows one date, newest first: activities, check-ins, naps and,
+  if turned on, workouts from Health. Notes with no time have their own
+  section, so they never look like something seen at midnight. Say when some
+  sleep couldn't be read. The link to check in shows on today only. A check-in
+  opens the check-in history.
+- **Start a nap** asks how much time there is. It plans a rest and records no
+  sleep. No alarm is the default and is stated. The wake alarm is a separate
+  switch each time, and the row says "Alarm set" only after iOS has it. If an
+  alarm can't be stopped, say it may still sound and keep the button. A
+  finished rest offers Log sleep and Dismiss, sends nothing, and leaves by
+  itself after 12 hours. Its form shows the plan and fills in nothing from it.
+- Never put activities on the predicted curve, score them, or suggest that one
+  caused another. No nap reminders and no ideal nap length.
 
 ### Insights
 
@@ -253,8 +283,9 @@ reading them.
 **Export or delete data** opens from Settings. Sleep history exports one row per
 date using the same merged records as the screen, including available
 Health data. Show the row count and a privacy notice before opening the
-system share sheet. The separate raw CSVs for the sleep log, check-ins
-and phone comparisons include only the app's own records.
+system share sheet. The separate raw CSVs for the sleep log, check-ins,
+phone comparisons, day log and planned rest include only the app's own
+records. The last one is listed only while there is a rest to export.
 Deleting everything needs a second,
 differently worded button. It also resets settings, the plan and reminders,
 and says that past nights stay empty and Health is untouched.

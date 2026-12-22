@@ -76,6 +76,7 @@ struct SegmentedPillPicker<Option: Hashable & RawRepresentable>: View where Opti
                         .font(.subheadline.weight(isSelected ? .semibold : .medium))
                         .lineLimit(1).minimumScaleFactor(0.7)
                         .foregroundStyle(isSelected ? Color.primary : Palette.secondaryText)
+                        .padding(.horizontal, Spacing.xs)
                         .frame(maxWidth: .infinity, minHeight: 36)
                         .background {
                             if isSelected {

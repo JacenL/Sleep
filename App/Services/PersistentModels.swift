@@ -149,7 +149,8 @@ final class AppSettings {
 }
 
 enum Persistence {
-    static let schema = Schema([SleepEntry.self, NoSleepMark.self, DetectionSuppression.self, AppSettings.self, TrackingCheck.self, WakePreference.self, AlertnessCheck.self, AppUse.self])
+    static let schema = Schema([SleepEntry.self, NoSleepMark.self, DetectionSuppression.self, AppSettings.self, TrackingCheck.self, WakePreference.self, AlertnessCheck.self, AppUse.self,
+                                JournalRecord.self, RestSession.self])
 
     /// The app's on-disk store. Shared by the app and its App Intents, which run in the same process.
     @MainActor static let shared: ModelContainer = {

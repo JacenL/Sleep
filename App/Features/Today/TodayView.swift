@@ -19,6 +19,8 @@ struct TodayView: View {
                            evaluatedAt: data.createdAt, sky: sky, scrubbed: $scrubbed)
             }
         } content: {
+            // There from the first frame. Logging doesn't need the forecast, and a first Health read can take a while.
+            JournalBar()
             if let data = dashboard.snapshot, let forecast {
                 let planned = data.plan.night(after: forecast, preferences: data.preferences)
                 let events = forecast.displayedEvents(for: planned)

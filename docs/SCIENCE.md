@@ -122,8 +122,13 @@ HealthKit `sleepAnalysis` samples arrive from several sources and overlap.
    treated as missing: the model gets a filled habitual night plus the
    naps, output is low-confidence until the next recorded main sleep
    begins, the debt ledger skips the day, and the regularity index skips
-   it. Naps are only entered by hand; the app does not detect or suggest
-   them, since a phone lying still in the daytime is usually on a desk.
+   it. A still phone during the day cannot establish a nap.
+
+   **Quick entry.** Manual nap entry accepts minutes and a wake time. A duration with no time stays in the
+   local journal, outside sleep, debt, regularity and energy. A quick entry
+   that would join or overlap existing sleep or fall outside rule 6 stays
+   out of the sleep log until the user resolves it. See
+   [nap evidence](RESEARCH.md#timing-and-the-limits-of-a-nap-timer).
 
 ### 3.1 Phone-only sources
 

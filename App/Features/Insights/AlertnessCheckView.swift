@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Shortened anchors adapted from Miley, Kecklund & Åkerstedt (2016), Methods.
 /// Keep the response ordered and the forecast hidden while choosing.
-private func sleepinessLabel(_ rating: Int) -> String {
+func sleepinessLabel(_ rating: Int) -> String {
     switch rating {
     case 1: "Completely alert"
     case 2: "Very alert"
@@ -126,7 +126,7 @@ struct AlertnessCheckView: View {
     }
 }
 
-private struct AlertnessHistoryView: View {
+struct AlertnessHistoryView: View {
     let model: AlertnessChecks
     @State private var removing: AlertnessCheck?
     @State private var problem: String?

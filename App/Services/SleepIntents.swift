@@ -55,6 +55,12 @@ extension AppEnvironment {
 
 struct SleepShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
+        AppShortcut(intent: LogDayEventIntent(), phrases: ["Log an activity in \(.applicationName)"],
+                    shortTitle: "Log activity", systemImageName: "fork.knife")
+        AppShortcut(intent: StartRestIntent(), phrases: ["Start a nap in \(.applicationName)"],
+                    shortTitle: "Start a nap", systemImageName: "powersleep")
+        AppShortcut(intent: EndRestIntent(), phrases: ["End my nap in \(.applicationName)"],
+                    shortTitle: "End nap", systemImageName: "stop.circle")
         AppShortcut(intent: LogBedtimeIntent(), phrases: ["Log bedtime in \(.applicationName)"],
                     shortTitle: "Log bedtime", systemImageName: "bed.double")
         AppShortcut(intent: LogWakeUpIntent(), phrases: ["Log wake-up in \(.applicationName)"],

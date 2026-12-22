@@ -30,6 +30,7 @@ struct SleepApp: App {
             if phase == .background { AppEnvironment.shared.requestReminderRefresh() }
             guard phase == .active else { return }
             // Back-fill on launch and on every return to the app (SCIENCE.md 3.1).
+            AppEnvironment.shared.rests.reconcile()
             Task {
                 try? await AppEnvironment.shared.runDetection()
                 NotificationCenter.default.post(name: .sleepDataChanged, object: nil)

@@ -26,8 +26,10 @@
 	<string>1</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSAlarmKitUsageDescription</key>
+	<string>Sleep sets an alarm for the end of a nap only when you choose one.</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Sleep reads your sleep from Health to show your sleep history and estimate your energy through the day.</string>
+	<string>Sleep reads sleep history to estimate energy. If you choose, Day log can also show workouts from Health alongside your check-ins.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Sleep saves the sleep you log by hand to Health so your other apps can see it.</string>
 	<key>NSMotionUsageDescription</key>

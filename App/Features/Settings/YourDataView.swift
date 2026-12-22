@@ -43,7 +43,7 @@ struct YourDataView: View {
                     .confirmationDialog("Delete everything Sleep has stored?", isPresented: $confirming, titleVisibility: .visible) {
                         Button("Delete everything", role: .destructive) { Task { await erase() } }
                     } message: {
-                        Text("This removes your sleep log, check-ins, comparisons, plan, reminders and settings from this iPhone. You can’t undo it.")
+                        Text("This removes your sleep and day logs, check-ins, comparisons, plan, reminders and settings from this iPhone. You can’t undo it.")
                     }
                 if erased { Label("All data deleted", systemImage: "checkmark.circle") }
             } footer: {
@@ -53,6 +53,8 @@ struct YourDataView: View {
         .navigationTitle("Your data")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear(perform: load)
+        .onReceive(NotificationCenter.default.publisher(for: .dayLogChanged)) { _ in if !erasing { load() } }
+        .onReceive(NotificationCenter.default.publisher(for: .sleepDataChanged)) { _ in if !erasing { load() } }
         .alert("Something went wrong", isPresented: .constant(problem != nil)) {
             Button("OK") { problem = nil }
         } message: { Text(problem ?? "") }
@@ -62,22 +64,31 @@ struct YourDataView: View {
         switch file.name {
         case "sleep-log.csv": "Sleep log"
         case "alertness-check-ins.csv": "Alertness check-ins"
+        case "day-log.csv": "Day log"
+        case "planned-rest.csv": "Planned rest"
         default: "Phone comparisons"
         }
     }
 
+    /// Cleared first, so a file from before a change can't still be shared if reading fails.
     private func load() {
+        files = []
         do { files = try environment.exportFiles() } catch { problem = error.localizedDescription }
     }
 
     private func erase() async {
         erasing = true
         defer { erasing = false }
+        files = []
+        erased = false
         do {
             try await environment.eraseAll()
+            load()
             erased = true
-        } catch { problem = error.localizedDescription }
-        load()
+        } catch {
+            load()
+            problem = error.localizedDescription
+        }
     }
 }
 

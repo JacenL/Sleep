@@ -44,7 +44,9 @@ final class AppEnvironment {
         #endif
         let environment = AppEnvironment(container: Persistence.shared, healthKit: HealthKitSleepStore(),
                                          motion: CoreMotionHistoryProvider(),
-                                         reminders: NotificationScheduler(center: DeviceReminderCenter(), defaults: .standard))
+                                         reminders: NotificationScheduler(center: DeviceReminderCenter(), defaults: .standard),
+                                         workouts: WorkoutLog(source: HealthWorkouts(), defaults: .standard),
+                                         alarms: SystemAlarms())
         environment.recordsUse = true
         return environment
     }()
@@ -54,17 +56,28 @@ final class AppEnvironment {
     let healthKit: HealthKitSleepStore?
     let motion: any MotionHistoryProvider
     let combined: CombinedSleepStore
+    let workouts: WorkoutLog
+    private let alarms: any AlarmSource
+    private(set) lazy var rests = RestKeeper(environment: self, alarms: alarms)
     let reminders: NotificationScheduler
     /// Off for invented histories, whose nights must not depend on when a test happens to run.
     var recordsUse = false
     private var isInUse = false
+    /// Counts deletions of everything. A save that was waiting when one began must not write afterwards.
+    var eraseCount = 0
+    var isErasing = false
+    /// Replaced in tests, to make a journal save fail.
+    var saveContext: (ModelContext) throws -> Void = { try $0.save() }
     private var detectionInProgress: Task<Void, Error>?
     #if DEBUG
     private var fixtureDetectionTime: Date?
     #endif
 
     init(container: ModelContainer, healthKit: HealthKitSleepStore?, motion: any MotionHistoryProvider,
-         extraStores: [any SleepStore] = [], reminders: NotificationScheduler = NotificationScheduler()) {
+         extraStores: [any SleepStore] = [], reminders: NotificationScheduler = NotificationScheduler(),
+         workouts: WorkoutLog = WorkoutLog(source: MemoryWorkouts()), alarms: any AlarmSource = MemoryAlarms()) {
+        self.workouts = workouts
+        self.alarms = alarms
         self.reminders = reminders
         self.container = container
         manual = ManualSleepStore(container: container)

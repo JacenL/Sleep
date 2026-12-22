@@ -72,7 +72,9 @@ final class HealthKitSleepStore: SleepStore {
             return SleepRecords(samples: samples.sorted { $0.interval.start < $1.interval.start })
         }
         readInProgress = read
-        return try await read.value
+        do { return try await read.value }
+        // Health was never connected. That is no records, not a read that failed.
+        catch let error as HKError where error.code == .errorAuthorizationNotDetermined { return SleepRecords() }
     }
 
     /// Anchored query: the first run loads the window, later runs apply only additions and deletions.

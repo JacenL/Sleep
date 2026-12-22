@@ -43,7 +43,9 @@ debt is the headline sleep number). Two limits on that:
 - Swift 6, SwiftUI, iOS 26 deployment target, Xcode 26. iPhone only.
 - Swift Charts for every chart. SwiftData for local storage.
 - HealthKit: read sleep analysis. The app may write only the user's manual
-  entries, and that is not built yet, so today it only reads.
+  entries, and that is not built yet, so today it only reads. Day log can
+  also read workouts, only after the owner turns that on there, and only while
+  it is open. They are never stored or exported.
 - The owner has no Apple Watch or other wearable. Phone-only tracking is the
   main path and is fully automatic: nights are detected from the phone's
   motion and step history (CoreMotion), and can't start before the app was
@@ -52,6 +54,7 @@ debt is the headline sleep number). Two limits on that:
   an optional extra. HealthKit is kept so a wearable added later works with
   no changes.
 - UserNotifications, local only. No push, no server.
+- AlarmKit, only for a wake alarm the owner switches on when starting a nap.
 - No third-party dependencies. If one seems necessary, stop and ask.
 - XcodeGen: `project.yml` is the source of truth for the Xcode project.
   Never hand-edit `Sleep.xcodeproj`; edit `project.yml` and run `xcodegen`.
@@ -63,14 +66,15 @@ debt is the headline sleep number). Two limits on that:
 project.yml                 XcodeGen spec
 App/                        app target: SwiftUI views, view models, app wiring
   SleepApp, RootView        launch, tabs, refresh on return, app-use recording
-  Features/Today/           Energy, the home screen: sky, curve, schedule, sleep plan
+  Features/Today/           Energy, the home screen: sky, curve, schedule, sleep plan.
+                            Also the quick row, nap and rest forms, and Day log
   Features/Sleep/           last night, timeline, month, blanket, history, day
                             details, export sheet, entry editor
   Features/Insights/        averages, regularity, check-ins, phone comparison,
                             how-this-is-calculated
   Features/Settings/        settings, setup, reminders, sleep log, delete data
   Services/                 stores, motion history, detection pass, reminders,
-                            export. AppEnvironment wires them together
+                            day journal, planned rest and its alarm, export. AppEnvironment wires them together
   DesignSystem/             sky, curve, colours, type, shared components
 AppTests/, AppUITests/      app tests, and UI tests with accessibility audits
 Packages/SleepScience/      pure Swift package. No UIKit/SwiftUI/HealthKit imports.

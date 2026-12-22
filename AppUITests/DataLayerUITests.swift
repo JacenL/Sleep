@@ -568,15 +568,24 @@ extension DataLayerUITests {
     /// list headers are below 4.5:1 by design, and clipping because it misreports ordinary list rows.
     @MainActor
     func testSecondaryScreensAccessibilityAudit() throws {
-        continueAfterFailure = true
-        let app = XCUIApplication()
-        let routes: [(tab: String, path: [String])] = [
+        try audit([
             ("Energy", ["event-dailyPeak"]), ("Energy", ["Forecast inputs"]), ("Energy", ["sleep-plan"]),
             ("Sleep", ["Nightly changes"]), ("Sleep", ["Settings"]), ("Sleep", ["Settings", "Sleep log"]),
             ("Sleep", ["Settings", "Export or delete data"]), ("Sleep", ["Sleep history"]),
             ("Insights", ["Alertness check-in"]), ("Insights", ["Settings", "Check phone estimates"]),
             ("Insights", ["How this is calculated"]),
-        ]
+        ])
+    }
+
+    @MainActor
+    func testJournalAccessibilityAudit() throws {
+        try audit([("Energy", ["Day log"]), ("Energy", ["Nap", "Log a nap"]), ("Energy", ["Nap", "Start a nap"])])
+    }
+
+    @MainActor
+    private func audit(_ routes: [(tab: String, path: [String])]) throws {
+        continueAfterFailure = true
+        let app = XCUIApplication()
         app.launchArguments = ["-fixture", "irregular"]
         for route in routes {
             app.launch()

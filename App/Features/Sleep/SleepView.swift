@@ -14,10 +14,12 @@ struct SleepView: View {
             }
         } content: {
             if let data = dashboard.snapshot, latest != nil {
+                JournalBar()
                 NightsCard(data: data)
                 HistoryCard(data: data)
                 if !data.recorded.isEmpty { DebtCard(ledger: data.ledger) }
             } else {
+                JournalBar()
                 EmptyHistory()
                 if dashboard.snapshot != nil { RowLinks { HistoryLink() } }
             }

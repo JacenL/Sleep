@@ -37,7 +37,7 @@ struct ExportFile: Transferable, Identifiable, Sendable, Equatable {
 
 extension AppEnvironment {
     /// Everything the app itself stores. Health records stay in Health, which has its own export.
-    func exportFiles(calendar: Calendar = .current) throws -> [ExportFile] {
+    func exportFiles(now: Date = .now, calendar: Calendar = .current) throws -> [ExportFile] {
         let context = container.mainContext
         func stamp(_ date: Date?, _ zone: TimeZone) -> String {
             guard let date else { return "" }
@@ -95,15 +95,42 @@ extension AppEnvironment {
         let comparisons = ExportFile(name: "phone-comparisons.csv",
             header: ["wake_date", "time_zone", "diary", "diary_start", "diary_end", "under_15_min", "under_15_min_start",
                      "under_15_min_end", "under_60_min", "under_60_min_start", "under_60_min_end"], rows: nights)
-        return [sleep, checkIns, comparisons]
+        // A nap with no time is a reported length only. Its date is the one the user gave, wherever they are now.
+        let notes = try context.fetch(FetchDescriptor<JournalRecord>()).map { note in
+            let stored = key(note.year, note.month, note.day)
+            let row: [String] = switch note.content {
+            case .nap(let minutes): [stored, "nap", String(minutes), ""]
+            case .activity(let kind, let time): [key(time, calendar), kind.rawValue, "", stamp(time, local)]
+            case nil: [stored, "unreadable", "", ""]
+            }
+            return (row, note.time ?? .distantFuture, note.id.uuidString)
+        }
+        let journal = ExportFile(name: "day-log.csv", header: ["date", "kind", "minutes_asleep", "time"],
+                                 rows: notes.sorted { ($0.0[0], $0.1, $0.2) < ($1.0[0], $1.1, $1.2) }.map(\.0))
+        // At most one rest is kept, so a file for it appears only while there is one.
+        let rests = try context.fetch(FetchDescriptor<RestSession>()).map(\.value).map { rest in
+            [stamp(rest.start, local), stamp(rest.plannedEnd, local), stamp(rest.endedAt, local), rest.alert.rawValue,
+             rest.isRunning(at: now) ? "running" : "finished"]
+        }
+        guard !rests.isEmpty else { return [sleep, checkIns, comparisons, journal] }
+        return [sleep, checkIns, comparisons, journal,
+                ExportFile(name: "planned-rest.csv", header: ["started", "planned_end", "ended_early", "alert", "status"], rows: rests)]
     }
 
     /// Removes every record and setting stored by the app. Health is never touched.
     /// iOS keeps about a week of motion history, so recent nights are also closed to detection. Otherwise the
     /// next launch would rebuild what the user just deleted.
     func eraseAll(now: Date = .now, calendar: Calendar = .current) async throws {
+        guard !isErasing else { return }
+        // Set before waiting, so a nap still being checked can't be saved after its deletion.
+        isErasing = true
+        eraseCount += 1
+        defer { isErasing = false }
         // A sensor pass that has already started could write after the deletion.
         await settleDetection()
+        await rests.settle()
+        // Without its row nobody could find the alarm again, so a rest whose alarm can't be stopped stays for a retry.
+        let alarmRemains = !rests.clearForErase()
         let context = container.mainContext
         if context.hasChanges { try context.save() }
         do {
@@ -118,18 +145,24 @@ extension AppEnvironment {
             try clear(TrackingCheck.self)
             try clear(WakePreference.self)
             try clear(AlertnessCheck.self)
+            try clear(JournalRecord.self)
+            if !alarmRemains { try clear(RestSession.self) }
             for offset in 0..<NightDetectionService.historyDays {
                 context.insert(DetectionSuppression(day: calendar.startOfDay(offsetBy: -offset, from: now), calendar: calendar))
             }
-            try context.save()
+            try saveContext(context)
         } catch {
             context.rollback()
             throw error
         }
+        manual.noteHandChange()
+        rests.load()
+        NotificationCenter.default.post(name: .sleepDataChanged, object: nil)
         if reminders.usesSystemCenter {
             for key in ["openOnInsights", "nightsView", "exportEveryColumn", Self.setupOfferedKey] { UserDefaults.standard.removeObject(forKey: key) }
         }
+        workouts.disable()
         try await reminders.save(.init())
-        NotificationCenter.default.post(name: .sleepDataChanged, object: nil)
+        if alarmRemains { throw RestError.alarmOutlivedErase }
     }
 }

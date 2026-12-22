@@ -13,6 +13,8 @@ final class ManualSleepStore: SleepStore {
     let container: ModelContainer
     var context: ModelContext { container.mainContext }
     private let calendar: () -> Calendar
+    /// Counts changes made by hand. A forecast read before the latest one no longer describes the log.
+    private(set) var handChanges = 0
 
     init(container: ModelContainer, calendar: @escaping () -> Calendar = { .current }) {
         self.container = container
@@ -97,11 +99,26 @@ final class ManualSleepStore: SleepStore {
 
     @discardableResult
     func add(start: Date, end: Date, now: Date = .now) throws -> SleepEntry {
+        let entry = try stage(start: start, end: end, now: now)
+        try commit()
+        return entry
+    }
+
+    /// Everything `add` does except saving, for a caller that saves it together with another change and then calls
+    /// `noteHandChange`.
+    @discardableResult
+    func stage(start: Date, end: Date, now: Date) throws -> SleepEntry {
         let entry = SleepEntry(start: start, end: max(start, end), origin: .typed, status: .complete, now: now)
         context.insert(entry)
         try reconcileMainSleep(entry)
-        try context.save()
         return entry
+    }
+
+    func noteHandChange() { handChanges += 1 }
+
+    private func commit() throws {
+        try context.save()
+        noteHandChange()
     }
 
     /// Any edit makes the entry the user's stated truth, which detection never overwrites (SCIENCE.md 3.1).
@@ -123,21 +140,21 @@ final class ManualSleepStore: SleepStore {
         entry.status = .complete
         entry.updatedAt = now
         try reconcileMainSleep(entry)
-        try context.save()
+        try commit()
     }
 
     /// Deleting a detected night is a correction: detection never fills that night again.
     func delete(_ entry: SleepEntry) throws {
         guard entry.modelContext != nil, !entry.isDeleted else {
             try rejectRemovedNight(of: entry)
-            try context.save()
+            try commit()
             return
         }
         if entry.origin == .motionDetected, let night = night(ofDetected: entry) {
             try suppressDetection(nightEndingOn: night)
         }
         context.delete(entry)
-        try context.save()
+        try commit()
     }
 
     /// What this app stored for a calendar day: entries ending on it, and whether the user said they didn't sleep.
@@ -160,7 +177,7 @@ final class ManualSleepStore: SleepStore {
             context.delete(mark)
         }
         context.insert(NoSleepMark(day: start, calendar: cal))
-        try context.save()
+        try commit()
     }
 
     /// Removing a detected mark is a correction: detection never marks that night again.
@@ -171,7 +188,7 @@ final class ManualSleepStore: SleepStore {
             if mark.isDetected { try suppressDetection(nightEndingOn: start) }
             context.delete(mark)
         }
-        try context.save()
+        try commit()
     }
 
     /// Resolve lower-ranked records at save time, even if motion access is now
@@ -221,11 +238,11 @@ final class ManualSleepStore: SleepStore {
         if let open = try openEntry() {
             open.start = time
             open.updatedAt = time
-            try context.save()
+            try commit()
             return .replacedOpenBedtime
         }
         context.insert(SleepEntry(start: time, end: nil, origin: .automation, status: .open, now: time))
-        try context.save()
+        try commit()
         return .started
     }
 
@@ -253,20 +270,20 @@ final class ManualSleepStore: SleepStore {
             let entry = SleepEntry(start: bedtime, end: time, origin: .automation, status: .complete, now: time)
             context.insert(entry)
             try reconcileMainSleep(entry)
-            try context.save()
+            try commit()
             return .logged
         }
         guard let open = try openEntry(), time > open.start else { return .ignoredNoOpenBedtime }
         if time.timeIntervalSince(open.start) > DisplayConventions.openEpisodeDiscardThreshold {
             context.delete(open)
-            try context.save()
+            try commit()
             return .discardedTooLong
         }
         open.end = time
         open.status = .complete
         open.updatedAt = time
         try reconcileMainSleep(open)
-        try context.save()
+        try commit()
         return .logged
     }
 

@@ -1,6 +1,20 @@
 import SwiftUI
 import SleepScience
 
+extension Date {
+    /// `-previewHour 14.5` shows the app as it looks at that time today. Debug builds only.
+    var previewed: Date {
+        #if DEBUG
+        let hour = UserDefaults.standard.double(forKey: "previewHour")
+        if hour > 0 { return Calendar.current.startOfDay(for: self).addingTimeInterval(hour * 3600) }
+        #endif
+        return self
+    }
+
+    /// Now, for screens that record something at the current time.
+    static var shownNow: Date { Date.now.previewed }
+}
+
 @MainActor @Observable
 final class Dashboard {
     let environment: AppEnvironment
@@ -24,6 +38,8 @@ final class Dashboard {
         let ledger: DebtLedger
         let regularity: SleepRegularity.Result?
         let circadianType: IngreCircadianType?
+        /// `ManualSleepStore.handChanges` when the log was read. Nil for a snapshot made outside the dashboard.
+        var handChanges: Int?
         var recent: [SleepDay] { Array(days.suffix(DisplayConventions.debtWindowDays)) }
         var recorded: [SleepDay] { recent.filter(\.hasNightData) }
 
@@ -84,17 +100,14 @@ final class Dashboard {
     }
 
     func refresh(now: Date = .now) async {
-        #if DEBUG
-        // `-previewHour 14.5` shows the app as it looks at that time today.
-        let hour = UserDefaults.standard.double(forKey: "previewHour")
-        let now = hour > 0 ? Calendar.current.startOfDay(for: now).addingTimeInterval(hour * 3600) : now
-        #endif
+        let now = now.previewed
         revision += 1
         let request = revision
         let reminderRead = environment.reminders.beginRead()
         let calendar = Calendar.current
         let settings = environment.settings()
         let need = settings.sleepNeedHours
+        let handChanges = environment.manual.handChanges
         do {
             // Losing access to optional planning settings must not hide the sleep log.
             let preferenceResult = Result { try environment.wakePreferences() }
@@ -103,11 +116,12 @@ final class Dashboard {
             let type = settings.circadianType
             let history = try await environment.combined.history(days: Self.historyDays, endingAt: now, calendar: calendar,
                 fallAsleepAllowance: Double(allowance) * 60)
-            let result = await Task.detached(priority: .userInitiated) {
+            var result = await Task.detached(priority: .userInitiated) {
                 Snapshot(history, need: need, now: now, calendar: calendar,
                          allowanceMinutes: allowance, preferences: preferences, circadianType: type)
             }.value
             guard request == revision else { return }
+            result.handChanges = handChanges
             if case .failure(let failure) = preferenceResult { planError = failure.localizedDescription }
             else { planError = nil }
             snapshot = result
