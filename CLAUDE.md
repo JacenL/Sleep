@@ -243,9 +243,12 @@ agent's own memory or chat.
 
 | Agent | Folder | Branch | Simulators |
 | --- | --- | --- | --- |
-| Gemini | `sleep` (the main folder) | `m2-data-layer` | iPhone 17 Pro, iPhone 17 |
+| Gemini | `sleep` (the main folder) | `m2-data-layer` | iPhone 17 Pro |
 | Claude | `sleep-claude` | `claude/<task>` | iPhone 17 Pro Max, iPhone 17e |
-| Codex | `sleep-codex` | `codex/<task>` | iPhone Air |
+| Codex | `sleep-codex` | `codex/<task>` | iPhone 17 |
+
+The owner's own phone is an iPhone 17. They asked for testing on that size, not
+on the iPhone Air.
 
 The three folders sit side by side and share one repository, so a commit made
 in one is visible in all. Uncommitted changes are not.

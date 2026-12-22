@@ -197,7 +197,7 @@ gate fails, keep shortcuts and the in-app flow.
 
 Use only the simulator assigned to the implementing agent. The example
 uses Claude's Pro Max. Use Claude's 17e for contrast audits if needed.
-Codex uses iPhone Air. Run each invocation in the implementing worktree
+Codex uses iPhone 17. Run each invocation in the implementing worktree
 with its own temporary DerivedData path.
 
 ```sh
