@@ -235,6 +235,12 @@ Nothing here is ever asked for. Someone who never opens it loses nothing.
   established.
 - Average night by day of the week, once every weekday has two nights.
 - Sleep debt over time (line), with nightly surplus/deficit bars beneath.
+- **Repeated short nights**: how many more slow reactions a second model predicts
+  than after eight hours a night, as a whole number, with a 14-day line above
+  a dashed "8 h a night". "About the same" when it rounds to zero. The caption
+  gives the model's typical error and counts missing nights. The scale never
+  zooms in past four reactions, so a small difference looks small. No colour or
+  word for good or bad. Hidden until 7 of the last 14 nights are known.
 - **How this is calculated**: plain-language description of the model,
   the debt ledger, the percentage convention, the limitations, and the
   reference list from SCIENCE.md. Linked from every info button in the app.

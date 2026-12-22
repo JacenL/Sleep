@@ -14,6 +14,7 @@ struct InsightsView: View {
                 TimingCard(schedule: data.forecast?.schedule, regularity: data.regularity)
                 WeekdayCard(days: data.days)
                 DebtCard(ledger: data.ledger, showsChanges: true)
+                if let trend = data.shortNights { ShortNightCard(trend: trend) }
                 if !checkInFirst { CheckInCard() }
             } else {
                 EmptyHistory()
@@ -291,7 +292,7 @@ struct MethodLink: View {
                     Text("The three-process model estimates alertness from sleep history and daily rhythms. It leaves out grogginess just after waking and may miss an afternoon dip or evening peak. Avoid using this forecast for safety decisions.")
                     Text("If you say whether you’re a morning or evening person, the model uses the daily rhythm published for that group. In the study behind the model, this fitted people’s own ratings a little better. It’s still a group average.")
                     Text("Without an answer, the model shifts your daily rhythm using your typical sleep midpoint. This is an approximation.")
-                    Text("The model can understate the effects of repeated short nights and doesn’t account for caffeine, illness or light exposure.")
+                    Text("The model can understate the effects of repeated short nights, which Insights estimates separately. It doesn’t account for caffeine, illness or light exposure.")
                     Text("A nap counts once it has a wake time. Naps logged by length alone, meals, caffeine, exercise and planned rests stay in Day log and change no numbers.")
                     Text("The percentage compares predicted alertness above the model’s minimum with a simulated rested peak on the same scale. We cap it at 105%. This is a display choice. It can’t measure performance.")
                     Text("Times are estimates sampled every five minutes. Wind down is a reminder 90 minutes before planned bedtime, or usual bedtime when there’s no plan for that night. It doesn’t predict hormone levels.")
@@ -299,11 +300,17 @@ struct MethodLink: View {
                 Section("Estimated debt") {
                     Text("Over 14 days, each shortfall adds to the balance. Extra sleep reduces it. The balance starts at zero, stays above or at zero and is capped at seven nights of your target. A zero balance doesn’t guarantee recovery.")
                 }
+                Section("Repeated short nights") {
+                    Text("The predicted energy curve levels off after a few short nights. In lab studies people kept getting slower for two weeks. This card uses a second published model, built from studies like those. The two use different scales, so it changes neither your energy nor your debt.")
+                    Text("A slow reaction takes more than half a second on a 10-minute reaction test. We average the prediction from 2 to 14 hours after waking and show the difference from eight hours in bed every night. The authors advise against using the model as an absolute level.")
+                    Text("It counts time in bed over the last \(Dashboard.historyDays) days and assumes eight hours a night before that. Missing nights also count as eight hours, so the figure can come out too low. It leaves out your nightly target, whether you’re a morning or evening person, travel and caffeine.")
+                }
                 Section("Further reading") {
                     Link("CDC · Sleep duration by age", destination: URL(string: "https://www.cdc.gov/sleep/about/index.html")!)
                     Link("Sleep timing and regularity", destination: URL(string: "https://pubmed.ncbi.nlm.nih.gov/37684151/")!)
                     Link("Ingre et al. · Alertness modeling", destination: URL(string: "https://doi.org/10.1371/journal.pone.0108679")!)
                     Link("Phillips et al. · Sleep regularity", destination: URL(string: "https://doi.org/10.1038/s41598-017-03171-4")!)
+                    Link("McCauley et al. · Model of repeated short nights", destination: URL(string: "https://doi.org/10.5665/sleep.3246")!)
                     Link("Van Dongen et al. · Repeated short nights", destination: URL(string: "https://pubmed.ncbi.nlm.nih.gov/12683469/")!)
                     Link("Rupp et al. · Sleep history and recovery", destination: URL(string: "https://pubmed.ncbi.nlm.nih.gov/19294951/")!)
                     Link("Phone tracking and its limitations", destination: URL(string: "https://pubmed.ncbi.nlm.nih.gov/40811800/")!)

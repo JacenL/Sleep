@@ -60,6 +60,29 @@ struct DebtAudioGraph: AXChartDescriptorRepresentable {
     }
 }
 
+/// Each point is one day beside a steady eight hours, with the assumed nights named.
+struct ShortNightAudioGraph: AXChartDescriptorRepresentable {
+    let trend: ShortNightTrend
+
+    func makeChartDescriptor() -> AXChartDescriptor {
+        let days = trend.entries.map { Formatting.day($0.day) }
+        let values = trend.entries.map(\.extraLapses)
+        let y = AXNumericDataAxisDescriptor(title: "Slow reactions beside eight hours a night",
+                                            range: min(-1, values.min() ?? -1)...max(1, values.max() ?? 1), gridlinePositions: [0]) {
+            let count = abs($0).formatted(.number.precision(.fractionLength(1)))
+            return $0 < 0 ? count + " fewer" : count + " more"
+        }
+        return AXChartDescriptor(title: "Repeated short nights", summary: nil,
+                                 xAxis: AXCategoricalDataAxisDescriptor(title: "Day", categoryOrder: days),
+                                 yAxis: y, additionalAxes: [], series: [
+                                     AXDataSeriesDescriptor(name: "Predicted difference", isContinuous: true,
+                                                            dataPoints: zip(days, trend.entries).map { day, entry in
+                                         AXDataPoint(x: day, y: entry.extraLapses, label: entry.isAssumed ? "Night missing, counted as eight hours" : nil)
+                                     }),
+                                 ])
+    }
+}
+
 /// Missing nights have no point, so silence can't be mistaken for a night that met the target.
 struct ChangeAudioGraph: AXChartDescriptorRepresentable {
     let ledger: DebtLedger

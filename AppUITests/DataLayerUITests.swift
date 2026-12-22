@@ -582,6 +582,42 @@ extension DataLayerUITests {
         try audit([("Energy", ["Day log"]), ("Energy", ["Nap", "Log a nap"]), ("Energy", ["Nap", "Start a nap"])])
     }
 
+    /// The card for repeated short nights, after short and steady ones, in both appearances and in large text.
+    @MainActor
+    func testShortNightCard() throws {
+        continueAfterFailure = true
+        let app = XCUIApplication()
+        let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+        for (name, says, arguments) in [("short", " more", ["-fixture", "short", "-previewDark", "NO"]),
+                                        ("steady-dark", "About the same", ["-fixture", "regular", "-previewDark", "YES"]),
+                                        ("short-large", " more", ["-fixture", "short"] + large)] {
+            app.launchArguments = arguments + ["-tab", "insights"]
+            app.launch()
+            let card = app.descendants(matching: .any)["short-nights"].firstMatch
+            XCTAssertTrue(app.navigationBars["Insights"].waitForExistence(timeout: 8))
+            let bottom = app.tabBars.firstMatch.frame.minY
+            // Leave room for the chart and caption under the figure.
+            for _ in 0..<14 where !card.exists || card.frame.maxY > bottom - 330 { app.swipeUp(velocity: .slow) }
+            XCTAssertTrue(card.label.contains(says), card.label)
+            Thread.sleep(forTimeInterval: 1.5)
+            keepScreenshot(app, named: "short-nights-" + name)
+            guard name == "short" else { continue }
+            for kind: XCUIAccessibilityAuditType in [.hitRegion, .sufficientElementDescription, .trait] {
+                try app.performAccessibilityAudit(for: kind) { issue in
+                    guard let frame = issue.element?.frame else { return false }
+                    print("AUDIT", name, issue.compactDescription, "|", issue.element?.label ?? "-", "|", frame)
+                    return frame.maxY > bottom - 80 || frame.minY < app.navigationBars.firstMatch.frame.maxY
+                }
+            }
+            app.buttons["How this is calculated"].firstMatch.tap()
+            let source = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'McCauley et al.'")).firstMatch
+            for _ in 0..<14 where !source.exists || !source.isHittable { app.swipeUp(velocity: .slow) }
+            XCTAssertTrue(source.exists)
+            Thread.sleep(forTimeInterval: 1)
+            keepScreenshot(app, named: "short-nights-explained")
+        }
+    }
+
     @MainActor
     private func audit(_ routes: [(tab: String, path: [String])]) throws {
         continueAfterFailure = true

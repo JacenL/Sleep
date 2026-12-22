@@ -37,6 +37,8 @@ final class Dashboard {
         let forecast: DayForecast?
         let ledger: DebtLedger
         let regularity: SleepRegularity.Result?
+        /// Nil until enough nights are known.
+        let shortNights: ShortNightTrend?
         let circadianType: IngreCircadianType?
         /// `ManualSleepStore.handChanges` when the log was read. Nil for a snapshot made outside the dashboard.
         var handChanges: Int?
@@ -56,6 +58,7 @@ final class Dashboard {
             ledger = DebtLedger.compute(days: days, today: now, sleepNeedHours: need, calendar: calendar)
             let yesterday = calendar.date(byAdding: .day, value: -1, to: now)!
             regularity = SleepRegularity.index(days: days, through: yesterday, calendar: calendar)
+            shortNights = ShortNightTrend.compute(days: history.bedDays, now: now, calendar: calendar)
             guard days.suffix(DisplayConventions.debtWindowDays).contains(where: \.hasNightData) else {
                 forecast = nil
                 return

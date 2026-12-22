@@ -79,15 +79,20 @@ final class CombinedSleepStore: SleepStore {
 struct SleepHistoryView: Sendable {
     var episodes: [SleepEpisode]
     var days: [SleepDay]
+    /// The same days as time in bed, before the time to fall asleep is taken off (SCIENCE.md section 4.2).
+    var bedDays: [SleepDay]
     var noSleepDays: Set<Date>
     var detectedNoSleepDays: Set<Date>
 
     init(records: SleepRecords, firstDay: Date, lastDay: Date, calendar: Calendar, fallAsleepAllowance: TimeInterval = 0) {
+        func days(from episodes: [SleepEpisode]) -> [SleepDay] {
+            DayAssigner.days(from: episodes, noSleepDays: records.noSleepDays, detectedNoSleepDays: records.detectedNoSleepDays,
+                             firstDay: firstDay, lastDay: lastDay, calendar: calendar)
+        }
         episodes = EpisodeMerger.episodes(from: records.samples, fallAsleepAllowance: fallAsleepAllowance)
         noSleepDays = records.noSleepDays
         detectedNoSleepDays = records.detectedNoSleepDays
-        days = DayAssigner.days(from: episodes, noSleepDays: records.noSleepDays,
-                                detectedNoSleepDays: records.detectedNoSleepDays, firstDay: firstDay,
-                                lastDay: lastDay, calendar: calendar)
+        self.days = days(from: episodes)
+        bedDays = fallAsleepAllowance > 0 ? days(from: EpisodeMerger.episodes(from: records.samples)) : self.days
     }
 }
