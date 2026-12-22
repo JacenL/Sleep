@@ -51,7 +51,7 @@ public struct ThreeProcessModel: AlertnessModel {
             let homeostatic = asleep
                 ? recover(from: s, hours: hours(time, sampleTime), g: g)
                 : wake(from: s, hours: hours(time, sampleTime))
-            let clockHours = localHours(sampleTime, calendar: input.calendar)
+            let clockHours = input.calendar.decimalHours(of: sampleTime)
             let circadian = self.circadian(clockHours: clockHours, acrophase: input.acrophaseHours)
             let ultradian = self.ultradian(clockHours: clockHours, acrophase: input.acrophaseHours)
             var inertia = 0.0
@@ -134,10 +134,12 @@ public struct ThreeProcessModel: AlertnessModel {
     private func hours(_ from: Date, _ to: Date) -> Double {
         to.timeIntervalSince(from) / 3600
     }
+}
 
+extension Calendar {
     /// Local wall-clock time as decimal hours, for the circadian phase maths.
-    func localHours(_ date: Date, calendar: Calendar) -> Double {
-        let c = calendar.dateComponents([.hour, .minute, .second, .nanosecond], from: date)
+    func decimalHours(of date: Date) -> Double {
+        let c = dateComponents([.hour, .minute, .second, .nanosecond], from: date)
         return Double(c.hour ?? 0) + Double(c.minute ?? 0) / 60 + Double(c.second ?? 0) / 3600
             + Double(c.nanosecond ?? 0) / 3.6e12
     }

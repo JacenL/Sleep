@@ -925,7 +925,8 @@ its threshold or an energy percentage.
 
 ### McCauley 2013
 
-**Complete for a numerical check against figures.** Use [McCauley et al.,
+**Reproduced on December 22, within the rounding of the printed parameters.**
+The [results](#mccauley-results) follow the inputs. Use [McCauley et al.,
 Sleep 36, 1987–1997, including the supplement](https://www.cceb.upenn.edu/uep/assets/user-content/documents/McCaulyetal.2013.pdf)
 ([DOI](https://doi.org/10.5665/sleep.3246)). The input is scheduled time
 in bed (TIB), in hours on a fixed clock. The response is expected lapses
@@ -962,6 +963,63 @@ supply machine-precision predictions or the underlying calibration data.
 The authors discuss TIB versus measured sleep on p. 1993 and explicitly
 exclude travel with circadian shifts on p. 1995. Passing a laboratory
 schedule check would leave both problems open for phone tracking.
+
+#### McCauley results
+
+`python3 -I Packages/SleepScience/Verification/check_mccauley.py` runs every
+check here in about a second.
+
+- **With the printed parameters** all 19 readings from Fig. 1 (left) and
+  Fig. 6 come out 0.2–0.6 lapses too high, by a share that is never above 6%.
+- **The gap is rounding.** Moving each parameter by less than half a unit of
+  its last printed digit moves these results by up to 1.7 lapses in total, most
+  of it from Ac. One such set matches all 19 readings within 0.06. Chosen on
+  those alone, it then matches 48 readings it had not seen, Fig. 1 (right):
+  14 nights of 4, 6 or 8 h and two recovery nights, all within 0.19.
+  The set only shows that the equations and their use here are right. It is
+  not a better estimate, and the app uses the printed values.
+- **A second implementation** in Swift, `McCauleyModel`, gives the same
+  baseline state to within 0.00001 and passes the same figures.
+
+**Beside the app's model** (`sleep-curve --lapses`, invented nights). The two
+scales have no published conversion, so only times and directions compare.
+
+| Schedule | App's highest point | Fewest lapses | Most lapses before evening |
+| --- | --- | --- | --- |
+| Regular, 23:00–07:00 | 16:40 | 19:00 (3.78), and 3.81 at waking | 13:10 (4.74) |
+| 14 nights of 6 h from 01:00 | 17:55 | 19:00 (6.97) | 12:05 (8.69) |
+| 8 h from 01:00 | 18:40 | 4.20 at waking, then 18:55 (4.50) | 14:30 (4.87) |
+
+At noon over 14 six-hour nights the app's A falls from 11.95 to 10.89 by night
+six and stays there. Lapses go from 4.68 to 7.21 by then and to 8.69 by night
+14. The laboratory groups in Fig. 1 (top) also keep worsening. This is the
+weakness SCIENCE.md section 4 describes, and what this model was built for.
+
+**Why it doesn't replace the app's curve.**
+
+- A rested day moves by about one lapse before the evening. The model misses
+  the group averages of studies B1–B3 by 2.29 (p. 1992). Its midday low and
+  evening high are real features of the equations, but far too small to
+  announce as times of day. The best value, at waking, rests on no data: the
+  first tests after waking were left out because of sleep inertia.
+- There is no published conversion to alertness or to a percentage, and no
+  setting for sleep need or for a morning or evening type.
+- Two weeks of history aren't enough. After 14 six-hour nights the result is
+  0.9 lapses higher if the 14 nights before them were six hours too.
+
+**What it can support** is a comparison. On p. 1993 the authors say not to read
+its output as absolute impairment, and on p. 1995 to use it to compare schedules.
+The difference from eight hours in bed each night, averaged 2–14 h after waking
+as in Fig. 6, hardly depends on the usual wake time:
+
+| Up at | After 1 night of 6 h | 7 nights | 14 nights | 14 nights of 7 h | 7 of 6 h, then 7 of 8 h |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 06:00 | 0.49 | 2.42 | 3.64 | 1.37 | 0.65 |
+| 07:30 | 0.45 | 2.38 | 3.60 | 1.36 | 0.65 |
+| 12:00 | 0.68 | 2.74 | 3.96 | 1.59 | 0.65 |
+
+That difference is the card in Insights ([SCIENCE.md section 4.2](SCIENCE.md#42-repeated-short-nights-mccauley-2013)).
+Nothing here tests it on the owner or on phone estimates of time in bed.
 
 ### Rajdev 2013
 

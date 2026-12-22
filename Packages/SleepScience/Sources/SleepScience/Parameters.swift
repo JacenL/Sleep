@@ -87,6 +87,46 @@ public struct ThreeProcessParameters: Sendable, Equatable {
     }
 }
 
+/// McCauley et al., Sleep 2013;36(12):1987–1997, doi:10.5665/sleep.3246. Group-average lapses on a 10-minute
+/// psychomotor vigilance test (PVT), from scheduled time in bed. Table 2 on p.1990, equations in Table 1 on p.1988.
+/// Checked against the paper on 2026-12-22. The printed values are rounded: see RESEARCH.md, "McCauley 2013".
+public struct McCauleyParameters: Sendable, Equatable {
+    /// αw, build-up rate of p while awake, per hour. Table 2.
+    public var wakeRate = -0.028
+    /// αs, dissipation rate of p during sleep, per hour. Table 2.
+    public var sleepRate = -0.26
+    /// β, scaling of u in p. One value for sleep and wake. Table 2.
+    public var modulationScale = -0.26
+    /// ηw, build-up rate of u while awake, per hour. Table 2.
+    public var modulationGrowth = 0.0074
+    /// Ac, the share of the day awake beyond which impairment escalates from day to day. p.1988 ("Ac = 0.84").
+    public var criticalWakeShare = 0.84
+    /// μw, offset of the circadian process while awake. Table 2.
+    public var wakeOffset = 0.33
+    /// μs, offset of the circadian process during sleep. Table 2.
+    public var sleepOffset = -1.5
+    /// φ, phase of the circadian process in local clock hours. Table 2.
+    public var phaseHours = 21.2
+    /// λw = −λs, rate of change of the circadian amplitude, per hour. Table 2.
+    public var amplitudeRate = 0.49
+    /// ξ, ceiling of the circadian amplitude. Table 2.
+    public var amplitudeCeiling = 1.09
+
+    /// ηs, decay rate of u during sleep, per hour. Eq. 4.
+    public var modulationDecay: Double { criticalWakeShare / (criticalWakeShare - 1) * modulationGrowth }
+
+    /// Time in bed of the control group in study A1, which the predictions are compared with here. p.1989.
+    public static let controlHoursInBed = 8.0
+    /// The part of the waking day the paper averages for a daily value, in hours after waking. Figs. 6 and 7.
+    public static let dailyAverageWindow = 2.0...14.0
+    /// Root mean square error in lapses against the group averages of studies B1–B3, which were not used for
+    /// fitting. p.1992 ("RMSE though, which is 2.29").
+    public static let validationError = 2.29
+
+    public init() {}
+    public static let published = McCauleyParameters()
+}
+
 /// Ingre et al. (2014), doi:10.1371/journal.pone.0108679, Results, text preceding
 /// Figure 6. These are four group estimates from one self-rated question, never a classification
 /// inferred from bedtime or phone motion. The question also offered "extreme morning type", but the

@@ -32,7 +32,7 @@ extension DayForecast {
                                          step: DisplayConventions.sampleInterval).first,
               !sample.isAsleep else { return nil }
         // Ingre et al. (2014), Eq 1.7 with the published default phase. No sleep history.
-        let clock = model.circadian(clockHours: model.localHours(instant, calendar: calendar),
+        let clock = model.circadian(clockHours: calendar.decimalHours(of: instant),
                                     acrophase: model.parameters.defaultAcrophaseHours)
         let fraction = RestedPeak.percent(sample.alertness, referencePeak: referencePeak)
         guard sample.alertness.isFinite, clock.isFinite, fraction.isFinite else { return nil }

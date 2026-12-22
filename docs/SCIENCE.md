@@ -537,9 +537,10 @@ reduce this gap but does not remove it. So v1 understates the cost of
 long-running debt. That is why debt is shown as its own number (section 5)
 and why the model sits behind a protocol.
 
-**v2 candidates.** The unified model of performance (Rajdev 2013) or
-McCauley 2013, both designed to reproduce chronic restriction and total
-deprivation together. Also SAFTE (Hursh 2004), revised for "the unexpected
+**v2 candidates.** The unified model of performance (Rajdev 2013), designed to
+reproduce chronic restriction and total deprivation together. McCauley 2013
+does so too. It was reproduced and compared, and is used beside v1, not in
+place of it (section 4.2). Also SAFTE (Hursh 2004), revised for "the unexpected
 persistence of performance effects following chronic sleep restriction"; to
 evaluate, from published equations only (section 4.1 says what has been
 checked). Implement any of these only from the papers' published equations and parameters, as a second
@@ -609,6 +610,64 @@ found roughly two hours on average between dim-light melatonin onset
 and sleep onset. A [separate study of 72 adults](https://pubmed.ncbi.nlm.nih.gov/32894981/)
 found proportional bias in fixed-offset estimates. These findings do not
 justify a personal hormone window. The 90-minute reminder is a convention.
+
+### 4.2 Repeated short nights: McCauley 2013
+
+A second published model, used for one thing: how much short nights are
+predicted to add up. v1 stops changing after a few of them (section 4, "Known
+limitation"). It feeds nothing else. Energy, debt, events and reminders don't
+use it.
+
+Output p is the expected number of lapses, reactions over 500 ms, on a
+10-minute psychomotor vigilance test. More is worse. Input is time in bed.
+Table 1, with α, μ and g taking their wake or sleep values:
+
+```
+dp/dt = α·(p + β·u) + g                                    (2)
+du/dt = ηw·u  awake        du/dt = ηs·u + 1  asleep        (3)
+ηs    = Ac/(Ac − 1)·ηw                                     (4)
+g     = κ·(c + μ),  plus αs·β/ηs asleep                    (5)
+c     = sin(2π·(t − φ)/24)                                 (6)
+dκ/dt = λw·κ·(1 − κ/ξ)  awake     dκ/dt = −λw·κ  asleep    (7)
+```
+
+| Symbol | Value | Meaning |
+|---|---|---|
+| αw, αs | −0.028, −0.26 /h | build-up awake and recovery asleep |
+| β | −0.26 /h | weight of the slow process u |
+| ηw | 0.0074 /h | growth of u while awake |
+| Ac | 0.84 (p. 1988) | share of the day awake beyond which lapses escalate |
+| μw, μs | 0.33, −1.5 | circadian offset awake and asleep |
+| φ | 21.2 h | circadian phase, local clock |
+| λw | 0.49 /h | change of circadian amplitude |
+| ξ | 1.09 /h | ceiling of circadian amplitude |
+
+All from Table 2 except Ac, checked against the paper on 2026-12-22
+([results](RESEARCH.md#mccauley-results)). The start is the paper's: a routine
+that repeats every day (supplement section 3).
+
+**What the app shows** (`ShortNightTrend`). For each of the last 14 days, the
+mean of p from 2 to 14 h after waking (Figs. 6 and 7), less the same for eight
+hours in bed every night at the usual wake time. Eight hours is the control
+group of study A1, not the user's target. The authors advise against reading
+p as an absolute level (p. 1993), so it isn't shown. The figure is rounded to a
+whole lapse, because the model misses group averages by 2.29 (p. 1992).
+
+Conventions of this app, not from the paper:
+
+- Every stored day up to 64 is used. Before the first known night the routine is
+  eight hours. A missing night also counts as eight hours, ending at the usual
+  wake time, which makes the figure too low if it was short. The card counts them.
+- The trend ends at the last known night, and appears once 7 of the days shown
+  are known.
+- Time in bed runs from the start to the end of a main sleep or nap, before the
+  allowance for falling asleep. A typed or Health entry counts from its own
+  start, so it can be a little short.
+- After a night with no sleep, the waking day starts at the usual wake time.
+
+**Limits to state.** It is a group average from laboratory studies of healthy
+young adults. It ignores the nightly target, morning or evening type, travel,
+caffeine and grogginess after waking. It hasn't been tested on phone estimates.
 
 ## 5. Sleep debt
 
@@ -903,6 +962,11 @@ decimals, unless a paper gives a figure to match.
 9. `now%` is 1.0 ± 0.02 at the peak of the reference simulation itself.
 10. Low energy: not emitted on the regular schedule of test 1; emitted on
     the day after the deprived night of test 3.
+11. McCauley 2013 with the printed parameters, within 6% of the paper's own
+    predictions: three daily peaks over 88 h awake, bedtimes after 1, 7 and 14
+    nights of 4, 6 and 8 h and after a recovery night (Fig. 1), and daytime sleep
+    (Fig. 6). Lapses settle at 19.5 h awake a day and escalate at 20.5 h. Endless
+    sleep ends at zero. The 6% is the effect of rounding (section 4.2).
 
 ## 10. What we can claim
 
@@ -919,6 +983,11 @@ limitations in sections 1 and 4, and the references below. It says
 explicitly that grogginess just after waking (sleep inertia) is not part of
 the curve, and that the model does not reproduce an afternoon dip or
 evening high that the user may personally have.
+
+For repeated short nights (section 4.2): say "predicted" and "for an average
+person", always as a comparison with eight hours a night, and give the model's
+typical error beside the figure. Never turn it into an energy percentage or
+hours of debt.
 
 ## References
 

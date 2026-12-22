@@ -90,6 +90,11 @@ public enum DisplayConventions {
         Double(debtWindowDays) * sleepNeedHours / 2
     }
 
+    // MARK: Repeated short nights (section 4.2)
+
+    /// Known nights needed among those shown before the card appears. Fewer would mostly show assumed nights.
+    public static let shortNightMinimumNights = 7
+
     // MARK: Percent of rested peak (section 6)
 
     /// Upper clamp for now% and today%.
