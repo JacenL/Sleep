@@ -39,7 +39,7 @@ struct HistoryCard: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         Spacer(minLength: 0)
-                        WeekBars(nights: nights, targetHours: data.ledger.sleepNeedHours)
+                        WeekBars(nights: nights, targetHours: data.ledger.sleepNeedHours, allowance: data.allowance)
                     }
                     HStack(spacing: 6) {
                         Image(systemName: "tablecells")
@@ -66,17 +66,19 @@ private struct WeekBars: View {
     @State private var grown = false
     let nights: [NightSummary]
     let targetHours: Double
+    let allowance: TimeInterval
 
     var body: some View {
         if !size.isAccessibilitySize {
-            let most = max(max(8, targetHours) * 3600, nights.compactMap(\.duration).max() ?? 0)
+            // Time asleep, because the dashed line is a target for sleep.
+            let most = max(max(8, targetHours) * 3600, nights.compactMap { $0.asleep(allowance: allowance) }.max() ?? 0)
             let maxBarHeight: CGFloat = 50
             let targetY = maxBarHeight * min(1, (targetHours * 3600) / most)
             VStack(spacing: 5) {
                 HStack(alignment: .bottom, spacing: 4) {
                     ForEach(Array(nights.enumerated()), id: \.element.id) { index, night in
                         Group {
-                            if let duration = night.duration {
+                            if let duration = night.asleep(allowance: allowance) {
                                 RoundedRectangle(cornerRadius: 4, style: .continuous)
                                     .fill(LinearGradient(colors: [Palette.sleep, Palette.sleep.opacity(0.76)], startPoint: .top, endPoint: .bottom))
                                     .frame(width: 11, height: max(4, maxBarHeight * duration / most))

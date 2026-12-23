@@ -12,6 +12,7 @@ final class MonthModel {
     private(set) var days: [SleepDay] = []
     private(set) var hasLoaded = false
     private(set) var error: String?
+    private var allowance: TimeInterval = 0
 
     init(environment: AppEnvironment, now: Date = .now, calendar: Calendar = .current) {
         self.environment = environment
@@ -24,6 +25,10 @@ final class MonthModel {
     var dayCount: Int { calendar.range(of: .day, in: .month, for: first)!.count }
     var weekdays: [String] {
         (0..<7).map { calendar.veryShortStandaloneWeekdaySymbols[(calendar.firstWeekday - 1 + $0) % 7] }
+    }
+    /// Naps and estimated time asleep, as the debt counts them (SCIENCE.md 3.2).
+    func asleep(_ day: SleepDay) -> TimeInterval {
+        SleepEstimates.live.asleepSeconds(of: day, alreadyTrimmed: allowance)
     }
     func date(_ index: Int) -> Date { calendar.startOfDay(offsetBy: index, from: first) }
     func isCurrent(now: Date = .now) -> Bool { calendar.isDate(first, equalTo: now, toGranularity: .month) }
@@ -39,6 +44,7 @@ final class MonthModel {
     func load(now: Date = .now) async {
         let month = first
         let allowance = Double(environment.settings().fallAsleepMinutes) * 60
+        self.allowance = allowance
         do {
             // Stop at today so future dates stay blank instead of reading as missing nights.
             let end = min(now, calendar.dateInterval(of: .month, for: month)!.end.addingTimeInterval(-1))
@@ -103,7 +109,7 @@ struct MonthView: View {
             } else if model.hasLoaded, !model.days.contains(where: \.hasData) {
                 Text("No sleep recorded this month.").font(.footnote).foregroundStyle(Palette.secondaryText)
             }
-            Text("A full ring meets your target.").font(.caption).foregroundStyle(Palette.secondaryText)
+            Text("A full ring meets your target, by estimated time asleep.").font(.caption).foregroundStyle(Palette.secondaryText)
         }
         .task(id: Key(month: model.first, revision: revision)) { await model.load() }
     }
@@ -123,8 +129,10 @@ struct MonthView: View {
 
     @ViewBuilder private func cell(_ date: Date) -> some View {
         if let day = model.days.first(where: { $0.day == date }) {
-            let fraction = need > 0 ? min(1, day.totalSleep / (need * 3600)) : 0
-            let metTarget = day.totalSleep >= need * 3600 && day.hasData
+            // The target means sleep, so the ring uses time asleep. The figure below stays what was recorded.
+            let asleep = model.asleep(day)
+            let fraction = need > 0 ? min(1, asleep / (need * 3600)) : 0
+            let metTarget = asleep >= need * 3600 && day.hasData
             DayLink(day: day) {
                 VStack(spacing: 2) {
                     ZStack {
