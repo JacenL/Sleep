@@ -146,6 +146,13 @@ literature says mid-sleep moves the body clock by less than an hour per hour.
 Nothing in their data can settle it, because `ZALERTNESSCHECK` is empty — no
 check-in has ever been recorded. That makes M7 item 11 the unblocker.
 
+**Check-ins** (SCIENCE.md 7.1): `CheckInPlan` places the prompts where the two
+candidate curves disagree most; `ReminderPreferences.checkInsPerDay` switches
+them on, defaulting to three a day on first run of this version;
+`CheckInRoute` opens the form when a prompt is tapped. A fixture run keeps
+away from stored preferences, so the first-run behaviour is a unit test rather
+than a UI test.
+
 **New tools.** `sleep-curve --type` and `--phase` compare phase choices on one
 history. `private-sleep/analysis/efficiency_effect.py` runs the ledger four
 ways on the owner's own nights. The Mac's power log (`pmset -g log`, read
@@ -153,9 +160,18 @@ only) judged three of the four newest nights and needs nothing from them.
 
 ## Next step
 
-Two answers from the owner: whether the app may prefer their own recorded
-timing over their rated morning-or-evening answer, and whether they will do
-check-ins for a fortnight. The second decides the first and nothing else can.
+Check-ins are built and switched on (2026-12-22, at the owner's word), so the
+next step is to let them accumulate and then read them. Nothing else can
+settle SCIENCE.md 4.4, the largest open question.
+
+What is waiting on the owner now: allowing notifications, if they have never
+been allowed on their phone, since prompts are only scheduled while access is
+granted. Then, after a fortnight of ratings, compare them against both
+candidate curves and settle the phase.
+
+Before reading the ratings, build the comparison: `AlertnessComparison`
+already exists for ratings against one curve, and what 4.4 needs is ratings
+against two, scored over the same times.
 
 Then the detection half of items 4 and 5 in the audit, which needs a fresh
 motion export: iOS keeps about seven days, so the nights of Dec 19 and 20 stop
