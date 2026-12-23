@@ -8,8 +8,8 @@ import Testing
 /// are about it changing nothing until the owner switches it on.
 @Suite struct SleepEstimatesTests {
     let clock = TestClock(timeZone: "America/New_York")
-    let off = SleepEstimates.default
-    let on = SleepEstimates.applied
+    let off = SleepEstimates.off
+    let on = SleepEstimates.live
 
     func night(_ from: (Int, Int), to: (Int, Int), quality: SleepEpisode.Quality = .estimated) -> SleepEpisode {
         let start = clock.date(2031, 5, 1, from.0, from.1)
@@ -21,8 +21,12 @@ import Testing
 
     // MARK: It is off until the owner decides
 
-    @Test func theEstimateIsOffByDefault() {
-        #expect(SleepEstimates.default.applyEfficiency == false)
+    /// `off` must stay inert: every research tool and McCauley's model rely on it.
+    @Test func theEstimateDoesNothingWhenOff() {
+        #expect(SleepEstimates.off.applyEfficiency == false)
+        #expect(SleepEstimates.off.fillUnknownWithObserved == false)
+        #expect(SleepEstimates.live.applyEfficiency)
+        #expect(SleepEstimates.live.fillUnknownWithObserved)
         let episode = night((23, 0), to: (7, 0))
         #expect(off.asleepMainSleep(episode) == episode)
         #expect(off.asleep(inBed: episode.span) == episode.span)
@@ -37,7 +41,7 @@ import Testing
 
     /// Boulos 2019 Table 2, whole sample: 85.7% of time in bed, with a 95% CI of 84.8-86.6.
     @Test func theEfficiencyIsThePooledValue() {
-        #expect(SleepEstimates.default.efficiency == 0.857)
+        #expect(SleepEstimates.off.efficiency == 0.857)
         #expect(SleepEstimates.efficiencyInterval.contains(0.857))
         #expect(SleepEstimates.efficiencyYoungAdults == 0.890)
         // Table 3's onset latency and Table 2's wake after onset reach almost the same ratio over
@@ -150,7 +154,7 @@ import Testing
 /// twice: `EpisodeMerger` has already taken the allowance off the start (SCIENCE.md 3.2).
 @Suite struct SleepEstimatesAllowanceTests {
     let clock = TestClock(timeZone: "America/New_York")
-    let on = SleepEstimates.applied
+    let on = SleepEstimates.live
 
     /// Eight hours in bed with a 15-minute allowance already applied reaches the same estimated
     /// time asleep as eight hours with no allowance: 6 h 51 m either way.
@@ -213,7 +217,7 @@ import Testing
                                                calendar: clock.calendar)
         #expect(abs((night?.duration ?? 0) - 8 * 3600) < 1)
         let estimated = SleepHistory.habitualNight(on: days.last!.day, schedule: schedule, sleepNeedHours: 8,
-                                                   calendar: clock.calendar, estimates: .applied)
+                                                   calendar: clock.calendar, estimates: .live)
         #expect(abs((estimated?.duration ?? 0) - 6 * 3600) < 1)
     }
 
@@ -228,10 +232,10 @@ import Testing
         let skipping = DebtLedger.compute(days: days, today: today, sleepNeedHours: 8, calendar: clock.calendar)
         let filling = DebtLedger.compute(days: days, today: today, sleepNeedHours: 8, calendar: clock.calendar,
                                          estimates: estimates, observedHours: schedule.observedHours)
-        // The 14-day window holds ten days of history, one of them the gap, so five days have no
-        // night at all. Each is filled with a six-hour night against an eight-hour target.
+        // The window holds four days before the history begins and one gap inside it. Only the
+        // gap is a missing observation, so only the gap is filled.
         let filled = filling.entries.filter(\.filledFromUsualNight)
-        #expect(filled.count == 5)
+        #expect(filled.count == 1)
         #expect(abs(filling.balanceHours - skipping.balanceHours - Double(filled.count) * 2) < 1e-9)
         for entry in filled {
             #expect(entry.containsEstimatedSleep)
@@ -254,9 +258,54 @@ import Testing
         #expect(filling.confidence == .low)
     }
 
+    /// A day before the first recorded night is not a missing observation: the app was not
+    /// watching. Filling it would extend the history backwards.
+    @Test func daysBeforeTheHistoryBeginsAreLeftAlone() {
+        let days = history(gapOn: 5)
+        let today = days.last!.day
+        let schedule = HabitualSchedule.from(days: days, through: today, calendar: clock.calendar)
+        var estimates = SleepEstimates()
+        estimates.fillUnknownWithObserved = true
+        let ledger = DebtLedger.compute(days: days, today: today, sleepNeedHours: 8, calendar: clock.calendar,
+                                        estimates: estimates, observedHours: schedule.observedHours)
+        let firstRecorded = days.first!.day
+        for entry in ledger.entries where entry.day < firstRecorded {
+            #expect(entry.sleepHours == nil)
+            #expect(!entry.filledFromUsualNight)
+        }
+        // The model agrees: before the history it keeps the target, inside it the usual night.
+        let input = SleepHistory.modelInput(days: days, schedule: schedule, sleepNeedHours: 8, acrophaseHours: 16.8,
+                                           calendar: clock.calendar, estimates: estimates)
+        let gapDay = clock.adding(days: 5, to: firstRecorded)
+        let gapNight = input.sleep.first { clock.calendar.isDate($0.end, inSameDayAs: gapDay) }
+        #expect(abs((gapNight?.duration ?? 0) - 6 * 3600) < 1)
+    }
+
+    /// A window that is mostly guesswork fills nothing: the sparse fixture once filled nine of
+    /// fourteen days from five recorded nights.
+    @Test func aMostlyEmptyWindowFillsNothing() {
+        let firstDay = clock.day(2031, 5, 2)
+        let days = (0..<14).map { offset -> SleepDay in
+            let day = clock.adding(days: offset, to: firstDay)
+            guard offset % 3 == 0 else { return SleepDay(day: day) }      // five recorded nights
+            let wake = clock.calendar.date(bySettingHour: 7, minute: 0, second: 0, of: day)!
+            return SleepDay(day: day, mainSleep: [SleepEpisode(
+                fragments: [DateInterval(start: wake.addingTimeInterval(-6 * 3600), end: wake)],
+                quality: .estimated, origins: [.motionDetected])])
+        }
+        let today = days.last!.day
+        let schedule = HabitualSchedule.from(days: days, through: today, calendar: clock.calendar)
+        var estimates = SleepEstimates()
+        estimates.fillUnknownWithObserved = true
+        let ledger = DebtLedger.compute(days: days, today: today, sleepNeedHours: 8, calendar: clock.calendar,
+                                        estimates: estimates, observedHours: schedule.observedHours)
+        #expect(days.count(where: \.hasNightData) < DisplayConventions.debtFillMinimumNights)
+        #expect(!ledger.entries.contains { $0.filledFromUsualNight })
+    }
+
     /// With no history at all there is no usual night, so the target is all there is.
     @Test func withoutAHistoryTheTargetRemains() {
-        let estimates = SleepEstimates.applied
+        let estimates = SleepEstimates.live
         #expect(estimates.fillHours(target: 8, observed: nil) == 8)
         #expect(estimates.fillHours(target: 8, observed: 0) == 8)
         #expect(estimates.fillHours(target: 8, observed: 6.25) == 6.25)

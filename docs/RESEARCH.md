@@ -1239,8 +1239,8 @@ Ranked by what each is worth. The owner's own figures are in
 | # | What is wrong | What it is worth | State |
 | --- | --- | --- | --- |
 | 1 | The body clock comes from a four-option question and ignores the recorded sleep timing | On a real 11-night history, the two routes put the daily peak **4 h 30 min** apart | Found, measured, **not changed**: no data can settle it yet |
-| 2 | Time in bed is counted as time asleep, against a need that means sleep | About **a tenth of every night**; on a real history the debt more than doubles | [SCIENCE.md 3.2](SCIENCE.md#32-estimated-time-asleep-2026-12-22), built, switched off |
-| 3 | A night with no data: the model assumes a night at target, the ledger assumes nothing | The whole gap between target and usual night, on every day the phone misses | [SCIENCE.md 3.3](SCIENCE.md#33-a-night-nobody-knows-2026-12-22), built, switched off |
+| 2 | Time in bed is counted as time asleep, against a need that means sleep | About **a tenth of every night**; on a real history the debt more than doubles | [SCIENCE.md 3.2](SCIENCE.md#32-estimated-time-asleep-2026-12-22). **Fixed**: the owner switched it on |
+| 3 | A night with no data: the model assumes a night at target, the ledger assumes nothing | The whole gap between target and usual night, on every day the phone misses | [SCIENCE.md 3.3](SCIENCE.md#33-a-night-nobody-knows-2026-12-22). **Fixed**: the owner switched it on |
 | 4 | Detection misses wakings in the night and can end a night late | One missed waking and one late wake in the four newest nights | Found. Needs a motion export to diagnose |
 | 5 | A whole night can vanish and the debt does not move | One of the four newest nights stored nothing at all | Item 3 covers the debt; the detection half is M7 item 2 |
 | 6 | Sleep need is a fixed default, and it sets the recovery rate as well as the target | Unknown until their own long nights are examined | M7 item 7 |
@@ -1289,6 +1289,11 @@ from [Boulos et al. 2019](https://www.thelancet.com/journals/lanres/article/PIIS
 169 polysomnography studies of 5273 healthy adults: pooled sleep efficiency
 85.7% (84.8–86.6), onset latency 15.4 min (14.2–16.7), wake after sleep onset
 48.2 min (43.8–52.6); for 18–34, 89.0%, 14.3 min and 32.1 min.
+
+The owner chose on 2026-12-22 to have both this and item 3 applied, after
+seeing what each does to their own debt. `SleepEstimates.live` is what the app
+passes; `.off` stays the default everywhere else, so every research tool and
+McCauley's model still reproduce published behaviour exactly.
 
 Three things make this the clearest defect found. The need the app subtracts
 from is stated in sleep, not in time in bed. The error is one-directional, so

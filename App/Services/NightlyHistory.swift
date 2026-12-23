@@ -11,6 +11,11 @@ struct NightSummary: Identifiable, Sendable {
         day.hasNightData ? day.mainSleep.reduce(0) { $0 + $1.asleepDuration } : nil
     }
     var napDuration: TimeInterval { day.naps.reduce(0) { $0 + $1.asleepDuration } }
+    /// What we estimate was sleep, for comparing with a target that means sleep (SCIENCE.md 3.2).
+    /// `duration` stays the recorded interval, so it keeps agreeing with the times shown beside it.
+    func asleep(allowance: TimeInterval) -> TimeInterval? {
+        day.hasNightData ? SleepEstimates.live.asleepMainSleepSeconds(of: day, alreadyTrimmed: allowance) : nil
+    }
     var firstBed: Date? { day.mainSleep.map(\.start).min() }
     var lastWake: Date? { day.mainSleep.map(\.end).max() }
     var estimated: Bool { day.noSleepDetected || day.mainSleep.contains { $0.quality == .estimated } }

@@ -280,14 +280,24 @@ struct MethodLink: View {
                 Section("What these numbers are") {
                     Text("The aim is the most accurate number we can give you, not only the ones a single study spells out. Each one is of three kinds, and this screen says which: a published model, our own best estimate from study results, or a way of presenting something that isn’t a measurement at all.")
                     Text("A best estimate is named wherever it appears, with how sure we are about it. Nothing here is a measurement of how alert you are, and none of it is medical or safety advice.")
-                    Text("Today every number below is a published model or a presentation choice. Sleep stages and alarms timed to sleep cycles stay out: a phone on a nightstand can’t see them, so guessing would make the app less accurate, not more.")
+                    Text("Two numbers below are our own best estimate: how much of your time in bed you were asleep, and what happened on a night your phone missed. Both are marked. Everything else is a published model or a presentation choice. Sleep stages and alarms timed to sleep cycles stay out: a phone on a nightstand can’t see them, so guessing would make the app less accurate, not more.")
                 }
                 Section("Phone estimates") {
                     Text("Stillness and steps suggest when your phone was put down. This method estimates time in bed and hasn’t been validated against a sleep study. Quiet time awake can look like sleep. If there’s enough history but no long still stretch, the app may count zero sleep. Open the night in Sleep to clear an incorrect estimate or add an entry.")
                     Text("Nudges lasting a few seconds are ignored. Sometimes your phone reports movement it can’t name. We treat 15 minutes or more of that without steps as still, because a phone lying in bed often looks that way. That’s our assumption, based on only a few nights.")
                     Text("Having Sleep open in the evening counts as being up, so a night can’t start before you last had it open. Evening means until an hour after your usual bedtime, or within an hour of when the night seemed to start. Opening it later in the night changes nothing. The app keeps these times for a few days, only on this iPhone.")
                     Text("An unknown motion interval can connect two still periods if no steps intervene. Leaving your phone behind can make a night look longer. Using it in bed or sleeping in a moving vehicle can shorten the estimate.")
-                    Text("Missing nights use your target duration ending at your usual wake time for the forecast. With fewer than five recorded nights we use 11 PM to 7 AM as the default schedule.")
+                    Text("With fewer than five recorded nights we use 11 PM to 7 AM as the default schedule.")
+                }
+                Section("Time asleep — our best estimate") {
+                    Text("Your phone can tell when it stopped moving. It can’t tell whether you were asleep. Everything automatic here measures time in bed, while your nightly target, your sleep debt and the energy forecast are all about sleep.")
+                    Text("So we estimate: we count 86% of a recorded night as sleep, and keep the waking time, which the phone sees most clearly. The figure comes from a 2019 review of 169 sleep-laboratory studies of 5,273 healthy adults, where sleep efficiency averaged 85.7%, somewhere between 84.8% and 86.6%. Under 35 it was nearer 89%, and we don’t ask your age.")
+                    Text("On a typical night this takes off about 50 minutes, and it raises your sleep debt. It is an average of other people, not a measurement of you: on any given night you may have slept more or less of the time you were in bed. Any time you allow for falling asleep is credited back first, so it is never counted twice.")
+                }
+                Section("A night your phone missed — our best estimate") {
+                    Text("When a night between two recorded ones has no data at all, we assume you slept your usual night — the middle one of your last 14 — at your usual times, and the debt moves with it. We used to assume you hit your target, which invented sleep for anyone who habitually sleeps less than they aim for.")
+                    Text("Days before your first recorded night are left out instead. The app wasn’t watching then, and guessing there would stretch your history back before it began.")
+                    Text("Nothing can check a night nobody recorded, so these days stay marked as unknown and the figures they feed stay low confidence. Adding the night yourself replaces the guess.")
                 }
                 Section("Sleep plan") {
                     Text("The planner uses your median wake time from the last 14 calendar days once at least five have a main sleep interval. Until then, it can use your usual wake time from setup. You can choose a fixed time or make exceptions by weekday.")

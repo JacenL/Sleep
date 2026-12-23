@@ -214,7 +214,9 @@ final class NotificationScheduler {
         if let data = work.data, !work.paused, !desired.enabled.isEmpty, access == .allowed {
             events = await Task.detached(priority: .utility) {
                 SleepReminder.upcoming(days: data.days, plan: data.plan, preferences: data.preferences,
-                                       reminders: desired, circadianType: data.circadianType, now: data.createdAt, calendar: work.calendar)
+                                       reminders: desired, circadianType: data.circadianType, now: data.createdAt,
+                                       calendar: work.calendar, estimates: .live,
+                                       fallAsleepAllowance: data.allowance)
             }.value
         }
         let existing = await center.pendingIDs().filter { $0.hasPrefix(Self.prefix) }

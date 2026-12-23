@@ -10,7 +10,8 @@ struct SleepView: View {
         let latest = dashboard.snapshot.flatMap { data in data.days.last(where: \.hasNightData) ?? data.days.last(where: \.hasData) }
         TabScreen(title: "Sleep", ceiling: latest == nil ? nil : Sky(.night).top) {
             if let data = dashboard.snapshot, let latest {
-                NightHero(day: latest, isToday: latest.day == data.days.last?.day, need: data.ledger.sleepNeedHours)
+                NightHero(day: latest, isToday: latest.day == data.days.last?.day, need: data.ledger.sleepNeedHours,
+                          allowance: data.allowance)
             }
         } content: {
             if let data = dashboard.snapshot, latest != nil {
@@ -57,6 +58,8 @@ private struct NightHero: View {
     let day: SleepDay
     let isToday: Bool
     let need: Double
+    /// Time allowed for falling asleep, already off the recorded night.
+    var allowance: TimeInterval = 0
 
     private let sky = Sky(.night)
 
@@ -123,7 +126,10 @@ private struct NightHero: View {
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(.white.opacity(0.82))
             if let duration = night.duration, !(duration == 0 && night.firstBed == nil) {
-                let progress = need > 0 ? min(1, max(0, duration / (need * 3600))) : 0
+                // The big figure is the night as recorded, so it agrees with the times below it.
+                // The bar and the caption compare sleep with a target that means sleep (3.2).
+                let asleep = night.asleep(allowance: allowance) ?? duration
+                let progress = need > 0 ? min(1, max(0, asleep / (need * 3600))) : 0
                 DurationText(duration, size: 54)
                 VStack(spacing: 6) {
                     Capsule()
@@ -140,7 +146,10 @@ private struct NightHero: View {
                                 .animation(.smooth(duration: 0.9), value: risen)
                         }
                         .accessibilityHidden(true)
-                    Text("of your " + Formatting.duration(need * 3600) + " target")
+                    Text(asleep < duration
+                         ? "about " + Formatting.duration(asleep) + " asleep, of your "
+                            + Formatting.duration(need * 3600) + " target"
+                         : "of your " + Formatting.duration(need * 3600) + " target")
                         .font(.subheadline)
                         .foregroundStyle(.white.opacity(0.82))
                         .multilineTextAlignment(.center)

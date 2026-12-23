@@ -40,7 +40,7 @@ public struct DebtLedger: Sendable, Hashable {
     /// `observedHours` is the median night from `HabitualSchedule`, used only to fill a night
     /// nobody knows, and only with the estimate switched on (SCIENCE.md 3.3).
     public static func compute(days: [SleepDay], today: Date, sleepNeedHours: Double,
-                               calendar: Calendar, estimates: SleepEstimates = .default,
+                               calendar: Calendar, estimates: SleepEstimates = .off,
                                fallAsleepAllowance: TimeInterval = 0,
                                observedHours: Double? = nil) -> DebtLedger {
         let window = DisplayConventions.debtWindowDays
@@ -50,6 +50,14 @@ public struct DebtLedger: Sendable, Hashable {
         let cap = DisplayConventions.debtCapHours(sleepNeedHours: sleepNeedHours)
 
         var entries: [Entry] = []
+        // Only a gap between nights we know is a missing observation. A day before the first one
+        // is simply outside what the app has ever seen, and inventing a night there would extend
+        // the history backwards (SCIENCE.md 3.3).
+        // Both judged on the window the balance covers, not on the whole history given.
+        let inWindow = days.filter { $0.day >= firstDay && $0.day <= lastDay && $0.hasNightData }
+        let firstKnownDay = inWindow.first?.day
+        // And only while the window is mostly measured, so the balance is never mostly guesswork.
+        let mayFill = inWindow.count >= DisplayConventions.debtFillMinimumNights
         var balance = 0.0
         var day = firstDay
         while day <= lastDay {
@@ -60,7 +68,8 @@ public struct DebtLedger: Sendable, Hashable {
                 entries.append(Entry(day: day, sleepHours: sleep, change: next - balance, balanceHours: next,
                                      containsEstimatedSleep: record.containsEstimatedSleep, noSleepDetected: record.noSleepDetected))
                 balance = next
-            } else if estimates.fillUnknownWithObserved, let observed = observedHours, observed > 0 {
+            } else if estimates.fillUnknownWithObserved, mayFill, let observed = observedHours, observed > 0,
+                      let first = firstKnownDay, day > first {
                 // The model already assumes a usual night here (SleepHistory). Leaving the ledger
                 // alone made the two disagree: the curve slept, the debt did not move.
                 let filled = estimates.fillHours(target: sleepNeedHours, observed: observed)

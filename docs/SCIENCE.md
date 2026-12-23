@@ -99,7 +99,7 @@ screen. The rest of the queued work is "M7 — Accuracy first" in
 | Sleep restoration is bounded: rate floored at 0, level kept within 0–2880 units | 4.1.1 | Hursh 2004 Eqs 2–4, which cap the rate above and define a reservoir of 2880 units | Against the literal negative rate: up to 1.5 effectiveness points an hour, and only near a full reservoir | A test that normal sleep never lowers the reservoir; the owner's nights, both settings compared |
 | Grogginess dissipates instantly when the waking restoration rate is zero | 4.1.1 | The limit of Hursh 2004 Eq. 5, and Hursh & Balkin p. A58 on intensity-dependent dissipation | 0 to 5 points at a given minute in the first two hours awake | The owner's check-ins in the hour after waking |
 | Time asleep is 85.7% of the detected interval, anchored at the wake | 3.2 | Boulos 2019, 169 polysomnography studies of 5273 healthy adults | 6 h 45 m to 7 h 10 m asleep for 8 h in bed | Nothing on the phone can judge it; it needs the owner's own report of lying awake, or a wearable |
-| A night with no data is filled with the usual night, not the target | 3.3 | The median of the last 14 days of their own recorded main sleeps | The gap between target and median: nil when they agree, hours when they do not | Nothing can judge a night nobody recorded; a night they later type in replaces it |
+| A gap between recorded nights is filled with the usual night, not the target | 3.3 | The median of the last 14 days of their own recorded main sleeps | The gap between target and median: nil when they agree, hours when they do not | Nothing can judge a night nobody recorded; a night they later type in replaces it |
 | The SAFTE phase stays at 18:00 local time | 4.1.1 | The paper's initial value; the owner keeps regular hours | Nil on a regular schedule; up to about 3 hours of phase after a week of unusual hours | Not judgeable from a regular schedule. Revisited only if recorded nights drift |
 
 None of these reaches the screen yet. The three SAFTE estimates exist so that
@@ -537,11 +537,26 @@ hours of sleep they have never had. The fill should be the best estimate of
 what happened, and under section 1.1 the first rung of the ladder is their own
 data.
 
-**The estimate.** A night with no data is filled with the **median length of
-the main sleeps recorded in the last 14 days**, at the habitual times, and the
-debt ledger fills the same night rather than skipping it. The day stays
-low-confidence in both, and the ledger marks the entry `filledFromUsualNight`
-so the UI can say the balance rests on a guess.
+**The estimate.** A night with no data **between two nights that were
+recorded** is filled with the **median length of the main sleeps recorded in
+the last 14 days**, at the habitual times, and the debt ledger fills the same
+night rather than skipping it. The day stays low-confidence in both, and the
+ledger marks the entry `filledFromUsualNight` so the UI can say the balance
+rests on a guess.
+
+- *Only a gap inside the history.* A day before the first recorded night is
+  not a missing observation: the app was not watching, and filling it would
+  extend the history backwards. Those days keep today's behaviour, the target
+  in the model and nothing in the ledger. Without this the sparse fixture
+  filled nine of fourteen days from five recorded nights, which is a debt made
+  mostly of guesses.
+- *And only while the window is mostly measured.* The fill applies only when at
+  least `DisplayConventions.debtFillMinimumNights` of the fourteen days hold a
+  recorded night. That is a convention, not science: the balance should rest on
+  more measurement than guesswork, and seven of fourteen is the majority that
+  `regularityMinimumDays` and `shortNightMinimumNights` already ask of the same
+  window. Below it, the ledger skips unknown days and the model fills with the
+  target, exactly as before.
 
 - *Why the median and not the mean.* The same reason `HabitualSchedule`
   already takes medians for onset and wake: one 14-hour reading from a phone

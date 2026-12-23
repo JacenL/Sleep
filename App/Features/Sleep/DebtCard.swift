@@ -136,14 +136,16 @@ private struct Contributions: View {
                             Text(Formatting.day(entry.day))
                             if entry.noSleepDetected {
                                 Text("Phone estimated no overnight sleep").font(.caption).foregroundStyle(Palette.secondaryText)
+                            } else if entry.filledFromUsualNight {
+                                Text("No data: filled with your usual night").font(.caption).foregroundStyle(Palette.secondaryText)
                             } else if entry.containsEstimatedSleep {
-                                Text("Includes estimated time in bed").font(.caption).foregroundStyle(Palette.secondaryText)
+                                Text("Sleep estimated from time in bed").font(.caption).foregroundStyle(Palette.secondaryText)
                             }
                         }
                     }
                 }
             } header: { Text("Change in estimated debt") } footer: {
-                Text("Each night compared with your \(Formatting.duration(ledger.sleepNeedHours * 3600)) target. The balance never goes below zero.")
+                Text("Each night compared with your \(Formatting.duration(ledger.sleepNeedHours * 3600)) target. We count 86% of time in bed as sleep, our best estimate from sleep-laboratory studies, so a night counts for less than it lasted. The balance never goes below zero.")
             }
             MethodLink()
         }

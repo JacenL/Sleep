@@ -42,6 +42,9 @@ final class Dashboard {
         let circadianType: IngreCircadianType?
         /// `ManualSleepStore.handChanges` when the log was read. Nil for a snapshot made outside the dashboard.
         var handChanges: Int?
+        /// Time allowed for falling asleep, already off the episodes. Carried so reminders rest
+        /// on the same assumptions as the dashboard.
+        let allowance: TimeInterval
         var recent: [SleepDay] { Array(days.suffix(DisplayConventions.debtWindowDays)) }
         var recorded: [SleepDay] { recent.filter(\.hasNightData) }
 
@@ -55,7 +58,13 @@ final class Dashboard {
             plan = SleepPlan(days: history.days, now: now, calendar: calendar, targetHours: need,
                              allowanceMinutes: allowanceMinutes)
             days = history.days
-            ledger = DebtLedger.compute(days: days, today: now, sleepNeedHours: need, calendar: calendar)
+            // The estimates the owner chose (SCIENCE.md 3.2, 3.3). The allowance they already set
+            // is credited back, so falling asleep is never charged for twice.
+            allowance = TimeInterval(allowanceMinutes * 60)
+            let habitual = HabitualSchedule.from(days: days, through: now, calendar: calendar)
+            ledger = DebtLedger.compute(days: days, today: now, sleepNeedHours: need, calendar: calendar,
+                                        estimates: .live, fallAsleepAllowance: allowance,
+                                        observedHours: habitual.observedHours)
             let yesterday = calendar.date(byAdding: .day, value: -1, to: now)!
             regularity = SleepRegularity.index(days: days, through: yesterday, calendar: calendar)
             shortNights = ShortNightTrend.compute(days: history.bedDays, now: now, calendar: calendar)
@@ -63,7 +72,8 @@ final class Dashboard {
                 forecast = nil
                 return
             }
-            let model = EnergyForecaster(circadianType: circadianType, sleepNeedHours: need, calendar: calendar)
+            let model = EnergyForecaster(circadianType: circadianType, sleepNeedHours: need, calendar: calendar,
+                                         estimates: .live, fallAsleepAllowance: allowance)
             func predict(_ day: Date) -> DayForecast {
                 model.forecast(episodes: history.episodes, noSleepDays: history.noSleepDays,
                                detectedNoSleepDays: history.detectedNoSleepDays, for: day, now: now)

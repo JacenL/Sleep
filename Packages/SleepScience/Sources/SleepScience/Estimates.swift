@@ -54,13 +54,11 @@ public struct Estimate: Sendable, Equatable {
 /// and the three-process model's recovery are all about time asleep. Counting one as the other
 /// overstates sleep by roughly a tenth of every night.
 public struct SleepEstimates: Sendable, Equatable {
-    /// Apply the estimate at all. **False** by default: switching it on changes what the sleep
-    /// duration and the debt on screen mean, so it waits for the owner (SCIENCE.md 3.2).
+    /// Apply the estimate at all. False in `off`, true in `live` (SCIENCE.md 3.2).
     public var applyEfficiency: Bool = false
 
     /// Fill a night with no data with what the person usually sleeps, rather than with their
-    /// sleep target (SCIENCE.md 3.3). **False** by default: it changes the curve and the debt on
-    /// days whose night is unknown, so it waits for the owner.
+    /// sleep target (SCIENCE.md 3.3). False in `off`, true in `live`.
     public var fillUnknownWithObserved: Bool = false
 
     /// Pooled sleep efficiency of healthy adults, as a fraction of time in bed.
@@ -83,10 +81,16 @@ public struct SleepEstimates: Sendable, Equatable {
 
     public init() {}
 
-    public static let `default` = SleepEstimates()
+    /// Nothing estimated: an interval counts as sleep for its whole length, and a night nobody
+    /// knows keeps the sleep target. The parameter default everywhere, so a caller that must not
+    /// estimate says nothing: McCauley's model, which is calibrated in time in bed, and the
+    /// rested reference of section 6, where sleeping the target *is* the definition of rested.
+    public static let off = SleepEstimates()
 
-    /// The estimate switched on, for measuring the difference it makes.
-    public static var applied: SleepEstimates {
+    /// What the app runs with. The owner chose both estimates on 2026-12-22, after seeing what
+    /// each does to the debt (SCIENCE.md 3.2, 3.3). App call sites pass this explicitly, so that
+    /// switching an estimate on stays a visible change here rather than a quiet new default.
+    public static var live: SleepEstimates {
         var estimates = SleepEstimates()
         estimates.applyEfficiency = true
         estimates.fillUnknownWithObserved = true
@@ -158,6 +162,12 @@ public struct SleepEstimates: Sendable, Equatable {
         }
         let naps = day.naps.reduce(0.0) { $0 + $1.asleepDuration }
         return night + naps
+    }
+
+    /// The main sleep of a day as time asleep, for showing beside the recorded night. Naps are
+    /// left out, so it answers "how much of last night was sleep" and nothing else.
+    public func asleepMainSleepSeconds(of day: SleepDay, alreadyTrimmed: TimeInterval = 0) -> TimeInterval {
+        day.mainSleep.reduce(0.0) { $0 + asleepMainSleep($1, alreadyTrimmed: alreadyTrimmed).asleepDuration }
     }
 
     public static let timeAsleep = Estimate(

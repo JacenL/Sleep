@@ -39,6 +39,12 @@ public struct EnergyForecaster: Sendable {
     /// The user's own answer. It replaces the sleep-midpoint heuristic (SCIENCE.md section 4, "Personalising
     /// phase"). The two are never added together: no source supports that.
     public let circadianType: IngreCircadianType?
+    /// Which estimates the forecast rests on (SCIENCE.md 3.2, 3.3). `.off` here keeps every
+    /// research tool reproducing the published behaviour; the app passes `.live`.
+    public var estimates: SleepEstimates = .off
+    /// Time the user allows for falling asleep, already taken off the episodes they are given,
+    /// so the efficiency estimate credits it back instead of charging for it twice.
+    public var fallAsleepAllowance: TimeInterval = 0
 
     public init(model: any AlertnessModel = ThreeProcessModel(), parameters: ThreeProcessParameters = .published,
                 sleepNeedHours: Double = DisplayConventions.defaultSleepNeedHours, calendar: Calendar) {
@@ -51,12 +57,14 @@ public struct EnergyForecaster: Sendable {
 
     /// The app's model for a user who may have answered the morning or evening question.
     public init(circadianType: IngreCircadianType?, sleepNeedHours: Double = DisplayConventions.defaultSleepNeedHours,
-                calendar: Calendar) {
+                calendar: Calendar, estimates: SleepEstimates = .off, fallAsleepAllowance: TimeInterval = 0) {
         parameters = circadianType == nil ? .published : .typeAdjusted
         model = ThreeProcessModel(parameters: parameters)
         self.sleepNeedHours = sleepNeedHours
         self.calendar = calendar
         self.circadianType = circadianType
+        self.estimates = estimates
+        self.fallAsleepAllowance = fallAsleepAllowance
     }
 
     /// `noSleepDays` are days whose night the user marked "I didn't sleep"; `detectedNoSleepDays` were detected.
@@ -72,12 +80,13 @@ public struct EnergyForecaster: Sendable {
         let acrophase = circadianType?.phaseHours ?? schedule.acrophaseHours(parameters: parameters)
         let simulated = days.filter { $0.day >= simulationStart }
         let input = SleepHistory.modelInput(days: simulated, schedule: schedule, sleepNeedHours: sleepNeedHours,
-                                            acrophaseHours: acrophase, calendar: calendar)
+                                            acrophaseHours: acrophase, calendar: calendar,
+                                            estimates: estimates, fallAsleepAllowance: fallAsleepAllowance)
 
         let todayRecord = simulated.last!
         let wake = todayRecord.mainSleep.map(\.end).max()
             ?? SleepHistory.habitualNight(on: today, schedule: schedule, sleepNeedHours: sleepNeedHours,
-                                          calendar: calendar)!.end
+                                          calendar: calendar, estimates: estimates)!.end
         let bedtime = schedule.onset.nextOccurrence(atOrAfter: wake.addingTimeInterval(60), in: calendar)!
 
         let step = DisplayConventions.sampleInterval
@@ -110,8 +119,10 @@ public enum RestedPeak {
         let lastDay = calendar.startOfDay(for: day)
         let nights = (0..<DisplayConventions.referenceSimulationDays).compactMap { offset -> DateInterval? in
             let night = calendar.date(byAdding: .day, value: -offset, to: lastDay)!
+            // `.off`, deliberately: rested means sleeping the target, not sleeping what they
+            // usually do, so no estimate belongs in the reference (SCIENCE.md 3.3).
             return SleepHistory.habitualNight(on: night, schedule: schedule, sleepNeedHours: sleepNeedHours,
-                                              calendar: calendar)
+                                              calendar: calendar, estimates: .off)
         }
         let input = AlertnessInput(sleep: nights, sleepNeedHours: sleepNeedHours, acrophaseHours: acrophaseHours,
                                    calendar: calendar)

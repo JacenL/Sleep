@@ -36,13 +36,15 @@ final class DayDetailModel {
             let settings = environment.settings()
             let need = settings.sleepNeedHours
             let type = settings.circadianType
+            let allowance = Double(settings.fallAsleepMinutes) * 60
             let history = try await environment.combined.history(days: Dashboard.historyDays, endingAt: end, calendar: calendar,
-                fallAsleepAllowance: Double(settings.fallAsleepMinutes) * 60)
+                fallAsleepAllowance: allowance)
             let stored = try environment.manual.stored(onDay: day)
             let (day, calendar) = (day, calendar)
             let result = await Task.detached(priority: .userInitiated) { () -> DayForecast? in
                 guard history.days.suffix(DisplayConventions.debtWindowDays).contains(where: \.hasNightData) else { return nil }
-                return EnergyForecaster(circadianType: type, sleepNeedHours: need, calendar: calendar)
+                return EnergyForecaster(circadianType: type, sleepNeedHours: need, calendar: calendar,
+                                        estimates: .live, fallAsleepAllowance: allowance)
                     .forecast(episodes: history.episodes, noSleepDays: history.noSleepDays,
                               detectedNoSleepDays: history.detectedNoSleepDays, for: day)
             }.value

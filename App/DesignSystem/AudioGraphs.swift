@@ -45,8 +45,11 @@ struct DebtAudioGraph: AXChartDescriptorRepresentable {
 
     func makeChartDescriptor() -> AXChartDescriptor {
         let days = ledger.entries.map { Formatting.day($0.day) }
-        let points = zip(days, ledger.entries).map { day, entry in
-            AXDataPoint(x: day, y: entry.balanceHours, label: entry.sleepHours == nil ? "No night recorded" : nil)
+        let points = zip(days, ledger.entries).map { day, entry -> AXDataPoint in
+            // A filled night is still a night nobody recorded, and VoiceOver says so.
+            let label = entry.sleepHours == nil ? "No night recorded"
+                : entry.filledFromUsualNight ? "No night recorded, filled with your usual night" : nil
+            return AXDataPoint(x: day, y: entry.balanceHours, label: label)
         }
         let y = AXNumericDataAxisDescriptor(title: "Estimated debt",
                                             range: 0...max(1, ledger.entries.map(\.balanceHours).max() ?? 1),

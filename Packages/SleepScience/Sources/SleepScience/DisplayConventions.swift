@@ -12,6 +12,11 @@ public enum DisplayConventions {
     public static let defaultSleepNeedHours: Double = 8
     public static let sleepNeedRangeHours: ClosedRange<Double> = 6...10
 
+    /// Recorded nights the 14-day window must hold before a gap inside it is filled from the
+    /// usual night (SCIENCE.md 3.3). A convention, not science: the balance should rest on more
+    /// measurement than guesswork. It is the majority that `regularityMinimumDays` and
+    /// `shortNightMinimumNights` already ask of the same window.
+    public static let debtFillMinimumNights = 7
     /// Window and minimum number of days with data for the habitual schedule.
     public static let habitualWindowDays = 14
     public static let habitualMinimumDays = 5
