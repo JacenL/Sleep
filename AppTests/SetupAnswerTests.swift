@@ -48,7 +48,7 @@ struct SetupAnswerTests {
         func version(_ type: IngreCircadianType?) -> String {
             AlertnessCheck(date: now, calendar: .current, rating: 3, reading: reading, plan: nil, circadianType: type).modelVersion
         }
-        #expect(version(nil) == "tpm-v1.1")
+        #expect(version(nil) == "tpm-v1.2")
         #expect(version(.morning) != version(nil) && version(.morning) != version(.evening))
     }
 

@@ -61,7 +61,8 @@ final class Dashboard {
             // The estimates the owner chose (SCIENCE.md 3.2, 3.3). The allowance they already set
             // is credited back, so falling asleep is never charged for twice.
             allowance = TimeInterval(allowanceMinutes * 60)
-            let habitual = HabitualSchedule.from(days: days, through: now, calendar: calendar)
+            let habitual = HabitualSchedule.from(days: days, through: now, calendar: calendar,
+                                                 estimates: .live, fallAsleepAllowance: allowance)
             ledger = DebtLedger.compute(days: days, today: now, sleepNeedHours: need, calendar: calendar,
                                         estimates: .live, fallAsleepAllowance: allowance,
                                         observedHours: habitual.observedHours)

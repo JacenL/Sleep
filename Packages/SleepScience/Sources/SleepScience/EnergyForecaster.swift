@@ -19,6 +19,9 @@ public struct DayForecast: Sendable {
     /// Exact pre-fill history behind this waking day, including the warm-up period.
     /// Keep assumed nights distinguishable from automatic zeros and time in bed.
     public var inputDays: [SleepDay]
+    /// What the model was actually given: estimates applied and missing nights filled. A check-in
+    /// samples this same input, so the saved prediction is the curve the person was shown.
+    public var input: AlertnessInput
     /// The whole input history can contain assumptions even when the latest
     /// sample has regained normal confidence after a recorded night.
     public var filledNightCount: Int { inputDays.count { !$0.hasNightData } }
@@ -76,7 +79,8 @@ public struct EnergyForecaster: Sendable {
             ?? simulationStart
         let days = DayAssigner.days(from: episodes, noSleepDays: noSleepDays,
                                    detectedNoSleepDays: detectedNoSleepDays, firstDay: earliest, lastDay: today, calendar: calendar)
-        let schedule = HabitualSchedule.from(days: days, through: today, calendar: calendar)
+        let schedule = HabitualSchedule.from(days: days, through: today, calendar: calendar,
+                                             estimates: estimates, fallAsleepAllowance: fallAsleepAllowance)
         let acrophase = circadianType?.phaseHours ?? schedule.acrophaseHours(parameters: parameters)
         let simulated = days.filter { $0.day >= simulationStart }
         let input = SleepHistory.modelInput(days: simulated, schedule: schedule, sleepNeedHours: sleepNeedHours,
@@ -105,7 +109,7 @@ public struct EnergyForecaster: Sendable {
         return DayForecast(day: today, wake: wake, bedtime: bedtime, curve: curve, events: events,
                            referencePeak: referencePeak,
                            todayPercent: RestedPeak.percent(todayPeak, referencePeak: referencePeak, parameters: parameters),
-                           nowPercent: nowPercent, inputDays: simulated, sleepNeedHours: sleepNeedHours,
+                           nowPercent: nowPercent, inputDays: simulated, input: input, sleepNeedHours: sleepNeedHours,
                            schedule: schedule, circadianType: circadianType, confidence: confidence)
     }
 }

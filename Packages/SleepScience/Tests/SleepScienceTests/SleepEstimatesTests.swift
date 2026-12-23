@@ -303,6 +303,81 @@ import Testing
         #expect(!ledger.entries.contains { $0.filledFromUsualNight })
     }
 
+    /// Tonight isn't a missing night. Filling the days after the last recorded one added a night's
+    /// debt at midnight, before there had been any night to miss.
+    @Test func aNightNotRecordedYetAddsNoDebt() {
+        let known = history(gapOn: -1)
+        let last = known.last!.day
+        let waiting = known + [SleepDay(day: clock.adding(days: 1, to: last)), SleepDay(day: clock.adding(days: 2, to: last))]
+        let today = waiting.last!.day
+        let schedule = HabitualSchedule.from(days: waiting, through: today, calendar: clock.calendar, estimates: .live)
+        let ledger = DebtLedger.compute(days: waiting, today: today, sleepNeedHours: 8, calendar: clock.calendar,
+                                        estimates: .live, observedHours: schedule.observedHours)
+        #expect(!ledger.entries.contains { $0.filledFromUsualNight })
+        #expect(ledger.entries.suffix(2).allSatisfy { $0.sleepHours == nil && $0.change == 0 })
+        // Once a later night is known, the gap before it is a missing night and is filled.
+        let later = Array(waiting.dropLast()) + [history(gapOn: -1, nights: 12).last!]
+        let settled = DebtLedger.compute(days: later, today: today, sleepNeedHours: 8, calendar: clock.calendar,
+                                         estimates: .live, observedHours: schedule.observedHours)
+        #expect(settled.entries.filter { $0.filledFromUsualNight }.map { $0.day } == [clock.adding(days: 1, to: last)])
+    }
+
+    /// With every night alike, a filled one must cost exactly what a recorded one does, in the debt and
+    /// in the model. The model used to be given the whole time in bed, and the debt charged the allowance twice.
+    @Test(arguments: [0.0, 900.0]) func aFilledNightCountsLikeTheNightsAroundIt(allowance: TimeInterval) throws {
+        let whole = history(gapOn: -1), gap = history(gapOn: 5)
+        let today = whole.last!.day
+        let schedule = HabitualSchedule.from(days: gap, through: today, calendar: clock.calendar,
+                                             estimates: .live, fallAsleepAllowance: allowance)
+        func balance(_ days: [SleepDay]) -> Double {
+            DebtLedger.compute(days: days, today: today, sleepNeedHours: 8, calendar: clock.calendar, estimates: .live,
+                               fallAsleepAllowance: allowance, observedHours: schedule.observedHours).balanceHours
+        }
+        #expect(abs(balance(whole) - balance(gap)) < 1e-6)
+        func sleep(_ days: [SleepDay]) -> [DateInterval] {
+            SleepHistory.modelInput(days: days, schedule: schedule, sleepNeedHours: 8, acrophaseHours: 16.8,
+                                    calendar: clock.calendar, estimates: .live, fallAsleepAllowance: allowance).sleep
+        }
+        for (a, b) in zip(sleep(whole), sleep(gap)) { #expect(abs(a.duration - b.duration) < 1) }
+        #expect(sleep(whole).count == sleep(gap).count)
+    }
+
+    /// Typed nights are the person's stated sleep, so the usual night made from them isn't cut either.
+    @Test func aUsualNightMadeOfTypedNightsKeepsItsLength() {
+        let days = history(gapOn: 5).map { day in
+            SleepDay(day: day.day, mainSleep: day.mainSleep.map {
+                SleepEpisode(fragments: $0.fragments, quality: .recorded, origins: [.typed])
+            })
+        }
+        let schedule = HabitualSchedule.from(days: days, through: days.last!.day, calendar: clock.calendar, estimates: .live)
+        #expect(abs((schedule.observedHours ?? 0) - 6) < 1e-9)
+    }
+
+    /// The night is a guess, but the nap was logged. It counts, as it does on every other day.
+    @Test func aNapOnAFilledDayStillCounts() {
+        var days = history(gapOn: 5)
+        let schedule = HabitualSchedule.from(days: days, through: days.last!.day, calendar: clock.calendar, estimates: .live)
+        func balance() -> Double {
+            DebtLedger.compute(days: days, today: days.last!.day, sleepNeedHours: 8, calendar: clock.calendar,
+                               estimates: .live, observedHours: schedule.observedHours).balanceHours
+        }
+        let before = balance()
+        let noon = clock.calendar.date(bySettingHour: 12, minute: 0, second: 0, of: days[5].day)!
+        days[5].naps = [SleepEpisode(fragments: [DateInterval(start: noon, duration: 1800)], quality: .recorded, origins: [.typed])]
+        #expect(abs(before - balance() - 0.5) < 1e-9)
+    }
+
+    /// A check-in saves the prediction the person was looking at, estimates included.
+    @Test(arguments: [IngreCircadianType?.none, .evening]) func aCheckInReadsTheCurveOnScreen(type: IngreCircadianType?) throws {
+        let days = history(gapOn: 5)
+        let forecast = EnergyForecaster(circadianType: type, sleepNeedHours: 8, calendar: clock.calendar,
+                                        estimates: .live, fallAsleepAllowance: 900)
+            .forecast(episodes: days.flatMap(\.episodes), for: days.last!.day)
+        let sample = try #require(forecast.curve.dropFirst(60).first)
+        let reading = try #require(forecast.checkInReading(at: sample.time, calendar: clock.calendar))
+        #expect(abs(reading.predicted - sample.alertness) < 1e-9)
+    }
+
     /// With no history at all there is no usual night, so the target is all there is.
     @Test func withoutAHistoryTheTargetRemains() {
         let estimates = SleepEstimates.live

@@ -26,7 +26,8 @@ final class AlertnessCheck {
         // Keep comparisons within the same history initialization rules.
         // Existing frozen predictions keep their original version.
         // A different answer is a different curve, so its ratings are compared only with each other.
-        modelVersion = "tpm-v1.1" + (circadianType.map { "-" + $0.rawValue } ?? "")
+        // v1.2 predicts with the estimates behind the curve on screen (SCIENCE.md 3.2, 3.3). v1.1 left them out.
+        modelVersion = "tpm-v1.2" + (circadianType.map { "-" + $0.rawValue } ?? "")
         self.rating = rating
         targetHours = reading == nil ? nil : plan?.targetHours
         allowanceMinutes = reading == nil ? nil : plan?.allowanceMinutes

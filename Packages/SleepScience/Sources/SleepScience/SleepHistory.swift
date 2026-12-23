@@ -20,7 +20,8 @@ public enum SleepHistory {
     /// or naps only) get a habitual night alongside any naps, and output from that night until the next recorded
     /// main sleep is marked low-confidence. A night marked "I didn't sleep" is known and is not filled.
     /// `estimates` decides whether a detected interval is fed to the model as sleep or as the
-    /// time asleep estimated from it (SCIENCE.md 3.2). Off by default.
+    /// time asleep estimated from it (SCIENCE.md 3.2). The default is off; the app passes `.live`.
+    /// `schedule` must be made with the same estimates, or a filled night is longer than a recorded one.
     public static func modelInput(days: [SleepDay], schedule: HabitualSchedule, sleepNeedHours: Double,
                                   acrophaseHours: Double, calendar: Calendar,
                                   estimates: SleepEstimates = .off,
@@ -30,15 +31,16 @@ public enum SleepHistory {
         }
         let recorded = IntervalMath.union(episodes.flatMap(\.fragments))
         let recordedNights = days.flatMap(\.mainSleep).sorted { $0.start < $1.start }
-        // The estimated length applies to a gap between nights we know, not to the days before
-        // the first of them, which keep the target as in v1 (SCIENCE.md 3.3).
+        // The estimated length applies from the first night we know. The days before it keep the
+        // target as in v1. Unlike the ledger, the model can't wait for a night that isn't recorded
+        // yet: it has to assume something, and the usual night is the better guess (SCIENCE.md 3.3).
         let firstKnownDay = days.first(where: \.hasNightData)?.day
         let mayFill = days.suffix(DisplayConventions.debtWindowDays)
             .count(where: \.hasNightData) >= DisplayConventions.debtFillMinimumNights
         let filled = days.filter { !$0.hasNightData }.compactMap { day -> DateInterval? in
-            let interior = mayFill && firstKnownDay.map { day.day > $0 } ?? false
+            let afterFirst = mayFill && firstKnownDay.map { day.day > $0 } ?? false
             return habitualNight(on: day.day, schedule: schedule, sleepNeedHours: sleepNeedHours, calendar: calendar,
-                                 estimates: interior ? estimates : .off)
+                                 estimates: afterFirst ? estimates : .off)
         }
         let rangeEnd = days.last.flatMap { calendar.date(byAdding: .day, value: 2, to: $0.day) } ?? .distantFuture
         let lowConfidence = filled.map { night -> DateInterval in

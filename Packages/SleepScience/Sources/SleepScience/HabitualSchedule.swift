@@ -6,7 +6,7 @@ public struct HabitualSchedule: Sendable, Hashable {
     public var onset: ClockTime
     public var wake: ClockTime
     public var midSleep: ClockTime
-    /// Median length of the main sleeps the medians were taken over, in hours; nil with defaults.
+    /// Median time asleep over the same main sleeps, in hours, under the estimates given to `from`; nil with defaults.
     /// This is what the person actually does, which is not their sleep target (SCIENCE.md 3.3).
     public var observedHours: Double?
     /// Number of days the medians were taken over. Zero when defaults are used.
@@ -35,7 +35,11 @@ public struct HabitualSchedule: Sendable, Hashable {
 
     /// Medians over the most recent `DisplayConventions.habitualWindowDays` days with main sleep, among `days`
     /// up to and including `through`. Falls back to the default with fewer than the minimum.
-    public static func from(days: [SleepDay], through: Date, calendar: Calendar) -> HabitualSchedule {
+    /// `estimates` affects `observedHours` only: a filled night has to mean the same thing as the recorded nights
+    /// it stands between, time asleep and not time in bed (SCIENCE.md 3.3). Clock times stay as recorded.
+    public static func from(days: [SleepDay], through: Date, calendar: Calendar,
+                            estimates: SleepEstimates = .off,
+                            fallAsleepAllowance: TimeInterval = 0) -> HabitualSchedule {
         let lastDay = calendar.startOfDay(for: through)
         let mains = days
             .filter { $0.day <= lastDay && !$0.mainSleep.isEmpty }
@@ -49,7 +53,9 @@ public struct HabitualSchedule: Sendable, Hashable {
         let mids = mains.map {
             ClockTime(of: $0.start.addingTimeInterval($0.span.duration / 2), in: calendar)
         }
-        let lengths = mains.map { $0.asleepDuration / 3600 }.sorted()
+        let lengths = mains.map {
+            estimates.asleepMainSleep($0, alreadyTrimmed: fallAsleepAllowance).asleepDuration / 3600
+        }.sorted()
         let middle = lengths.count / 2
         let observed = lengths.count % 2 == 1
             ? lengths[middle]

@@ -106,7 +106,7 @@ public struct SleepEstimates: Sendable, Equatable {
 
     public static let unknownNightFill = Estimate(
         label: "A night with no data is filled with your usual night",
-        restsOn: "The median of the main sleeps recorded in the last 14 days, which is this person's own data rather than their target",
+        restsOn: "The median time asleep over up to 14 of the latest recorded nights, which is this person's own data rather than their target",
         range: "The difference between the target and the median; nothing at all when they coincide, and the whole gap when they do not",
         section: "3.3")
 
