@@ -13,7 +13,7 @@ Start a nap with an optional wake alarm, and the Repeated short nights card in
 Insights. [PROGRESS.md](PROGRESS.md) says what exists, how it was checked, what
 wasn't and why.
 
-**On the iPhone.** `ef9022c` was installed on December 22, over the top of
+**On the iPhone.** `7bb0504` was installed on December 22, over the top of
 `c47dd32`, with the whole accuracy run and the check-ins in it. No stored model
 changed, so no private copy was needed first. The database was copied before and
 after: 11 sleep entries and 60 app-use rows, byte for byte the same start and end
@@ -21,8 +21,10 @@ times, with the backups in `private-sleep/phone/pre-checkins-1222` and
 `post-checkins-1222`.
 
 Two things on that build need the owner. Check-ins switch themselves on at first
-launch, three a day, but prompts are only scheduled while notifications are
-allowed: Settings, Reminders. And the sleep debt now reads about three times what
+launch, three a day, but nothing is sent until iOS is asked, and the phone's own
+preferences show it never has been: no reminder was ever saved there. Settings,
+Reminders now says so and has an "Allow notifications" button, which is the one
+tap that starts the prompts. And the sleep debt now reads about three times what
 it did, because time asleep is estimated from time in bed and a gap between
 recorded nights is filled from the usual night
 ([SCIENCE.md 3.2](SCIENCE.md#32-estimated-time-asleep-2026-12-22) and
