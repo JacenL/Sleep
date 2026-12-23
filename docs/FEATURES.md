@@ -16,7 +16,8 @@ forecast adjustment or permanent Lock Screen display.
 | Next | Fast activity entry, check-in access and opt-in workouts | The same history view can show context without collecting an entire diary. |
 | Then | Start Nap with a finish time, optional system alarm and an optional rest receipt | Adds convenience after a safe way to record actual sleep exists. |
 | Optional | Pin a shortcut, then consider a native Lock Screen control or private Live Activity | A configured shortcut can satisfy the need without another signed target. Add the extension only if it removes friction in device testing. |
-| Defer | Automated nap inference, activity coefficients, a personal optimum, scored habits and push prompts | Inputs or validation are missing. Existing overnight tracking stays as it is. |
+| Next, under accuracy first | Activity effects on the curve, a nap's lift and grogginess, a likely time for a length-only nap, a suggested nap window | Deferred in this file for want of validation. [SCIENCE.md section 1.1](SCIENCE.md#11-how-a-number-is-chosen-accuracy-first) now asks for the best estimate the studies support instead, labelled and ranged. Queued as "M7 — Accuracy first" in [ROADMAP.md](ROADMAP.md). |
+| Still deferred | Automated nap inference from the phone alone, scored habits, push prompts | A still phone by day is a desk as often as a sleeper, so inference would lower accuracy; scores and prompts are design choices the owner didn't ask for. |
 
 ## Entry points
 
@@ -116,8 +117,11 @@ Leave the curve, time and notification threshold alone.
   say “No workouts available for this day. You can log exercise by hand.”
   An actual read error offers retry. Turning it off clears visible results
   and stops queries. It does not change system permission.
-- **Privacy.** Say “Activities don’t change the prediction. Events close
-  together may be unrelated.” Keep manual entries local. Explain the raw
+- **Privacy.** While activities are only a diary, say “Activities don’t change
+  the prediction. Events close together may be unrelated.” When M7 gives one of
+  them an effect on the curve, that sentence becomes untrue for it: replace it
+  for that kind with the estimate's own label and range, and keep it for the
+  kinds that still change nothing. Keep manual entries local. Explain the raw
   Day log export separately from nightly history. Erase removes local
   items and display preferences. It leaves Health and Clock untouched.
 

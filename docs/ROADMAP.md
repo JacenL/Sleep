@@ -22,11 +22,22 @@ The free signing was renewed that day and lasts until about 5:20 PM Eastern on
 The data stays, and nights from the last seven days are filled in from the
 phone's own motion history. To renew it: CLAUDE.md, "On the owner's iPhone".
 
-**Next step.** Check new nights. Copy the phone's database, compare the
-detected start and end with what the owner remembers, and write the result in
-`private-sleep/analysis/NOTES.md`. The first night that can benefit from the
-app-use rule ends on December 19. Ask for their times before they look at the app,
-add them to `private-sleep/analysis/nights.txt` and run `check.sh` there.
+**The rule changed on December 22.** "Published science only" is replaced by
+**accuracy first**: the most accurate number available for the owner — their own
+data, then a published model, then a best estimate from study results — left out
+only where it would be a random guess, and always labelled with its range.
+[SCIENCE.md section 1.1](SCIENCE.md#11-how-a-number-is-chosen-accuracy-first)
+is the method; "M7 — Accuracy first" below is the backlog it creates, in order.
+CLAUDE.md, DESIGN.md and FEATURES.md were brought into line the same day.
+
+**Next step.** M7 item 1, which starts with the nights themselves. Copy the
+phone's database, compare the detected start and end with what the owner
+remembers, and write the result in `private-sleep/analysis/NOTES.md`. The first
+night that can benefit from the app-use rule ends on December 19. Ask for their
+times before they look at the app, add them to
+`private-sleep/analysis/nights.txt` and run `check.sh` there. Those nights are
+both the acceptance test for M2 and the measuring stick for every later change
+to detection, so collect them before changing the rule.
 
 **Codex's last job is finished.** The McCauley check, its job 6, was completed
 here on December 22 ([results](RESEARCH.md#mccauley-results)). `sleep-codex` still
@@ -136,6 +147,9 @@ VoiceOver, and reminders on the phone.
 
 ### Remaining work in priority order
 
+These are the checks that finish M2 and feed every accuracy change; the
+features they judge are "M7 — Accuracy first" below.
+
 1. **Check new nights on the iPhone.** Compare several with independent notes
    and note the first-load time. Two or three nights are a smoke test. Longer
    held-out observations are needed to estimate personal error. Don't tune the
@@ -152,10 +166,12 @@ VoiceOver, and reminders on the phone.
    obligations and whether motion errors shift the median wake. No optimal
    bedtime has been established.
 4. **Compare forecasts.** Check-ins are descriptive. Write down a sampling plan
-   before making any personal claim. Keep the current model until the
-   alternative's units, parameters and worked examples are verified. Compare
-   held-out predictions with ratings and a simple time-of-day baseline. The
-   owner chooses after seeing the results.
+   before making any personal claim. A replacement model still needs its units,
+   parameters and worked examples verified before it takes over the curve;
+   under accuracy first, a component or an estimate may be added to v1 before
+   that happens, labelled, while v1 remains the model behind the scale.
+   Compare held-out predictions with ratings and a simple time-of-day baseline.
+   The owner chooses after seeing the results.
 5. **Check reminders on the phone.** In Settings → Reminders choose Wind down,
    then Save. Compare the listed time with the plan. Change a weekday wake time
    and check that the old prompt goes. Check an open bedtime, quiet hours,
@@ -316,12 +332,69 @@ export, accessibility pass, app icon.
 Done when: a fresh install can be walked from onboarding to a populated
 Energy screen with permissions denied and with permissions granted.
 
+## M7 — Accuracy first
+
+The owner's rule of 2026-12-22, approved as a plan that day: every feature uses
+whatever is most accurate **for them** — their own data, then a published model,
+then a best estimate from study results — and is left out only where a number
+would be a random guess. The method, the labelling duty and the register of
+estimates are [SCIENCE.md section 1.1](SCIENCE.md#11-how-a-number-is-chosen-accuracy-first).
+This milestone is the backlog that rule creates. Work it in order: each item is
+a step that can ship on its own, with tests and the build passing.
+
+Their words: features "should be science backed, but accuracy is most
+important… implemented to the best of current ability", and "waning accuracy
+due to a science focus" is the fault to fix.
+
+| # | Item | What it changes | How it is judged |
+| --- | --- | --- | --- |
+| 1 | **Falling asleep, not lying down** | The largest known error: two laptop evenings started the night about 1 h 40 min and over 2 h 40 min early. More signals, learning from their corrections, and an estimate of time asleep rather than time in bed (SCIENCE.md 3.1) | Error on the held-out nights in `private-sleep/analysis/`. Keep only if it drops |
+| 2 | **Doubtful nights, not zeros** | Where the phone's evidence is weak, a likely night marked uncertain instead of "no sleep detected" | Same nights; count false zeros separately |
+| 3 | **The shape of the day** | Grogginess after waking, morning peak, afternoon dip, evening rise (SCIENCE.md 4.1). Wanted from the start, held back for want of one complete model | Studies behind each zone's size and timing. Check-ins once they exist |
+| 4 | **Repeated short nights keep biting** | v1 levels off after about five; McCauley 2013 is already reproduced beside it (SCIENCE.md 4.2) | Agreement with McCauley's published figures; no new claim about the owner |
+| 5 | **Caffeine, meals, exercise** | A logged item changes the curve by size and time, and the explanation for that time names it and its range | The derivation in SCIENCE.md. Check-ins before and after, once collected |
+| 6 | **Naps** | Lift and grogginess after a nap; a likely time for a length-only nap so it can count; a suggested window | As (3) and (5). A placed nap must never silently become a measurement |
+| 7 | **Sleep need** | Estimated from their own longer, unconstrained nights instead of a fixed 8 h, suggested for them to accept | Their own nights; the owner still has the final say (SCIENCE.md 2) |
+| 8 | **Sleep debt** | Weight recent nights more; one long night stops counting as full repayment (SCIENCE.md 5) | Banks 2010 and Depner 2019 on incomplete recovery |
+| 9 | **Body clock** | Combine their usual times with the morning/evening answer; follow schedule changes and travel sooner | Ingre 2014's phases; their own mid-sleep history |
+| 10 | **The evening** | A personal wind-down window, a suggested bedtime, a caffeine cut-off | The studies behind each, with ranges; never a hormone claim |
+| 11 | **Learning from check-ins** | Ratings gradually adjust the curve's height, timing and dip | Held-out ratings against both unchanged v1 and a clock-only baseline |
+
+**Progress, December 22.** Items 3 and 4 moved. The unified model of
+performance (Ramakrishnan 2016) is implemented and reproduced, which covers the
+fortnight of short nights with published parameters and gives a published
+caffeine term for item 5 (SCIENCE.md 4.3). SAFTE is implemented too, no longer
+held back by its three unsettled rules, which are now labelled estimates in the
+register (SCIENCE.md 4.1.1); its equations give the morning peak, afternoon dip
+and evening peak item 3 wants, reproduced by a second implementation. Neither
+model feeds a number on screen. What they showed: no single model does
+everything — SAFTE has the shape of the day and settles within three days of
+restriction, while McCauley and the unified model keep worsening for a
+fortnight but produce no dip. **That trade is the owner's to make**, and it is
+now a choice between working models rather than a research question.
+
+**Still left out**, because they would lower accuracy: sleep stages scored by
+this app, and alarms timed to sleep cycles. A phone on a nightstand cannot see
+either.
+
+**Standing method for every item.** Keep best estimates in `Estimates.swift`,
+apart from published values, each switchable and registered in SCIENCE.md 1.1.
+Update SCIENCE.md before the code. Judge a tracking change on the owner's own
+nights, never tuning on the nights that judge it. Where their data cannot judge
+a change yet, say so plainly rather than implying it fits them. Ask before
+anything that changes what a number on screen means, or that would send their
+data off the phone.
+
+**Needs the owner.** Four of the plan's questions are unanswered: whether a
+small Mac helper may tell the app when the Mac was last used (it would fix
+laptop evenings but take data off the phone), whether logged activities should
+move the main energy number or sit beside it, whether they will do two or three
+check-ins a day for a fortnight, and whether the app may set their sleep need
+itself or only suggest it.
+
 ## Later (not scheduled)
 
-- v2 alertness model for chronic restriction (SCIENCE.md section 4).
 - Home Screen and Lock Screen widgets; Live Activity for the next event.
-- Evaluate target suggestions only after [independent observations](RESEARCH.md#why-the-nightly-target-stays-user-controlled).
-- Caffeine logging, only with a published pharmacokinetic model.
 - Apple Watch complication.
 
 ## Things only the user can do

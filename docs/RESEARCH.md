@@ -645,7 +645,13 @@ interval or a proposed event duration. Whether a person can perceive
 those differences is unknown. The much larger variation across phase
 assumptions matters more than displaying additional clock precision.
 
-## SAFTE review in progress
+## SAFTE review and implementation
+
+**December 22: implemented, with three labelled estimates.** The review below
+is the record of December 18, when the model was put on hold for the gaps it
+left open. Under the owner's accuracy-first rule those gaps are filled by best
+estimates instead of closing the model out; see "Implemented, December 22, 2026"
+at the end of this section. The review's findings all still stand.
 
 **Step 1 decision (December 18). Hold implementation.** The original
 equations support some numerical checks. The rules for nonpositive sleep
@@ -841,17 +847,87 @@ the minute starting 06:59. The script flags each and continues Eqs. 2–4
 without imposing a floor or clamping the reservoir. It computes inertia
 only for the seventh waking interval, whose boundary intensity is positive.
 Inertia does not feed back into the reservoir. The noon timing is close,
-but the level differs by about 3.2 points. None is a verified reproduction.
-SAFTE remains on hold.
+but the level differs by about 3.2 points. None is a verified reproduction, and
+none became one in December: what changed is that the model now runs with its
+gaps labelled rather than waiting for a reproduction that its sources do not
+allow.
+
+### Implemented, December 22, 2026
+
+**The hold is lifted, by filling the gaps rather than closing them.** The three
+things the primary sources do not settle — nonpositive intensity, inertia at a
+zero rate, and the phase update — are now labelled best estimates under
+[SCIENCE.md section 1.1](SCIENCE.md#11-how-a-number-is-chosen-accuracy-first),
+each with a switch that restores the printed behaviour, each in the register,
+and each derived in [SCIENCE.md 4.1.1](SCIENCE.md#411-the-original-model-as-implemented-and-the-three-gaps).
+`SAFTEModel` runs the original equations; nothing it produces is shown.
+
+**Two independent implementations agree.** The Swift model and
+`check_safte_model.py`, which transcribes equations 1–8 from the paper rather
+than from the code, match on all 48 numbers of the report.
+
+```sh
+swift run --package-path Packages/SleepScience sleep-curve --safte
+swift run --package-path Packages/SleepScience sleep-curve --safte \
+  | python3 -I Packages/SleepScience/Verification/check_safte_model.py
+```
+
+**The zone set, which is why this model was wanted.** On the regular preset the
+model's own equations put turning points where the December 18 hand check put
+them, now through the full simulation rather than a constructed waking interval:
+
+| Preset | Morning peak | Afternoon dip | Evening peak |
+| --- | --- | --- | --- |
+| 8 h from 23:00 | 96.501 at 09:25 | 93.117 at 14:30 | 96.798 at 19:13 |
+| 14 nights of 6 h | 92.182 at 09:28 | 88.853 at 14:28 | 92.775 at 19:15 |
+
+Effectiveness in percent of a rested baseline. The dip is about 3.4 points deep
+on a regular schedule and arrives earlier, and deeper relative to the day, under
+restriction. No other model in this package produces it: the three-process
+model's 12-hour term only flattens the afternoon, and the unified model's
+five-harmonic term has exactly two turning points a day.
+
+**What it does not do: accumulate for weeks.** Noon on each night of the short
+preset, from a settled eight-hour routine into a fortnight of six-hour nights:
+
+| Night | 0 | 1 | 2 | 3 | 4 | 7 | 14 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Effectiveness | 94.792 | 92.170 | 91.150 | 90.754 | 90.599 | 90.507 | 90.501 |
+
+Nine tenths of the 4.3-point fall lands in the first three nights, because the
+reservoir's own feedback balances the nightly loss within about a week's time
+constant. McCauley 2013 and the unified model of performance both keep
+worsening through the second week, which is the behaviour the owner's "short
+nights" card rests on. **A model swap would therefore lose something**: SAFTE
+gives the shape of the day, the other two give the shape of the fortnight.
+Whichever is chosen, that trade is the decision, and it is the owner's.
+
+**What the first estimate is worth, measured.** The difference between the
+bounded form and the printed equations, over a full day and night of each
+preset, sampled every five minutes:
+
+| Preset | Largest difference | Printed form's highest reservoir |
+| --- | ---: | ---: |
+| regular | 0.016 points | 100.014% of capacity |
+| 14 nights of 6 h | 0.000 points | 95.710% |
+| one night missed | 0.016 points | 100.014% |
+| 14 nights from 01:00 | no comparison: the printed equations give no phase rule | — |
+
+So on an ordinary schedule the estimate is worth a sixtieth of a point: it
+exists to keep the equations inside their meaning, not to change predictions.
+The register's range of up to 1.5 points an hour is the worst case for someone
+sleeping at a full reservoir, which these presets never do for long.
 
 ### Still open
 
-Before building, obtain a primary specification for the original model’s
-nonpositive intensity and phase updates, plus the example’s inputs and
-reference output. Recheck the week against that version. Keep effectiveness
-separate from v1 alertness. A threshold of 7 and a prominence of 0.3 on
-the v1 scale have no established equivalent in effectiveness points.
-The comparison and owner choice remain open.
+A primary specification for the original model's nonpositive intensity and
+phase updates would replace two of the three estimates with published rules;
+the estimates say so and can be switched off. The paper's worked examples still
+cannot be reproduced uniquely, because their inputs are unstated, so there is no
+golden test — the bounds checks above stand in place of one. Effectiveness stays
+separate from v1 alertness: a threshold of 7 and a prominence of 0.3 on the v1
+scale have no established equivalent in effectiveness points, so the comparison
+report and the owner's choice of model remain open.
 
 ## Parameter audit
 
@@ -1068,6 +1144,91 @@ parameter set and time-stamped predictions for one protocol, would let
 us retry. I found no correction resolving the discrepancies. No constants
 were imported from later versions.
 
+### Unified model of performance, 2016
+
+**Reproduced, and implemented, December 22, 2026.** This is the successor to the Rajdev 2013
+row above, from the same laboratory, and it answers what blocked that one:
+the later papers print a complete parameter set with standard errors, state
+the phase convention, and add the missing lower bound on the debt term.
+Specified in `docs/SCIENCE.md` section 4.3.
+
+- Sleep and the debt term: ["A unified model of performance: validation of its
+  predictions across different sleep/wake schedules", *Sleep* 2016;39(1):249–262](https://doi.org/10.5665/sleep.5358),
+  equations 1–5b and Table 2.
+- Caffeine: ["A unified model of performance for predicting the effects of sleep
+  and caffeine", *Sleep* 2016;39(10):1827–1841](https://doi.org/10.5665/sleep.6164),
+  equations 1–6b and Table 3, which is the parameter set the app uses. This is
+  the paper already listed under "Caffeine models and dose" below.
+
+What the second paper adds to the first, and why it is the one to follow:
+`L` is held at or above `−0.11U`, so banked sleep cannot drive predicted
+performance arbitrarily far below the rested level. Without that floor the
+earlier study-T1 fit sits at `L0 = −4.96` lapses, below the floor itself.
+
+**Two independent implementations agree.** `UnifiedPerformanceModel` steps
+the states piecewise-analytically, using the closed-form solution of each
+first-order equation across a segment. `check_ump.py` integrates the same
+equations with fourth-order Runge–Kutta and shares no code with the app.
+They agree to three decimals on every number in the report.
+
+```sh
+swift run --package-path Packages/SleepScience sleep-curve --ump
+swift run --package-path Packages/SleepScience sleep-curve --ump \
+  | python3 -I Packages/SleepScience/Verification/check_ump.py
+```
+
+The second command prints `All checks matched the app's report.`
+
+| Preset | At waking | At bedtime | Best | Worst | Debt at waking |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 8 h, 23:00–07:00 | 1.198 | 7.668 at 23:00 | 0.298 at 14:30 | 7.668 | −0.048 |
+| 6 h for a fortnight | 5.470 | 12.420 at 01:00 | 3.795 at 15:30 | 12.420 | +0.175 |
+| One night missed | 9.649 | 13.333 at 23:00 | 7.127 at 16:30 | 13.333 | +0.092 |
+| 8 h, 01:00–09:00 | 0.083 | 9.105 at 01:00 | −0.473 at 14:20 | 9.105 | −0.046 |
+
+Lapses on a 10-minute reaction test, group average, from a settled routine
+of the same schedule. Compare within a row or a column, never across the
+table to a real person: the papers add a per-study constant δ before
+comparing their output with data, which is why the last row's best moment
+is a negative count. The app shows none of these figures.
+
+**Restriction keeps biting, which is the point.** Noon on each day of six
+hours in bed, starting from a settled eight-hour routine:
+
+| Night | 0 | 1 | 2 | 4 | 7 | 10 | 14 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Lapses at noon | 0.578 | 1.302 | 1.788 | 2.564 | 3.382 | 3.915 | 4.348 |
+| With 200 mg at 08:00 | 0.366 | 0.825 | 1.133 | 1.625 | 2.143 | 2.481 | 2.756 |
+
+The seven-day time constant on the debt term is what makes the second week
+still worsen; v1's two-process homeostat has flattened out by about night
+five. That difference is the whole reason for implementing it.
+
+**Caffeine, as a multiplier on predicted lapses.** `gPD` below 1 is an
+improvement. Hours are counted from a swallowed dose:
+
+| Hours | 100 mg | 200 mg | 400 mg | 600 mg |
+| --- | ---: | ---: | ---: | ---: |
+| 0.5 | 0.640 | 0.466 | 0.298 | 0.217 |
+| 1.0 | 0.603 | 0.422 | 0.256 | 0.179 |
+| 2.0 | 0.659 | 0.468 | 0.276 | 0.186 |
+| 4.0 | 0.811 | 0.634 | 0.382 | 0.243 |
+| 8.0 | 0.958 | 0.877 | 0.631 | 0.402 |
+
+The strongest moment of a 200 mg dose is 0.422 at 1.03 hours, matching the
+analytic `ln(ka/kc)/(ka − kc)` to the minute the grid allows. Gum peaks
+sooner, as its faster absorption requires. Doses compound multiplicatively,
+and the same dose helps more after 23 hours awake than after 11, because
+the factor multiplies a larger number.
+
+**What this does not establish.** The doses were capsules and gum, 100–600 mg,
+in young adults under military study conditions; a cup of coffee is an
+unknown dose. Scheduled time in bed is the input, not detected sleep.
+The mean-response-time parameters are implemented and agree between the
+two implementations, but nothing checks them against published output.
+No fit to the owner's data has been attempted, and no mapping from lapses
+to this app's alertness scale exists in either paper.
+
 ## Naps and daily context · December 21, 2026
 
 ### Timing and the limits of a nap timer
@@ -1233,9 +1394,20 @@ point from an interval, and never add workout duration to sleep pressure.
 
 Record caffeine time only. A missing entry can mean an unlogged drink.
 Do not assume dose from a beverage, promise a clearance time or combine two
-models' outputs. Reconsider only with an agreed outcome, usable exposure
-history, a published model reproduced in its original units and independent
-held-out comparison against sleep and clock baselines.
+models' outputs. Four things were named here as what it would take to
+reconsider: an agreed outcome, a usable exposure history, a published model
+reproduced in its original units, and an independent held-out comparison
+against sleep and clock baselines.
+
+**One of the four is now met.** The Ramakrishnan caffeine model was
+reproduced in its own units on December 22, 2026, by two independent
+implementations ([the results](#unified-model-of-performance-2016)).
+The other three stand. The exposure history is the binding one: the model
+takes milligrams and the app records a timestamp, so a dose asked for or
+assumed is the open question, not the mathematics. Under section 1.1 of
+`docs/SCIENCE.md` an assumed dose may now be a labelled best estimate rather
+than a reason to leave the feature out, but it has to be measured against
+held-out nights before it changes a number on screen.
 
 #### Other exposures and the outcome to keep
 

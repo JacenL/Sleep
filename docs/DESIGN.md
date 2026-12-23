@@ -11,6 +11,12 @@
 - **Honest numbers.** Every predicted value is visually distinct from every
   measured value (see "Measured vs predicted"), and every number has a path
   to its definition.
+- **Accurate first, and open about it.** The app shows its best estimate of
+  what is true for this person rather than leaving a number blank for want of
+  one paper (SCIENCE.md section 1.1). The cost of that is a standing duty: an
+  estimate always looks like an estimate and says how sure it is, in one tap
+  and in plain words. Uncertainty is shown calmly — a range or a short
+  sentence, never a warning colour, a badge or a disclaimer banner.
 - **Native.** System components, SF Pro, SF Symbols, standard navigation,
   iOS 26 materials. Keep decorative art separate from the charts.
 
@@ -90,6 +96,14 @@
   one caption says they are all estimates.
 - Low-confidence output (under 14 days of data): a small "Limited data"
   caption on the card. Do not hide the chart.
+- **Three kinds of number, kept apart.** Published (a cited model's own
+  output), estimated (our best estimate under SCIENCE.md section 1.1), and a
+  convention (a drawing or bookkeeping choice). Where a screen shows more than
+  one kind, each says which it is, and "How this is calculated" lists them in
+  those three groups. A part of the curve that comes from an estimate is drawn
+  in the same line, not as a second style — splitting the line would suggest a
+  precision we don't have about where it begins — and the estimate is named in
+  the explanation for that time, with its range.
 
 ## Screens
 
@@ -244,6 +258,10 @@ Nothing here is ever asked for. Someone who never opens it loses nothing.
 - **How this is calculated**: plain-language description of the model,
   the debt ledger, the percentage convention, the limitations, and the
   reference list from SCIENCE.md. Linked from every info button in the app.
+  It opens with what these numbers are — published, our best estimate, or a
+  way of presenting something — and names every best estimate in use with how
+  sure we are, from the register in SCIENCE.md section 1.1. While the register
+  is empty it says so, and it lists what the app deliberately leaves out.
 
 ### Alertness check-in
 
@@ -320,8 +338,10 @@ in the Shortcuts app.
 
 Personalize sleep opens by itself once, on the first launch. After that it
 opens from the empty state or Settings. It is optional and repeatable, and
-shows which of its four steps you are on. Ask only questions that change
-the plan or the forecast and have a source (SCIENCE.md section 4). Choose a usual wake time while the planner learns, or a
+shows which of its four steps you are on. Ask only questions whose answer
+changes the plan or the forecast through a method this app can defend
+(SCIENCE.md sections 1.1 and 4): a published model, the owner's own data, or a
+derived estimate. Choose a usual wake time while the planner learns, or a
 fixed wake time. Add exceptions by weekday. The second page asks whether
 you are a morning or evening person, with "Not sure" as a full answer. The
 third asks how long you sleep when free to, and how long you take to fall
@@ -338,6 +358,10 @@ Notification permission is separate, in Reminders.
 - Sentence case. Plain words. Times in the user's locale format.
 - Durations as "7 h 25 min". Debt as "3 h 10 min", never negative.
 - Predictions always carry "predicted", "likely", or "about".
+- A best estimate says so once, in its own words, with its range within a tap:
+  "our best estimate", "roughly 30 minutes", "studies disagree on how long it
+  lasts". Don't stack hedges — one honest qualifier reads as confidence, three
+  read as an excuse. SCIENCE.md section 10 lists the allowed wording.
 - Notifications name the prediction in the title and explain it in one
   sentence. Avoid unsupported time windows, scores, sleep history and
   sensitive details on the lock screen. Wind-down is a planning prompt.

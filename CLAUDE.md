@@ -31,12 +31,12 @@ debt is the headline sleep number). Two limits on that:
 - **Method, not appearance.** Never copy another app's name, wording, icons,
   colours, illustrations, screen layouts or assets. The visual design is
   this app's own, defined in `docs/DESIGN.md`.
-- **Published science only.** Where a commercial app uses an undisclosed
-  formula (debt weighting, sleep-need estimation, the energy curve), do not
-  imitate it. Use a published, verified model, or a clearly labelled
-  convention, per the rigor rules below. A feature that cannot be grounded
-  is left out or shown with its uncertainty, not approximated to look
-  similar.
+- **Accuracy first** (owner's decision, 2026-12-22, replacing "published
+  science only"). Use whatever is most accurate for the owner, in this order:
+  their own data, a published model, then a best estimate from study results.
+  Leave a feature out only if it would be a random guess. Label every estimate,
+  and write down its reason and likely range. Don't copy a commercial app's
+  undisclosed formula. Comparing results with it is fine.
 
 ## Stack
 
@@ -169,17 +169,24 @@ security cms -D -i <temp folder>/Build/Products/Release-iphoneos/Sleep.app/embed
 
 ## Scientific rigor rules
 
-These exist because the app's whole value is that its numbers are honest.
-A plausible-looking number with no source is worse than no number.
+These exist because the app's whole value is that its numbers are both as
+accurate as they can be and honest about what they are. A number presented as
+more certain than it is, is worse than no number. A feature left out because no
+single paper covers it whole is a lost chance at accuracy: see "accuracy first"
+above and `docs/SCIENCE.md` section 1.1, which says how a number is chosen.
 
-1. **Every constant has a citation.** Model parameters live only in
-   `Parameters.swift`, each with a doc comment naming the paper and the table
-   or equation it came from. A value tagged `UNVERIFIED` in `docs/SCIENCE.md`
+1. **Every constant has a source or a stated reason.** Published parameters live
+   only in `Parameters.swift`, each with a doc comment naming the paper and the
+   table or equation it came from. Best estimates live only in `Estimates.swift`,
+   each with the study results behind it, a likely range and a way to switch it
+   off. Never present one as the other. A value tagged `UNVERIFIED` in `docs/SCIENCE.md`
    was written from memory and must be checked against the primary paper
    before it ships. None has the tag now. If you add a value and cannot access
    its paper, tag it and tell the user; do not silently treat it as confirmed.
-2. **Never invent a formula.** If the spec does not cover a case, stop and
-   ask rather than improvising something reasonable-sounding. Where the app
+2. **Estimate openly, never guess.** Where no published model covers a case,
+   build the best estimate the study results support and write it in
+   `docs/SCIENCE.md` first. If nothing supports even a direction or a rough size,
+   leave it out and say so. Where the app
    needs a display convention that is not science (for example mapping the
    alertness scale to a percentage), it goes in `DisplayConventions.swift`,
    labelled as a convention, and is described as such in the in-app
@@ -188,12 +195,22 @@ A plausible-looking number with no source is worse than no number.
    replaced by a better one without touching the UI.
 4. **Golden tests encode published behaviour**, listed in `docs/SCIENCE.md`.
    If a golden test fails after your change, the change is wrong until shown
-   otherwise; do not loosen the test to make it pass.
-5. **Claims in UI copy are limited** to what `docs/SCIENCE.md` section
+   otherwise; do not loosen the test to make it pass. An estimate gets tests of
+   its own: its direction, its size at stated inputs, and that it stays inside
+   the range written in `docs/SCIENCE.md`.
+5. **Measure an accuracy change before keeping it.** Where the owner's own
+   record can judge a change (night detection above all), compare it with the
+   held-out nights in `private-sleep/analysis/` and keep it only if the error
+   drops. Don't tune on the nights used to judge it. Where their data can't
+   judge it yet (the energy curve, until check-ins exist), say exactly that:
+   the change is justified by the studies behind it, not shown to fit them.
+6. **Claims in UI copy are limited** to what `docs/SCIENCE.md` section
    "What we can claim" allows. Predictions are estimates from group-average
-   models: say "predicted", "estimated", "likely". No medical claims, no
-   diagnosis, no sleep-stage scoring of our own.
-6. **Time is handled with `Date` and `Calendar` only.** No arithmetic on
+   models: say "predicted", "estimated", "likely". An estimate that is not a
+   published model also carries, within one tap, what it rests on and how
+   uncertain it is. No medical claims, no diagnosis, no sleep-stage scoring of
+   our own.
+7. **Time is handled with `Date` and `Calendar` only.** No arithmetic on
    hour-of-day doubles outside the science package's own circadian phase
    maths. Sleep that crosses midnight, DST changes, and time-zone travel all
    need tests. A sleep episode belongs to the day on which it ends.
@@ -349,11 +366,15 @@ required.
 
 ## Working agreement
 
-- Ask before: adding a dependency, changing a model or a parameter, adding a
+- Ask before: adding a dependency, changing a published parameter, adding a
   HealthKit data type, or anything that changes what a number on screen means.
+  The owner approved the accuracy-first programme in `docs/ROADMAP.md`
+  ("M7 — Accuracy first") on 2026-12-22, so the items listed there don't need
+  asking again; a change to what a number means still does, and so does
+  anything that sends their data off the phone.
+- When the owner has to do something by hand, give one step at a time, and
+  don't list the later ones. They asked for this on 2026-11-13.
 - Commit and push only when asked; see "Git and GitHub" above.
 - The owner wants tracking hands-free. Don't add a step they must remember.
-- When the owner has to do something by hand, give one step at a time, and
-  don't list the later ones.
 - When a milestone in `docs/ROADMAP.md` is complete, say what was verified
   and how, and what was not.

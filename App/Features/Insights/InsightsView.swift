@@ -277,6 +277,11 @@ struct MethodLink: View {
     var body: some View {
         NavigationLink {
             CozyList {
+                Section("What these numbers are") {
+                    Text("The aim is the most accurate number we can give you, not only the ones a single study spells out. Each one is of three kinds, and this screen says which: a published model, our own best estimate from study results, or a way of presenting something that isn’t a measurement at all.")
+                    Text("A best estimate is named wherever it appears, with how sure we are about it. Nothing here is a measurement of how alert you are, and none of it is medical or safety advice.")
+                    Text("Today every number below is a published model or a presentation choice. Sleep stages and alarms timed to sleep cycles stay out: a phone on a nightstand can’t see them, so guessing would make the app less accurate, not more.")
+                }
                 Section("Phone estimates") {
                     Text("Stillness and steps suggest when your phone was put down. This method estimates time in bed and hasn’t been validated against a sleep study. Quiet time awake can look like sleep. If there’s enough history but no long still stretch, the app may count zero sleep. Open the night in Sleep to clear an incorrect estimate or add an entry.")
                     Text("Nudges lasting a few seconds are ignored. Sometimes your phone reports movement it can’t name. We treat 15 minutes or more of that without steps as still, because a phone lying in bed often looks that way. That’s our assumption, based on only a few nights.")

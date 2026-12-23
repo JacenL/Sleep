@@ -611,7 +611,8 @@ extension DataLayerUITests {
             }
             app.buttons["How this is calculated"].firstMatch.tap()
             let source = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'McCauley et al.'")).firstMatch
-            for _ in 0..<14 where !source.exists || !source.isHittable { app.swipeUp(velocity: .slow) }
+            // The reference list is at the foot of a long explainer; this is a scroll budget, not a limit on its length.
+            for _ in 0..<22 where !source.exists || !source.isHittable { app.swipeUp(velocity: .slow) }
             XCTAssertTrue(source.exists)
             Thread.sleep(forTimeInterval: 1)
             keepScreenshot(app, named: "short-nights-explained")

@@ -28,12 +28,80 @@ without having read the source. No value carries the tag now (checked
 
 Consequences for the product:
 
-- "Energy" in the UI means **predicted alertness** from a group-average
-  model. It is not measured. It does not know about caffeine, illness,
-  stress, exercise, light exposure, or food.
+- "Energy" in the UI means **predicted alertness**. It is not measured. Today
+  it comes from a group-average model of sleep and the body clock alone, and
+  knows nothing of caffeine, illness, stress, exercise, light or food. Section
+  1.1 says which of those are now to be estimated rather than left out, and on
+  what terms.
 - Sleep debt is shown as an estimate with its definition one tap away.
 - The app never scores sleep stages itself. If HealthKit supplies stages
   from an Apple Watch, they may be displayed, attributed to the source.
+
+## 1.1 How a number is chosen (accuracy first)
+
+The owner's decision of 2026-12-22. **It replaces the earlier rule of
+"published science only"**, which had kept features they wanted — grogginess
+after waking, an afternoon dip, the effect of a large meal — out of the app
+because no one paper covers them whole. The aim is the most accurate number
+available for this one person, stated honestly.
+
+Each number uses the first of these that applies:
+
+1. **The owner's own data.** A time they corrected, a night they recorded, a
+   rating they gave, a parameter fitted to their own history. It beats any
+   group average about them, however well published. Say how much of it the
+   number rests on, because a fit to a few nights is itself uncertain.
+2. **A published model.** Its own equations and parameters, cited to the paper,
+   used in its own units (sections 4, 4.2, 8).
+3. **A best estimate from study results.** Where no model covers the case,
+   build the simplest estimate the published results do support: a direction, a
+   size, when it starts and how long it lasts, each traceable to a measurement
+   in a cited study. Write the derivation and the likely range in this file
+   before writing the code.
+4. **Leave it out.** Only where nothing above gives even a direction and a
+   rough size, so any number would be a random guess. Sleep stages and
+   cycle-timed alarms stay out for this reason: a phone on a nightstand cannot
+   see them, and inventing them would make the app less accurate, not more.
+
+An estimate under (3) is still a real improvement over silence: a dip of
+roughly the right size at roughly the right time is closer to the truth than a
+flat line, as long as the app says which it is.
+
+**What does not change.**
+
+- An estimate is never called a measurement, and the app never claims accuracy
+  for this individual that it has not shown (section 10).
+- Every estimate carries its label in the UI and, within one tap, what it rests
+  on and how uncertain it is: the range from this file, in plain words.
+- No medical, diagnostic, driving or safety advice, whatever the source.
+- Undisclosed commercial formulas are not copied or reverse-engineered.
+  Comparing our results with another app's output is fine, and RISE is the
+  reference used that way for night detection.
+- Where the data allow, an accuracy change is measured before it is kept, with
+  the error on held-out nights, and never tuned on the nights that judge it.
+  Where they don't allow it yet, the app and the docs say the change rests on
+  the studies alone.
+
+**Where each kind of value lives.** Published parameters in `Parameters.swift`,
+with their paper. Best estimates in `Estimates.swift`, each with its derivation,
+its likely range, a switch to turn it off, and an entry in the register below.
+Drawing and bookkeeping choices that are not claims about the world stay in
+`DisplayConventions.swift`. Never present one kind as another.
+
+**Register of best estimates.** Every entry under (3) above appears here with
+the section that derives it, what it rests on, its likely range, and how it is
+judged. An estimate appears here when its code exists, not when it reaches the
+screen. The rest of the queued work is "M7 — Accuracy first" in
+[ROADMAP.md](ROADMAP.md).
+
+| Estimate | Section | Rests on | Likely range | Judged by |
+|---|---|---|---|---|
+| Sleep restoration is bounded: rate floored at 0, level kept within 0–2880 units | 4.1.1 | Hursh 2004 Eqs 2–4, which cap the rate above and define a reservoir of 2880 units | Against the literal negative rate: up to 1.5 effectiveness points an hour, and only near a full reservoir | A test that normal sleep never lowers the reservoir; the owner's nights, both settings compared |
+| Grogginess dissipates instantly when the waking restoration rate is zero | 4.1.1 | The limit of Hursh 2004 Eq. 5, and Hursh & Balkin p. A58 on intensity-dependent dissipation | 0 to 5 points at a given minute in the first two hours awake | The owner's check-ins in the hour after waking |
+| The SAFTE phase stays at 18:00 local time | 4.1.1 | The paper's initial value; the owner keeps regular hours | Nil on a regular schedule; up to about 3 hours of phase after a week of unusual hours | Not judgeable from a regular schedule. Revisited only if recorded nights drift |
+
+None of the three reaches the screen yet: they exist so `SAFTEModel` can run
+and be compared (section 4.1.1).
 
 ## 2. Inputs
 
@@ -335,8 +403,13 @@ using the phone in bed shortens the detected night.
 
 Actual time in bed includes time awake. Counting it as sleep can
 understate debt. Phone estimates may err in either direction. The app
-uses no population correction. The optional fall-asleep allowance comes
-from the user.
+uses no population correction today, and the optional fall-asleep allowance
+comes from the user. Under section 1.1 this is the first thing to improve: the
+owner's own corrections are data about their own sleep onset, and the largest
+known errors of this rule are laptop evenings where the start is hours too
+early. Any correction derived from their nights is a best estimate, carries its
+range, and is kept only if it lowers the error on the held-out nights in
+`private-sleep/analysis/`. See "M7 — Accuracy first" in [ROADMAP.md](ROADMAP.md).
 
 A bedtime logged without a wake-up sets the earliest possible start for the
 detected night (2026-12-17). Motion supplies the wake-up, and can still
@@ -522,13 +595,20 @@ that. "Not sure" keeps v1. The same model and phase set the rested peak.
 - The paper's fifth answer, extreme morning type, had no reported phase.
   We don't offer it. Our wording is our own. The paper printed none.
 
-**Inputs excluded from v1.** Age, caffeine and planned naps. We found no
-published evidence that age improves this model. Published caffeine models
-address several outcomes, including vigilance, subjective fatigue and sleep
-timing. We found no validated way to translate an optional caffeine timestamp
-into a change on this alertness scale. See the
-[model comparison](RESEARCH.md#caffeine-models-and-dose). Only a nap placed
-on the sleep timeline enters the calculation, subject to section 3.
+**Inputs not in v1.** Age, caffeine and planned naps. We found no published
+evidence that age improves this model. Published caffeine models address
+several outcomes, including vigilance, subjective fatigue and sleep timing, and
+none translates a caffeine timestamp into this alertness scale as published.
+See the [model comparison](RESEARCH.md#caffeine-models-and-dose). Only a nap
+placed on the sleep timeline enters the calculation, subject to section 3.
+
+Under section 1.1 these are no longer closed questions. Caffeine, meals and
+exercise are queued as best estimates in "M7 — Accuracy first"
+([ROADMAP.md](ROADMAP.md)): a published model reproduced in its own units and
+then mapped to this scale with the mapping stated, or a size-and-timing
+estimate derived from measured study results, in either case labelled, ranged,
+switchable, and absent from the curve until this file derives it. Age stays
+out while nothing supports a direction for it.
 
 **Known limitation.** Under sustained restriction this model's S settles to
 a new steady state within a few days, whereas laboratory data show deficits
@@ -558,9 +638,21 @@ comparisons only. [See the results](RESEARCH.md#comparing-forecast-assumptions).
 
 The owner wants a daily energy schedule with distinct zones (grogginess,
 morning peak, afternoon dip, evening peak, wind-down), as commercial apps
-show, but only if a published model produces them. v1 does not (see the
-literature note above). The provisional Energy screen uses v1.
-M2b will evaluate SAFTE (Hursh 2004) as a second `AlertnessModel`.
+show. v1 produces none of them on a regular schedule (see the literature note
+above), and the literature says most people really have them, so v1 is the
+inaccurate option here. The provisional Energy screen still uses v1.
+
+Under section 1.1 the zones no longer wait for one model that yields them all.
+In order of preference: a published model that produces a zone (SAFTE, below,
+is the leading candidate, and its own equations give an afternoon dip from
+declining reserves — see the [restricted waking
+calculation](RESEARCH.md#a-check-that-avoids-guessing-the-sleep-rules)); then
+a published component added to v1 in its own units (sleep inertia W is already
+implemented and off, and Ingre 2014 gives its equation); then a best estimate
+of a zone's size and timing from measured study results, labelled and ranged.
+Nothing is drawn in to match another app's screen, and a zone the chosen method
+does not produce is still not shown. "M7 — Accuracy first" in
+[ROADMAP.md](ROADMAP.md) carries this work.
 
 Why SAFTE: it is published with its equations, was developed for the US
 military and validated against laboratory performance data and railroad
@@ -600,10 +692,123 @@ Evaluation procedure:
 5. Report to the user, for a regular schedule: which zones each model
    produces under the section 7 prominence rule, at what times, and where
    the models disagree. The user chooses the model. If SAFTE cannot be
-   verified from accessible sources, say so and keep v1.
+   verified from accessible sources, say so, and fall back to the next step of
+   section 1.1 — published components added to v1, then best estimates for the
+   zones — rather than to v1 unchanged.
 
-Zones are shown only where the chosen model produces them. No zone is
-drawn in to match another app.
+Zones are shown only where the chosen method produces them, each labelled for
+what it is. No zone is drawn in to match another app.
+
+#### 4.1.1 The original model as implemented, and the three gaps
+
+Steps 1 and 2 are done as of 2026-12-22. `SAFTEModel` implements the original
+fixed-capacity equations on a one-minute grid, behind `AlertnessModel`, in its
+own units (percent of a rested baseline). `ThreeProcessModel` is untouched and
+still drives every number on screen.
+
+```
+R(t+1) = R(t) − K·Δt                        awake, K = 0.5 units/min     Eq 1
+R(t+1) = R(t) + SI(t)·Δt                    asleep                       Eq 2
+SI     = 0.0026564·D − 0.55·c,  D = 2880 − R,  capped above at 4.4      Eqs 3–4
+SI     = 0 for the first 5 minutes of every sleep bout                  Eq 4 note
+I(t)   = −5·exp(−0.04·t / SI_wake),  t = 0…120 minutes awake             Eq 5
+c(T)   = cos(2π(T − p)/24) + 0.5·cos(4π(T − p − 3)/24),  p = 18:00       Eq 6
+E(t)   = 100·R/2880 + (7 + 5·D/2880)·c + I                             Eqs 7–8
+```
+
+Hursh et al., *Fatigue Models for Applied Research in Warfighting* (2004),
+checked line by line in
+[RESEARCH.md](RESEARCH.md#safte-review-and-implementation). The revision on p. 7
+(Eq. 10) is **not** implemented: it changes capacity during sleep, raises
+feedback to 0.00312 and lowers the cap to 3.4, and mixing it with the original
+constants would be neither version.
+
+Three things the printed equations do not settle. Each is now a best estimate
+under section 1.1 rather than a reason to leave the model out, each has a
+switch in `Estimates.swift` that restores the literal printed behaviour, and
+each is in the register in section 1.1.
+
+**Gap 1: restoration can come out negative, and the level can pass capacity.**
+Raw `SI` is negative whenever the deficit is small and the oscillator is high —
+at full capacity at 20:00 with the initial phase it is −0.714 units/min — which
+would mean sleep taking units out of the reservoir. The authors print an upper
+cap of 4.4 and no floor, and the prose beside Eq. 4 states a range for `c` of
+±1 that the printed Eq. 6 parameters exceed (the true extrema are ±3√3/4).
+
+*Estimate:* bound restoration at both ends. The rate is floored at 0, so sleep
+never depletes the reservoir, and the level is kept within the 0 to 2880 units
+the paper defines, so it neither exceeds a full reservoir nor passes an empty
+one. *Rests on:* the
+model's own account of sleep as the only restorative process, and the fact
+that the negative region exists only when the reservoir is nearly full, where
+there is nothing left to restore; the authors' own cap shows they bound the
+rate where the linear form runs past its meaning. *Likely range:* the
+alternative is the literal negative rate, so the truth for a full sleeper lies
+between no change and a loss of about 0.7 units/min, 42 units an hour, which is
+1.5 points of effectiveness an hour. It only binds near a full reservoir.
+*Judged by:* a test that a night of normal sleep never lowers the reservoir,
+and by the owner's own nights once they are collected, where the two settings
+can be compared directly.
+
+**Gap 2: sleep inertia divides by zero.** Eq. 5 divides by the restoration rate
+at waking. With gap 1's floor, or with a bout shorter than the five-minute
+delay, that rate can be zero.
+
+*Estimate:* take the limit of the published equation as the rate approaches
+zero from above, which gives the full −5 point penalty at the moment of waking
+and nothing after it. *Rests on:* Eq. 5 itself — the rate appears only in the
+denominator of the exponent, so a lower rate already means faster dissipation,
+and zero is the continuous limit of that. [Hursh and Balkin's response, p. A58](https://asma.kglmeridian.com/downloadpdf/view/journals/asem/75/3%3ASupplement/article-pA57.pdf#page=2)
+describes exactly this shape: a constant initial penalty whose dissipation
+depends on intensity. *Likely range:* between instant dissipation and the full
+120-minute window the equation allows, so at a given minute after waking the
+penalty is between 0 and 5 points. *Judged by:* grogginess is one of the zones
+the owner asked for, so their own check-ins in the first hour after waking are
+the measuring stick; until then the app states that the depth of grogginess is
+an estimate.
+
+**Gap 3: the phase does not move.** The 2004 paper gives an initial phase of
+18:00 and describes adaptation only in words. The exact rule is in neither the
+paper nor the authors' overview; the earlier patent gives a worked midpoint
+algorithm as an example, which the paper never identifies as its own.
+
+*Estimate:* hold the phase fixed at 18:00 in local time, as v1 holds its
+acrophase fixed (section 4). *Rests on:* the paper's own initial value, and on
+the owner's routine, which is neither shift work nor travel. *Likely range:*
+the patent's algorithm moves phase at up to one hour per day for a delay and
+one hour per 1.5 days for an advance, so after a week of unusual hours a moving
+phase could sit up to about 3 hours from a fixed one; for someone sleeping at
+their usual times the difference is nil. *Judged by:* it cannot be judged from
+a regular schedule at all, which is the honest answer — the app says so, and
+the estimate is reconsidered only if the owner's recorded nights drift.
+
+**What is reproduced.** Two independent implementations — `SAFTEModel` in Swift
+and `check_safte_model.py`, which transcribes equations 1–8 from the paper
+rather than from the code — agree on all 48 numbers of the `sleep-curve --safte`
+report ([the results](RESEARCH.md#implemented-december-22-2026)). The report's
+turning points reproduce the December 18 hand check to the minute: 09:25, 14:30
+and 19:13 on a regular schedule, with an afternoon dip about 3.4 points deep.
+
+**What the first estimate is worth, measured.** Over a full day and night of
+each preset the bounded form differs from the printed equations by at most
+0.016 effectiveness points, because an ordinary sleeper is never near a full
+reservoir for long. It keeps the equations inside their meaning; it does not
+move predictions.
+
+**What this model does not do.** Restriction settles within about three days,
+not a fortnight: nine tenths of the fall over fourteen six-hour nights lands in
+the first three, because the reservoir's own feedback balances the nightly loss.
+McCauley 2013 (section 4.2) and the unified model (section 4.3) both keep
+worsening through the second week. So the models carry different strengths —
+SAFTE has the shape of the day, the other two the shape of the fortnight — and
+a swap trades one for the other. That trade is part of the owner's choice in
+step 5, not something to settle quietly in the code.
+
+**What is still not done.** No golden test reproduces a published figure or
+worked example, because the paper's examples do not state their inputs
+([why](RESEARCH.md#can-we-reproduce-the-day-seven-minimum)); the bounds checks
+there are what stands in place of one. Nothing from this model reaches the
+screen, and the choice between models is still the owner's (step 5 above).
 
 **Wind-down is a behavioral reminder.** A [study of 28 young adults](https://pubmed.ncbi.nlm.nih.gov/21188265/)
 found roughly two hours on average between dim-light melatonin onset
@@ -668,6 +873,93 @@ Conventions of this app, not from the paper:
 **Limits to state.** It is a group average from laboratory studies of healthy
 young adults. It ignores the nightly target, morning or evening type, travel,
 caffeine and grogginess after waking. It hasn't been tested on phone estimates.
+
+### 4.3 Sleep debt over weeks and caffeine: the unified model of performance (2016)
+
+A third published model, implemented on 2026-12-22 under section 1.1 because it
+covers two things v1 cannot: performance that keeps worsening through a fortnight
+of short nights, and the effect of a caffeine dose. Nothing on screen uses it yet
+(see "What it is not used for" below).
+
+Sources, both read in full on 2026-12-22:
+
+- Ramakrishnan S, Wesensten NJ, Balkin TJ, Reifman J. A unified model of
+  performance: validation of its predictions across different sleep/wake
+  schedules. *Sleep* 2016;39(1):249–262 (doi 10.5665/sleep.5358) — Table 2,
+  equations 1–5b, and the study T1 fit (p. 254).
+- Ramakrishnan S, Wesensten NJ, Kamimori GH, Moon JE, Balkin TJ, Reifman J. A
+  unified model of performance for predicting the effects of sleep and caffeine.
+  *Sleep* 2016;39(10):1827–1841 (doi 10.5665/sleep.6164) — Table 2, equations
+  1–6b, and Table 3, every parameter with its standard error.
+
+The input is scheduled **time in bed**. The output is group-average performance
+on a 10-minute psychomotor vigilance test, as lapses (responses over 500 ms) or
+mean response time. Higher is worse.
+
+```
+P(t)      = S(t) + κ·C(t)                                        39(1) eq 1
+C(t)      = Σ a_i · sin( i·2π/τ · (t + φ) ),  i = 1…5            39(1) eq 2
+dS/dt     = (U − S)/τw      awake
+          = (L(t) − S)/τs   asleep                               39(1) eq 3
+L(t)      = U · Debt(t),  held at or above −0.11·U              39(1) eq 4; 39(10) eq 5
+dDebt/dt  = (Loss(t) − Debt(t)) / τLA                            39(1) eq 5a
+Loss(t)   = +1 awake,  −2 asleep                                 39(1) eq 5b
+Pc(t)     = P(t) · gPD(t, c)                                     39(10) eq 1
+gPD(t, c) = [ 1 + Mc·(ka/(ka − kc))·(e^(−kc·Δ) − e^(−ka·Δ)) ]⁻¹   39(10) eq 6a
+Mc = M0·c,   kc = k0·e^(−z·c),   Δ = t − t0,  c in grams          39(10) eq 6b
+```
+
+| Symbol | Lapses | Mean RT | Meaning |
+|---|---|---|---|
+| U | 18.4 (0.7) lapses | 497 (31) ms | upper asymptote of S |
+| τw | 40.0 (3.2) h | 23.0 (3.2) h | rise of sleep pressure awake |
+| τs | 2.1 (0.1) h | 4.0 (1.0) h | fall of sleep pressure asleep |
+| S0 | 0.5 (0.7) lapses | 176 (15) ms | starting S |
+| κ | 3.3 (0.3) lapses | 75 (7) ms | circadian amplitude |
+| φ | 2.3 (0.3) h | 2.5 (0.2) h | circadian phase, local clock |
+| τLA | 7.0 (1.7) d | 7.0 (2.6) d | rise and fall of sleep debt |
+| L0 | 0.0 (0.0) lapses | 140 (14) ms | starting lower asymptote |
+| a₁…a₅ | 0.97, 0.22, 0.07, 0.03, 0.001 | same | the five circadian harmonics |
+| M0 | 9.86 (1.80) g⁻¹ | 3.59 (0.66) g⁻¹ | size of a dose's effect |
+| k0 | 0.49 (0.17) h⁻¹ | same | how fast the effect fades |
+| z | 1.63 (1.61) g⁻¹ | same | how a larger dose lengthens it |
+| ka | 2.06 (0.36) h⁻¹ swallowed, 3.21 (0.78) h⁻¹ gum | same | absorption |
+
+All from 39(10) Table 3. Only the lapses column is checked against the papers'
+own figures; the mean-response-time column is implemented and reproduced between
+our two implementations, but nothing yet tests it against published output. The
+earlier fit to study T1 (39(1) p. 254: U 18.35, τw 40.00, τs 2.11, S0 0.00,
+κ 3.26, φ 2.31, τLA 7.00 d, L0 −4.96 lapses) is kept in the code for checking
+only; its L0 sits below the floor the later paper added.
+
+**Starting state.** The papers compute S0 and L0 from the habitual routine rather
+than fitting them freely, so the app iterates one day of the routine until the
+state repeats, exactly as it does for v1 (section 4, "Initial condition").
+
+**What is reproduced.** Two independent implementations — `UnifiedPerformanceModel`
+in Swift, stepping the states piecewise-analytically, and `check_ump.py` in
+Python, integrating them with Runge–Kutta — agree to three decimals on every
+number in the `sleep-curve --ump` report ([the results](RESEARCH.md#unified-model-of-performance-2016)).
+The caffeine factor's strongest moment matches the analytic
+`ln(ka/kc)/(ka − kc)`.
+
+**What it is not used for.** It feeds no number on screen. In particular:
+
+- **There is no published conversion to this app's alertness scale**, any more
+  than for McCauley 2013 (section 4.2). Mapping lapses onto the energy curve
+  would be a convention of ours, and it waits on the owner's decision about
+  whether logged items may move the headline number at all.
+- **The level is not interpretable, only differences within one run.** Both papers
+  add a per-study constant δ to the model's output before comparing it with data.
+  With the published parameters a settled 8 h sleeper is predicted 1.7 lapses at
+  waking and a late-rising 8 h sleeper −0.5, which is not a possible count. Never
+  show a bare figure from this model.
+- **Caffeine doses were capsules and gum, 100–600 mg, in sleep-deprived young
+  adults** (mostly military studies). A cup of coffee is an unknown dose, so any
+  use of this in the app has to carry both that uncertainty and the dose the user
+  chose. The fit also assumes caffeine acts the same way during sleep.
+- Time in bed is the input, travel and shifted phase are excluded, and it says
+  nothing about an individual.
 
 ## 5. Sleep debt
 
@@ -973,16 +1265,28 @@ decimals, unless a paper gives a figure to match.
 Allowed: "predicted", "estimated", "based on your last 14 nights",
 "models of this kind describe the average person; you may differ".
 
+Also allowed, for a best estimate under section 1.1: "our best estimate",
+"roughly", "about an hour", "studies disagree on how long this lasts", "this
+part is an estimate, not a measurement", and a stated range ("somewhere between
+about 20 and 60 minutes"). An estimate may be shown as the app's own working
+number as long as its label and its range are one tap away. Saying how
+uncertain a number is counts as being accurate about it, not as hedging.
+
 Not allowed: diagnosis; "you are impaired"; guidance on driving or other
 safety decisions; claims of accuracy for the individual; "optimal" wake
-times from sleep cycles; anything implying the phone measured alertness.
+times from sleep cycles; anything implying the phone measured alertness;
+and, for an estimate, any wording that hides that it is one, or a range
+narrower than the studies support.
 
 The app carries a persistent "How this is calculated" screen that states
 the model, the debt ledger, the conventions in sections 5–6, the
-limitations in sections 1 and 4, and the references below. It says
-explicitly that grogginess just after waking (sleep inertia) is not part of
-the curve, and that the model does not reproduce an afternoon dip or
-evening high that the user may personally have.
+limitations in sections 1 and 4, and the references below. It also names every
+best estimate in use, from the register in section 1.1, with what it rests on
+and how uncertain it is, and keeps the three kinds of value visibly apart:
+published, estimated, and a drawing or bookkeeping convention. Each part of the
+curve the model leaves out is listed there while it is still left out — today
+grogginess just after waking (sleep inertia), and an afternoon dip or evening
+high the user may personally have.
 
 For repeated short nights (section 4.2): say "predicted" and "for an average
 person", always as a comparison with eight hours a night, and give the model's
