@@ -1229,6 +1229,100 @@ two implementations, but nothing checks them against published output.
 No fit to the owner's data has been attempted, and no mapping from lapses
 to this app's alertness scale exists in either paper.
 
+## Accuracy audit · December 22, 2026
+
+A review of every number the app produces, asking one question of each: is this
+the most accurate value available for this person, and if not, what is it worth?
+Ranked by what each is worth. The owner's own figures are in
+`private-sleep/analysis/NOTES.md`; only the sizes of the effects are here.
+
+| # | What is wrong | What it is worth | State |
+| --- | --- | --- | --- |
+| 1 | The body clock comes from a four-option question and ignores the recorded sleep timing | On a real 11-night history, the two routes put the daily peak **4 h 30 min** apart | Found, measured, **not changed**: no data can settle it yet |
+| 2 | Time in bed is counted as time asleep, against a need that means sleep | About **a tenth of every night**; on a real history the debt more than doubles | [SCIENCE.md 3.2](SCIENCE.md#32-estimated-time-asleep-2026-12-22), built, switched off |
+| 3 | A night with no data: the model assumes a night at target, the ledger assumes nothing | The whole gap between target and usual night, on every day the phone misses | [SCIENCE.md 3.3](SCIENCE.md#33-a-night-nobody-knows-2026-12-22), built, switched off |
+| 4 | Detection misses wakings in the night and can end a night late | One missed waking and one late wake in the four newest nights | Found. Needs a motion export to diagnose |
+| 5 | A whole night can vanish and the debt does not move | One of the four newest nights stored nothing at all | Item 3 covers the debt; the detection half is M7 item 2 |
+| 6 | Sleep need is a fixed default, and it sets the recovery rate as well as the target | Unknown until their own long nights are examined | M7 item 7 |
+| 7 | Grogginess is not in the curve at all, so the day peaks at the moment of waking | Up to 5 effectiveness points in SAFTE's terms, for the first two hours | M7 item 3; SAFTE now supplies a shape |
+
+### 1. The body clock: an answer against a history
+
+The app takes the circadian phase from the rated morning-or-evening question
+when it has one, and only falls back to the mid-sleep heuristic when it does
+not. For a person whose recorded mid-sleep is much later than the average
+member of their rated group, these disagree sharply: on one real history the
+rated type put the daily peak in the early afternoon and the person's own
+recorded timing put it in the early evening, **4 h 30 min apart**. The whole
+four-option question spans only 2 h of phase (14.61 to 16.62 h), so no answer
+available to them could have reached the later figure.
+
+This inverts the ladder in [SCIENCE.md 1.1](SCIENCE.md#11-how-a-number-is-chosen-accuracy-first),
+which puts a person's own data above a group average about them. It is not a
+simple fix, for two reasons.
+
+- **The two numbers are not on one scale.** Ingre's type phases come from
+  model 6d, which drops the 12 h term; the 16.8 h default that the mid-sleep
+  heuristic shifts belongs to the model that keeps it. Adding them, or
+  swapping one for the other, is not a like-for-like change. Comparing the
+  curves they produce is.
+- **The heuristic's 1:1 slope is too strong.** Dim-light melatonin onset
+  against mid-sleep on free days gives r = 0.68 in
+  [one sample](https://epub.ub.uni-muenchen.de/58750/1/Kantermann_Comparing_the_morningness-eveningness_questionnaire.pdf)
+  and r = 0.32 in
+  [another](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC8293076/), with a
+  standardised beta of about 0.51 for mid-sleep as a predictor. Mid-sleep is
+  shaped by what a person chooses to do; the body clock is shaped by period
+  and light. A shift of one hour in mid-sleep is worth less than an hour of
+  phase, and how much less is not settled.
+
+So the honest position is that the app cannot tell which is right for a given
+person, and the way to find out is the one the app already has and has never
+used: check-ins. Rating alertness two or three times a day for a fortnight
+would separate a peak at 14:00 from a peak at 18:30 easily. This is the
+strongest argument for M7 item 11, and it should be put to the owner that way.
+
+### 2. Time in bed is not time asleep
+
+Derived in [SCIENCE.md 3.2](SCIENCE.md#32-estimated-time-asleep-2026-12-22)
+from [Boulos et al. 2019](https://www.thelancet.com/journals/lanres/article/PIIS2213-2600(19)30057-8/fulltext),
+169 polysomnography studies of 5273 healthy adults: pooled sleep efficiency
+85.7% (84.8–86.6), onset latency 15.4 min (14.2–16.7), wake after sleep onset
+48.2 min (43.8–52.6); for 18–34, 89.0%, 14.3 min and 32.1 min.
+
+Three things make this the clearest defect found. The need the app subtracts
+from is stated in sleep, not in time in bed. The error is one-directional, so
+it never averages out. And it is large: a tenth of every night, which is more
+than the whole measured error of the detection rule at the wake end.
+
+What makes it less than certain is the starting point rather than the ratio.
+These are laboratory nights measured from lights out, while the app measures
+a still phone, and the owner's own nights show that boundary landing on both
+sides of getting into bed. The published phone literature puts timing error at
+the same order: a phone-sensor study reported about ±35 min for bedtime and
+±31 min for wake time
+([Toss 'N' Turn](https://users.cs.utah.edu/~wiese/publications/tossnturn.pdf)),
+and a four-app polysomnography comparison found time in bed the one measure
+that agreed, with sleep-wake scoring unreliable
+([Fino et al. 2020](https://onlinelibrary.wiley.com/doi/10.1111/jsr.12935)).
+That is a useful calibration in both directions: it says this app's remaining
+errors are of the same size as the field's, and that no phone method has
+solved the problem it is being asked to solve.
+
+### 4 and 5. What the newest nights showed
+
+The four nights after the last check could not be judged at all: no RISE
+screenshots, no stated times. The Mac's own power log judges three of them and
+costs the owner nothing, since it is already on the machine and `pmset -g log`
+only reads. Of those three, the starts were right — the app-use bound and rule
+2 are working — and the remaining errors had moved elsewhere: one night the
+Mac was in use twice in the middle of a period the app called sleep, and one
+night the wake came at least 26 min late. A fourth night stored nothing at all.
+
+So the failure mode has shifted. The work so far aimed at the start of the
+night and fixed it; what is left is wakings in the night, late wakes, and
+nights that vanish. The private notes hold the times.
+
 ## Naps and daily context · December 21, 2026
 
 ### Timing and the limits of a nap timer

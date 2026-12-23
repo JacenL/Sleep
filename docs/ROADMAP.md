@@ -373,6 +373,19 @@ restriction, while McCauley and the unified model keep worsening for a
 fortnight but produce no dip. **That trade is the owner's to make**, and it is
 now a choice between working models rather than a research question.
 
+**The audit of December 22** went through every number the app produces and
+ranked what is wrong by what it is worth:
+[RESEARCH.md, "Accuracy audit"](RESEARCH.md#accuracy-audit--december-22-2026).
+It reordered this list. Two defects are now built and switched off, waiting on
+the owner, because each changes what a number means: time asleep estimated
+from time in bed (item 1, SCIENCE.md 3.2) and a night with no data filled from
+their usual night rather than their target (item 2, SCIENCE.md 3.3). The
+largest single finding is in item 9, not item 1: the rated morning-or-evening
+question overrides the recorded sleep timing, and on a real history those two
+routes put the daily peak 4 h 30 min apart. Nothing in the app's data can
+settle that, which promotes **item 11** — check-ins are now the only way to
+decide where the owner's best hours actually are.
+
 **Still left out**, because they would lower accuracy: sleep stages scored by
 this app, and alarms timed to sleep cycles. A phone on a nightstand cannot see
 either.

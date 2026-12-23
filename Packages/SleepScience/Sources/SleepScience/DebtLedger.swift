@@ -19,6 +19,9 @@ public struct DebtLedger: Sendable, Hashable {
         public var containsEstimatedSleep: Bool
         /// The detector, rather than a person, recorded zero overnight sleep. Naps still count.
         public var noSleepDetected: Bool = false
+        /// This day's night was unknown and was filled with the person's usual night
+        /// (SCIENCE.md 3.3). The balance it produces is as uncertain as the fill.
+        public var filledFromUsualNight: Bool = false
     }
 
     /// Oldest first, ending with today.
@@ -26,13 +29,20 @@ public struct DebtLedger: Sendable, Hashable {
     public var sleepNeedHours: Double
 
     public var balanceHours: Double { entries.last?.balanceHours ?? 0 }
-    public var daysWithoutData: Int { entries.filter { $0.sleepHours == nil }.count }
+    /// Days whose night nobody knows, whether the ledger left them out or filled them in.
+    public var daysWithoutData: Int { entries.filter { $0.sleepHours == nil || $0.filledFromUsualNight }.count }
     /// Low when any day in the window has no data.
     public var confidence: Confidence { daysWithoutData > 0 ? .low : .normal }
 
     /// The ledger for the window ending on `today`. `days` may cover any range; days outside the window are ignored.
+    /// `estimates` decides whether a detected interval counts as time in bed or as the time asleep estimated from
+    /// it (SCIENCE.md 3.2). It is off by default, so the ledger subtracts time in bed from a need meant as sleep.
+    /// `observedHours` is the median night from `HabitualSchedule`, used only to fill a night
+    /// nobody knows, and only with the estimate switched on (SCIENCE.md 3.3).
     public static func compute(days: [SleepDay], today: Date, sleepNeedHours: Double,
-                               calendar: Calendar) -> DebtLedger {
+                               calendar: Calendar, estimates: SleepEstimates = .default,
+                               fallAsleepAllowance: TimeInterval = 0,
+                               observedHours: Double? = nil) -> DebtLedger {
         let window = DisplayConventions.debtWindowDays
         let lastDay = calendar.startOfDay(for: today)
         let firstDay = calendar.startOfDay(offsetBy: 1 - window, from: lastDay)
@@ -45,10 +55,19 @@ public struct DebtLedger: Sendable, Hashable {
         while day <= lastDay {
             let record = byDay[day]
             if let record, record.hasNightData {
-                let sleep = record.totalSleep / 3600
+                let sleep = estimates.asleepSeconds(of: record, alreadyTrimmed: fallAsleepAllowance) / 3600
                 let next = min(max(balance + (sleepNeedHours - sleep), 0), cap)
                 entries.append(Entry(day: day, sleepHours: sleep, change: next - balance, balanceHours: next,
                                      containsEstimatedSleep: record.containsEstimatedSleep, noSleepDetected: record.noSleepDetected))
+                balance = next
+            } else if estimates.fillUnknownWithObserved, let observed = observedHours, observed > 0 {
+                // The model already assumes a usual night here (SleepHistory). Leaving the ledger
+                // alone made the two disagree: the curve slept, the debt did not move.
+                let filled = estimates.fillHours(target: sleepNeedHours, observed: observed)
+                let slept = estimates.applyEfficiency ? filled * estimates.efficiency : filled
+                let next = min(max(balance + (sleepNeedHours - slept), 0), cap)
+                entries.append(Entry(day: day, sleepHours: slept, change: next - balance, balanceHours: next,
+                                     containsEstimatedSleep: true, filledFromUsualNight: true))
                 balance = next
             } else {
                 entries.append(Entry(day: day, sleepHours: nil, change: 0, balanceHours: balance,

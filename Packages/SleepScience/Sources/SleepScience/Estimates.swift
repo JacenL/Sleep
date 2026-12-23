@@ -47,6 +47,126 @@ public struct Estimate: Sendable, Equatable {
     public var provenance: Provenance { .estimate }
 }
 
+/// The bridge from what the phone records to what every model and the sleep need are about
+/// (docs/SCIENCE.md section 3.2).
+///
+/// Automatic sources record time in bed, or something close to it. Sleep need, the debt ledger
+/// and the three-process model's recovery are all about time asleep. Counting one as the other
+/// overstates sleep by roughly a tenth of every night.
+public struct SleepEstimates: Sendable, Equatable {
+    /// Apply the estimate at all. **False** by default: switching it on changes what the sleep
+    /// duration and the debt on screen mean, so it waits for the owner (SCIENCE.md 3.2).
+    public var applyEfficiency: Bool = false
+
+    /// Fill a night with no data with what the person usually sleeps, rather than with their
+    /// sleep target (SCIENCE.md 3.3). **False** by default: it changes the curve and the debt on
+    /// days whose night is unknown, so it waits for the owner.
+    public var fillUnknownWithObserved: Bool = false
+
+    /// Pooled sleep efficiency of healthy adults, as a fraction of time in bed.
+    /// Boulos et al., Lancet Respir Med 2019;7(6):533–543, Table 2, whole sample:
+    /// 85.7% (95% CI 84.8–86.6), from 147 control groups.
+    public var efficiency: Double = 0.857
+    /// The same table's 18–34 band, 89.0% (88.0–90.0). Not the default: the app does not ask
+    /// the owner's age and has no published reason to (SCIENCE.md 3.2).
+    public static let efficiencyYoungAdults: Double = 0.890
+    /// The confidence interval of the default, for the range the UI must show.
+    public static let efficiencyInterval: ClosedRange<Double> = 0.848...0.866
+
+    /// Pooled sleep onset latency, in seconds. Boulos 2019 Table 3, whole sample:
+    /// 15.4 min (14.2–16.7). Used as a cross-check on `efficiency`, not applied separately,
+    /// and distinct from the owner's own fall-asleep allowance, which is a setting.
+    public static let onsetLatency: TimeInterval = 15.4 * 60
+    /// Pooled wake after sleep onset, in seconds. Boulos 2019 Table 2, whole sample:
+    /// 48.2 min (43.8–52.6).
+    public static let wakeAfterOnset: TimeInterval = 48.2 * 60
+
+    public init() {}
+
+    public static let `default` = SleepEstimates()
+
+    /// The estimate switched on, for measuring the difference it makes.
+    public static var applied: SleepEstimates {
+        var estimates = SleepEstimates()
+        estimates.applyEfficiency = true
+        estimates.fillUnknownWithObserved = true
+        return estimates
+    }
+
+    /// The length to assume for a night with no data: what they usually sleep when the estimate
+    /// is on, otherwise the target (SCIENCE.md 3.3).
+    public func fillHours(target: Double, observed: Double?) -> Double {
+        guard fillUnknownWithObserved, let observed, observed > 0 else { return target }
+        return observed
+    }
+
+    public static let unknownNightFill = Estimate(
+        label: "A night with no data is filled with your usual night",
+        restsOn: "The median of the main sleeps recorded in the last 14 days, which is this person's own data rather than their target",
+        range: "The difference between the target and the median; nothing at all when they coincide, and the whole gap when they do not",
+        section: "3.3")
+
+    /// The part of `interval` estimated to be sleep: its duration times the efficiency, keeping
+    /// the observed wake and moving the onset later (SCIENCE.md 3.2, "Why anchored at wake").
+    /// Returns the interval unchanged while the estimate is off.
+    public func asleep(inBed interval: DateInterval) -> DateInterval {
+        guard applyEfficiency, efficiency > 0, efficiency < 1 else { return interval }
+        return DateInterval(start: interval.end.addingTimeInterval(-interval.duration * efficiency),
+                            end: interval.end)
+    }
+
+    /// The same for a whole history, each interval separately.
+    public func asleep(inBed intervals: [DateInterval]) -> [DateInterval] {
+        intervals.map { asleep(inBed: $0) }
+    }
+
+    /// One episode's fragments trimmed to the estimated time asleep, keeping the observed end.
+    ///
+    /// Applied only to `.estimated` episodes: a typed entry is the user's stated sleep
+    /// (SCIENCE.md section 3, rule 5), and `.recorded` time is already asleep time from a
+    /// wearable. Naps keep their length too — Boulos 2019 pools whole nights, and nothing there
+    /// supports the same ratio for a 20-minute nap.
+    /// `alreadyTrimmed` is the user's own fall-asleep allowance, which `EpisodeMerger` has already
+    /// taken off the start of every phone-only record. That time was still time in bed, so it is
+    /// added back before the ratio is applied and the estimate never charges for it twice. The
+    /// result is never longer than the episode: a generous allowance simply leaves nothing to do.
+    public func asleepMainSleep(_ episode: SleepEpisode, alreadyTrimmed: TimeInterval = 0) -> SleepEpisode {
+        guard applyEfficiency, episode.quality == .estimated, efficiency > 0, efficiency < 1 else {
+            return episode
+        }
+        let inBed = episode.asleepDuration + max(0, alreadyTrimmed)
+        var remaining = min(inBed * efficiency, episode.asleepDuration)
+        var kept: [DateInterval] = []
+        for fragment in episode.fragments.reversed() {
+            if remaining <= 0 { break }
+            if fragment.duration <= remaining {
+                kept.append(fragment)
+                remaining -= fragment.duration
+            } else {
+                kept.append(DateInterval(start: fragment.end.addingTimeInterval(-remaining), end: fragment.end))
+                remaining = 0
+            }
+        }
+        guard !kept.isEmpty else { return episode }
+        return SleepEpisode(fragments: kept.reversed(), quality: episode.quality, origins: episode.origins)
+    }
+
+    /// A day's sleep in seconds with the estimate applied to its main sleep, naps unchanged.
+    public func asleepSeconds(of day: SleepDay, alreadyTrimmed: TimeInterval = 0) -> TimeInterval {
+        let night = day.mainSleep.reduce(0.0) {
+            $0 + asleepMainSleep($1, alreadyTrimmed: alreadyTrimmed).asleepDuration
+        }
+        let naps = day.naps.reduce(0.0) { $0 + $1.asleepDuration }
+        return night + naps
+    }
+
+    public static let timeAsleep = Estimate(
+        label: "Time asleep, estimated from time in bed",
+        restsOn: "Boulos 2019, a meta-analysis of 169 polysomnography studies of 5273 healthy adults, whose pooled sleep efficiency is 85.7%",
+        range: "6 h 45 m to 7 h 10 m asleep for 8 hours in bed",
+        section: "3.2")
+}
+
 /// Estimates that fill the three gaps in the original SAFTE equations
 /// (docs/SCIENCE.md section 4.1.1). Each flag defaults to the estimate; setting it to
 /// `false` runs the printed equations literally, which is how the difference is measured.

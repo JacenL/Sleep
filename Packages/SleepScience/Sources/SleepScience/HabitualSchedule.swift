@@ -6,17 +6,22 @@ public struct HabitualSchedule: Sendable, Hashable {
     public var onset: ClockTime
     public var wake: ClockTime
     public var midSleep: ClockTime
+    /// Median length of the main sleeps the medians were taken over, in hours; nil with defaults.
+    /// This is what the person actually does, which is not their sleep target (SCIENCE.md 3.3).
+    public var observedHours: Double?
     /// Number of days the medians were taken over. Zero when defaults are used.
     public var daysUsed: Int
 
     public var isDefault: Bool { daysUsed == 0 }
     public var confidence: Confidence { isDefault ? .low : .normal }
 
-    public init(onset: ClockTime, wake: ClockTime, midSleep: ClockTime, daysUsed: Int) {
+    public init(onset: ClockTime, wake: ClockTime, midSleep: ClockTime, daysUsed: Int,
+                observedHours: Double? = nil) {
         self.onset = onset
         self.wake = wake
         self.midSleep = midSleep
         self.daysUsed = daysUsed
+        self.observedHours = observedHours
     }
 
     public static let `default`: HabitualSchedule = {
@@ -44,10 +49,15 @@ public struct HabitualSchedule: Sendable, Hashable {
         let mids = mains.map {
             ClockTime(of: $0.start.addingTimeInterval($0.span.duration / 2), in: calendar)
         }
+        let lengths = mains.map { $0.asleepDuration / 3600 }.sorted()
+        let middle = lengths.count / 2
+        let observed = lengths.count % 2 == 1
+            ? lengths[middle]
+            : (lengths[middle - 1] + lengths[middle]) / 2
         return HabitualSchedule(onset: median(onsets, anchor: Self.eveningAnchor),
                                 wake: median(wakes, anchor: Self.wakeAnchor),
                                 midSleep: median(mids, anchor: Self.eveningAnchor),
-                                daysUsed: mains.count)
+                                daysUsed: mains.count, observedHours: observed)
     }
 
     /// Circadian acrophase for this schedule. **Heuristic**, not a measured phase: the default acrophase shifted

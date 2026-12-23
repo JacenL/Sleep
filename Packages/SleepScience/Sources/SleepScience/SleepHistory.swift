@@ -5,21 +5,34 @@ import Foundation
 public enum SleepHistory {
     /// A night of exactly `sleepNeedHours` ending at the habitual wake time on `day`. Used for days with no data
     /// and for the rested reference simulation.
+    /// With `estimates.fillUnknownWithObserved` on, the length is what they usually sleep instead
+    /// of the target (SCIENCE.md 3.3). The rested reference simulation always passes the target,
+    /// since that one is a definition of rested, not a guess about a night.
     public static func habitualNight(on day: Date, schedule: HabitualSchedule, sleepNeedHours: Double,
-                                     calendar: Calendar) -> DateInterval? {
+                                     calendar: Calendar,
+                                     estimates: SleepEstimates = .default) -> DateInterval? {
         guard let wake = schedule.wake.on(day: day, in: calendar) else { return nil }
-        return DateInterval(start: wake.addingTimeInterval(-sleepNeedHours * 3600), end: wake)
+        let hours = estimates.fillHours(target: sleepNeedHours, observed: schedule.observedHours)
+        return DateInterval(start: wake.addingTimeInterval(-hours * 3600), end: wake)
     }
 
     /// Model input for `days`, which must cover the whole simulated range. Days whose night is unknown (no data,
     /// or naps only) get a habitual night alongside any naps, and output from that night until the next recorded
     /// main sleep is marked low-confidence. A night marked "I didn't sleep" is known and is not filled.
+    /// `estimates` decides whether a detected interval is fed to the model as sleep or as the
+    /// time asleep estimated from it (SCIENCE.md 3.2). Off by default.
     public static func modelInput(days: [SleepDay], schedule: HabitualSchedule, sleepNeedHours: Double,
-                                  acrophaseHours: Double, calendar: Calendar) -> AlertnessInput {
-        let recorded = IntervalMath.union(days.flatMap { $0.episodes.flatMap(\.fragments) })
+                                  acrophaseHours: Double, calendar: Calendar,
+                                  estimates: SleepEstimates = .default,
+                                  fallAsleepAllowance: TimeInterval = 0) -> AlertnessInput {
+        let episodes = days.flatMap { day in
+            day.mainSleep.map { estimates.asleepMainSleep($0, alreadyTrimmed: fallAsleepAllowance) } + day.naps
+        }
+        let recorded = IntervalMath.union(episodes.flatMap(\.fragments))
         let recordedNights = days.flatMap(\.mainSleep).sorted { $0.start < $1.start }
         let filled = days.filter { !$0.hasNightData }.compactMap {
-            habitualNight(on: $0.day, schedule: schedule, sleepNeedHours: sleepNeedHours, calendar: calendar)
+            habitualNight(on: $0.day, schedule: schedule, sleepNeedHours: sleepNeedHours, calendar: calendar,
+                          estimates: estimates)
         }
         let rangeEnd = days.last.flatMap { calendar.date(byAdding: .day, value: 2, to: $0.day) } ?? .distantFuture
         let lowConfidence = filled.map { night -> DateInterval in

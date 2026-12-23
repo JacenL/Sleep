@@ -98,10 +98,14 @@ screen. The rest of the queued work is "M7 — Accuracy first" in
 |---|---|---|---|---|
 | Sleep restoration is bounded: rate floored at 0, level kept within 0–2880 units | 4.1.1 | Hursh 2004 Eqs 2–4, which cap the rate above and define a reservoir of 2880 units | Against the literal negative rate: up to 1.5 effectiveness points an hour, and only near a full reservoir | A test that normal sleep never lowers the reservoir; the owner's nights, both settings compared |
 | Grogginess dissipates instantly when the waking restoration rate is zero | 4.1.1 | The limit of Hursh 2004 Eq. 5, and Hursh & Balkin p. A58 on intensity-dependent dissipation | 0 to 5 points at a given minute in the first two hours awake | The owner's check-ins in the hour after waking |
+| Time asleep is 85.7% of the detected interval, anchored at the wake | 3.2 | Boulos 2019, 169 polysomnography studies of 5273 healthy adults | 6 h 45 m to 7 h 10 m asleep for 8 h in bed | Nothing on the phone can judge it; it needs the owner's own report of lying awake, or a wearable |
+| A night with no data is filled with the usual night, not the target | 3.3 | The median of the last 14 days of their own recorded main sleeps | The gap between target and median: nil when they agree, hours when they do not | Nothing can judge a night nobody recorded; a night they later type in replaces it |
 | The SAFTE phase stays at 18:00 local time | 4.1.1 | The paper's initial value; the owner keeps regular hours | Nil on a regular schedule; up to about 3 hours of phase after a week of unusual hours | Not judgeable from a regular schedule. Revisited only if recorded nights drift |
 
-None of the three reaches the screen yet: they exist so `SAFTEModel` can run
-and be compared (section 4.1.1).
+None of these reaches the screen yet. The three SAFTE estimates exist so that
+model can run and be compared (section 4.1.1); the time-asleep estimate is
+switched off until the owner has seen what it does to their own nights
+(section 3.2).
 
 ## 2. Inputs
 
@@ -158,7 +162,9 @@ HealthKit `sleepAnalysis` samples arrive from several sources and overlap.
 3. Join fragments separated by less than 30 min of wake into one episode;
    time asleep is the sum of asleep time, not episode span.
 4. `inBed`-only episodes are marked `quality: .estimated` and counted as
-   sleep without correction. Do not apply a made-up efficiency factor. Show
+   sleep without correction. Never apply an efficiency factor that has no
+   source: section 3.2 derives the one that does, from pooled
+   polysomnography, and it is switched off until the owner decides. Show
    the "estimated" flag in the UI.
 5. Entries the user typed or edited by hand are the user's stated truth and
    override everything else for overlapping time.
@@ -402,9 +408,11 @@ Sleeping in a moving vehicle can look like no sleep, and
 using the phone in bed shortens the detected night.
 
 Actual time in bed includes time awake. Counting it as sleep can
-understate debt. Phone estimates may err in either direction. The app
-uses no population correction today, and the optional fall-asleep allowance
-comes from the user. Under section 1.1 this is the first thing to improve: the
+understate debt. Phone estimates may err in either direction. The optional
+fall-asleep allowance comes from the user and is 0 by default. Section 3.2
+derives the estimate that fills the gap; it is switched off until the owner
+decides, so the app still applies no correction today. Under section 1.1 this
+is the first thing to improve: the
 owner's own corrections are data about their own sleep onset, and the largest
 known errors of this rule are laptop evenings where the start is hours too
 early. Any correction derived from their nights is a best estimate, carries its
@@ -438,6 +446,126 @@ days, are not exported, and go with "Delete all data".
 A bedtime logged by a Shortcuts action and still open after 16 h is closed
 and discarded in favour of motion detection for that night (a display
 convention: a missed wake-up is likelier than a 16 h sleep).
+
+### 3.2 Estimated time asleep (2026-12-22)
+
+**The mismatch.** Every automatic source this app has records time in bed, or
+something close to it (section 3, rule 5a). Everything downstream is about
+time asleep: the sleep need of 7–9 h in Watson 2015 and Hirshkowitz 2015 is
+sleep, the debt ledger subtracts sleep from that need, and the three-process
+model's recovery of S was fitted to sleep, not to lying down. Counting an
+interval of lying still as sleep therefore overstates sleep and understates
+debt, every night, by roughly a tenth of the night. It is the largest
+systematic error in the app, and it was left in place only because the old
+rule forbade an unsourced efficiency factor. Section 1.1 step 3 allows a
+sourced one.
+
+**The source.** Boulos MI, Jairam T, Kendzerska T, Im J, Mekhael A, Murray BJ.
+Normal polysomnography parameters in healthy adults: a systematic review and
+meta-analysis. *Lancet Respir Med* 2019;7(6):533–543 (PII
+S2213-2600(19)30057-8), Tables 2 and 3: 169 studies, 5273 healthy adults,
+random-effects pooled means with 95% confidence intervals.
+
+| Parameter | Whole sample | Age 18–34 |
+|---|---|---|
+| Sleep efficiency | 85.7% (84.8–86.6), k=147 | 89.0% (88.0–90.0), k=65 |
+| Sleep onset latency | 15.4 min (14.2–16.7), k=124 | 14.3 min (12.5–16.1), k=58 |
+| Wake after sleep onset | 48.2 min (43.8–52.6), k=94 | 32.1 min (28.2–36.1), k=42 |
+| Total sleep time | 394.6 min (388.4–400.8) | 410.6 min (404.5–416.6) |
+
+**The estimate.** Time asleep is the detected interval's duration times a
+sleep efficiency of **0.857**, anchored at the observed wake time, so the
+estimated onset moves later and the wake does not move at all.
+
+- *Why the whole sample and not an age band.* The app does not ask the
+  owner's age and has no published reason to (section 4). The two bands
+  differ by 3.3 points of efficiency, 16 minutes on an eight-hour night,
+  which the range below covers.
+- *Why anchored at wake.* The wake end is the one the phone sees most
+  directly — the first movement of the morning — and the errors measured on
+  the owner's own nights are larger at the start than at the end. Putting the
+  estimated wakefulness at the start also matches its two largest components:
+  onset latency, which is at the start by definition, and the fact that wake
+  after sleep onset is concentrated in the second half of the night, where it
+  overlaps the morning the phone already sees.
+- *Why one factor and not onset latency plus wake after sleep onset
+  separately.* Efficiency is the pooled ratio the studies report directly.
+  Adding 15.4 and 48.2 minutes to an eight-hour night gives 86.8%, which is
+  within a point of the pooled 85.7%, so the two routes agree; the ratio
+  needs no assumption about where in the night the waking falls.
+
+**Likely range.** For eight hours in bed the estimate is 6 h 51 m asleep. The
+pooled confidence interval gives 6 h 47 m to 6 h 56 m, and the age bands
+widen that to about 6 h 51 m to 7 h 07 m. Take **6 h 45 m to 7 h 10 m** as
+the honest range: a quarter-hour either side.
+
+**What it rests on, and what it does not.** These are laboratory
+polysomnography nights, where the first night in a sleep laboratory lowers
+efficiency (84.2% first night against 89.3% later), and the owner sleeps at
+home. They are group means, not a measurement of this person. And they are
+measured from lights out, where this app measures from the phone lying still,
+which is not the same boundary: a phone put down after getting into bed makes
+the interval shorter than time in bed, and a phone left still after getting up
+makes it longer. Both were seen in the owner's own nights. So this estimate
+corrects a bias whose size is published but whose starting point is itself
+uncertain by about half an hour (section 3.1).
+
+**How it is judged.** Nothing can judge it from the phone alone — that is the
+honest position, and the app says so. It would take a night measured another
+way: the owner's own report of how long they lay awake, a check-in on waking,
+or a wearable. Until then it rests on the studies, and either setting is a
+claim: applying it claims the published bias, and not applying it claims a
+sleep efficiency of 100%, which no study supports for anyone.
+
+**Switched off by default.** `SleepEstimates.applyEfficiency` is false, so no
+number on screen changes until the owner decides. The work to show them the
+difference on their own nights is M7 item 1.
+
+### 3.3 A night nobody knows (2026-12-22)
+
+**Two answers to the same question.** When a night has no data the model is
+given a night of the **sleep target** at the habitual times (section 4,
+"Nights with no data"), while the debt ledger skips the day and leaves the
+balance where it was. So the curve says they slept and the debt says nothing
+happened, from the same missing night. One of the two has to be wrong.
+
+**The target is not an estimate of behaviour.** The sleep need is what the
+person is aiming for, set in Settings and defaulting to 8 h. What they
+actually do is in their own history. For someone who habitually sleeps six
+hours with a target of eight, filling the gap with eight hours invents two
+hours of sleep they have never had. The fill should be the best estimate of
+what happened, and under section 1.1 the first rung of the ladder is their own
+data.
+
+**The estimate.** A night with no data is filled with the **median length of
+the main sleeps recorded in the last 14 days**, at the habitual times, and the
+debt ledger fills the same night rather than skipping it. The day stays
+low-confidence in both, and the ledger marks the entry `filledFromUsualNight`
+so the UI can say the balance rests on a guess.
+
+- *Why the median and not the mean.* The same reason `HabitualSchedule`
+  already takes medians for onset and wake: one 14-hour reading from a phone
+  left on a desk should not move the usual night.
+- *Why the last 14 days.* It is the window the habitual schedule already uses,
+  and the one the debt ledger covers.
+- *Where the target still rules.* The rested reference simulation in section 6
+  keeps using the target, because "rested" is defined as sleeping the target,
+  not as sleeping what they usually do.
+
+**Likely range.** The whole difference between the target and the median
+night: nothing when they coincide, and hours when they do not. For the owner
+today the median night is 8.26 h in bed against a target of 8 h, so the fill
+changes little; for a user who habitually sleeps short, it is the difference
+between a debt that grows while the phone misses nights and one that does not.
+
+**How it is judged.** On the days the fill covers, nothing can judge it —
+that is what "no data" means. It is judged indirectly: the fill should make
+the days around a gap continuous rather than stepped, and a night the owner
+later types in replaces it outright.
+
+**Switched off by default.** `SleepEstimates.fillUnknownWithObserved` is
+false, so the ledger still skips unknown nights and the model still fills with
+the target, until the owner decides.
 
 ## 4. Alertness model (v1): Three-Process Model
 
