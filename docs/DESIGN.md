@@ -178,8 +178,8 @@ sleep anywhere in the app.
      the nights shown. Scale by elapsed time, including on short and long
      days. A shaded band marks the usual night. A detected no-sleep night
      says so and looks different from a night with no data.
-   - **Month**: a ring per day, full at or above the target, with the
-     duration beneath. Go back through any past month. Month and Timeline
+   - **Month**: a ring per day, full when naps and estimated time asleep
+     reach the target, with the recorded duration beneath. Go back through any past month. Month and Timeline
      round to the same nearest minute. No data is an empty outline.
    - **Blanket**: every night as one knitted row, newest at the top, for up
      to a year. The shape is when, the yarn is how long (SCIENCE.md section
@@ -260,8 +260,8 @@ Nothing here is ever asked for. Someone who never opens it loses nothing.
   reference list from SCIENCE.md. Linked from every info button in the app.
   It opens with what these numbers are — published, our best estimate, or a
   way of presenting something — and names every best estimate in use with how
-  sure we are, from the register in SCIENCE.md section 1.1. While the register
-  is empty it says so, and it lists what the app deliberately leaves out.
+  sure we are, from the register in SCIENCE.md section 1.1. It also lists what
+  the app deliberately leaves out.
 
 ### Alertness check-in
 

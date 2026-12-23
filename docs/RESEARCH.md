@@ -105,8 +105,11 @@ check equivalence to an explicit regular baseline night before the
 skipped night, both before and after an afternoon nap. They also check
 23 and 25 elapsed waking hours across the New York clock changes and
 agreement among the curve, live reading and check-in. New check-ins
-use the implementation identifier `tpm-v1.1`. Saved `tpm-v1` values
-are preserved and a comparison cannot span the two versions.
+use the implementation identifier `tpm-v1.2`, which predicts with the
+estimates behind the curve on screen (SCIENCE.md 3.2 and 3.3). `tpm-v1.1`
+left them out, so a rating saved by the December 22 build is paired with a
+different curve from the one shown. Saved `tpm-v1` and `tpm-v1.1` values are
+preserved and a comparison cannot span versions.
 The parameters, equations and six sensitivity cases below are unchanged.
 
 ### Sensitivity to the input
@@ -1239,7 +1242,7 @@ Ranked by what each is worth. The owner's own figures are in
 | # | What is wrong | What it is worth | State |
 | --- | --- | --- | --- |
 | 1 | The body clock comes from a four-option question and ignores the recorded sleep timing | On a real 11-night history, the two routes put the daily peak **4 h 30 min** apart | Found, measured, **not changed**: no data can settle it yet |
-| 2 | Time in bed is counted as time asleep, against a need that means sleep | About **a tenth of every night**; on a real history the debt more than doubles | [SCIENCE.md 3.2](SCIENCE.md#32-estimated-time-asleep-2026-12-22). **Fixed**: the owner switched it on |
+| 2 | Time in bed is counted as time asleep, against a need that means sleep | About **a seventh of the time in bed, every night**; on a real history the debt more than doubles | [SCIENCE.md 3.2](SCIENCE.md#32-estimated-time-asleep-2026-12-22). **Fixed**: the owner switched it on |
 | 3 | A night with no data: the model assumes a night at target, the ledger assumes nothing | The whole gap between target and usual night, on every day the phone misses | [SCIENCE.md 3.3](SCIENCE.md#33-a-night-nobody-knows-2026-12-22). **Fixed**: the owner switched it on |
 | 4 | Detection misses wakings in the night and can end a night late | One missed waking and one late wake in the four newest nights | Found. Needs a motion export to diagnose |
 | 5 | A whole night can vanish and the debt does not move | One of the four newest nights stored nothing at all | Item 3 covers the debt; the detection half is M7 item 2 |
@@ -1297,7 +1300,7 @@ McCauley's model still reproduce published behaviour exactly.
 
 Three things make this the clearest defect found. The need the app subtracts
 from is stated in sleep, not in time in bed. The error is one-directional, so
-it never averages out. And it is large: a tenth of every night, which is more
+it never averages out. And it is large: a seventh of every night, which is more
 than the whole measured error of the detection rule at the wake end.
 
 What makes it less than certain is the starting point rather than the ratio.

@@ -99,13 +99,12 @@ screen. The rest of the queued work is "M7 — Accuracy first" in
 | Sleep restoration is bounded: rate floored at 0, level kept within 0–2880 units | 4.1.1 | Hursh 2004 Eqs 2–4, which cap the rate above and define a reservoir of 2880 units | Against the literal negative rate: up to 1.5 effectiveness points an hour, and only near a full reservoir | A test that normal sleep never lowers the reservoir; the owner's nights, both settings compared |
 | Grogginess dissipates instantly when the waking restoration rate is zero | 4.1.1 | The limit of Hursh 2004 Eq. 5, and Hursh & Balkin p. A58 on intensity-dependent dissipation | 0 to 5 points at a given minute in the first two hours awake | The owner's check-ins in the hour after waking |
 | Time asleep is 85.7% of the detected interval, anchored at the wake | 3.2 | Boulos 2019, 169 polysomnography studies of 5273 healthy adults | 6 h 45 m to 7 h 10 m asleep for 8 h in bed | Nothing on the phone can judge it; it needs the owner's own report of lying awake, or a wearable |
-| A gap between recorded nights is filled with the usual night, not the target | 3.3 | The median of the last 14 days of their own recorded main sleeps | The gap between target and median: nil when they agree, hours when they do not | Nothing can judge a night nobody recorded; a night they later type in replaces it |
+| A gap between recorded nights is filled with the usual night, not the target | 3.3 | The median time asleep over up to 14 of their latest recorded nights | The gap between target and median: nil when they agree, hours when they do not | Nothing can judge a night nobody recorded; a night they later type in replaces it |
 | The SAFTE phase stays at 18:00 local time | 4.1.1 | The paper's initial value; the owner keeps regular hours | Nil on a regular schedule; up to about 3 hours of phase after a week of unusual hours | Not judgeable from a regular schedule. Revisited only if recorded nights drift |
 
-None of these reaches the screen yet. The three SAFTE estimates exist so that
-model can run and be compared (section 4.1.1); the time-asleep estimate is
-switched off until the owner has seen what it does to their own nights
-(section 3.2).
+The two sleep estimates (sections 3.2 and 3.3) are on in the app: the owner
+chose both on 2026-12-22. The three SAFTE estimates don't reach the screen. They
+exist so that model can run and be compared (section 4.1.1).
 
 ## 2. Inputs
 
@@ -161,17 +160,17 @@ HealthKit `sleepAnalysis` samples arrive from several sources and overlap.
 2. Union overlapping asleep intervals; subtract `awake` samples.
 3. Join fragments separated by less than 30 min of wake into one episode;
    time asleep is the sum of asleep time, not episode span.
-4. `inBed`-only episodes are marked `quality: .estimated` and counted as
-   sleep without correction. Never apply an efficiency factor that has no
+4. `inBed`-only episodes are marked `quality: .estimated` and keep their
+   whole length here. Never apply an efficiency factor that has no
    source: section 3.2 derives the one that does, from pooled
-   polysomnography, and it is switched off until the owner decides. Show
-   the "estimated" flag in the UI.
+   polysomnography, and the app applies it when it reads the nights, not
+   here. Show the "estimated" flag in the UI.
 5. Entries the user typed or edited by hand are the user's stated truth and
    override everything else for overlapping time.
 5a. The owner has no wearable, so most nights come from two phone-only
    sources (section 3.1). Both record **time in bed, not time asleep**. They
-   are treated exactly like `inBed`: `quality: .estimated`, counted as sleep
-   without correction, used only where no `asleep*` samples exist, and
+   are treated exactly like `inBed`: `quality: .estimated`, turned into time
+   asleep by section 3.2 and not here, used only where no `asleep*` samples exist, and
    preferred over HealthKit `inBed` for the same time. If the user edits one,
    it becomes a hand entry under rule 5.
 6. An episode belongs to the calendar day (user's current time zone) in
@@ -195,8 +194,8 @@ HealthKit `sleepAnalysis` samples arrive from several sources and overlap.
    (no main sleep, no rule-7 marker) does not know its night. The night is
    treated as missing: the model gets a filled habitual night plus the
    naps, output is low-confidence until the next recorded main sleep
-   begins, the debt ledger skips the day, and the regularity index skips
-   it. A still phone during the day cannot establish a nap.
+   begins, the debt ledger skips the day unless section 3.3 fills it, and
+   the regularity index skips it. A still phone during the day cannot establish a nap.
 
    **Quick entry.** Manual nap entry accepts minutes and a wake time. A duration with no time stays in the
    local journal, outside sleep, debt, regularity and energy. A quick entry
@@ -410,9 +409,8 @@ using the phone in bed shortens the detected night.
 Actual time in bed includes time awake. Counting it as sleep can
 understate debt. Phone estimates may err in either direction. The optional
 fall-asleep allowance comes from the user and is 0 by default. Section 3.2
-derives the estimate that fills the gap; it is switched off until the owner
-decides, so the app still applies no correction today. Under section 1.1 this
-is the first thing to improve: the
+derives the estimate that fills the gap, and the app applies it. The next
+improvement under section 1.1 is the detected start itself: the
 owner's own corrections are data about their own sleep onset, and the largest
 known errors of this rule are laptop evenings where the start is hours too
 early. Any correction derived from their nights is a best estimate, carries its
@@ -455,8 +453,8 @@ time asleep: the sleep need of 7–9 h in Watson 2015 and Hirshkowitz 2015 is
 sleep, the debt ledger subtracts sleep from that need, and the three-process
 model's recovery of S was fitted to sleep, not to lying down. Counting an
 interval of lying still as sleep therefore overstates sleep and understates
-debt, every night, by roughly a tenth of the night. It is the largest
-systematic error in the app, and it was left in place only because the old
+debt, every night, by roughly a seventh of the time in bed. It was the largest
+systematic error in the app, and it was left in place until then only because the old
 rule forbade an unsourced efficiency factor. Section 1.1 step 3 allows a
 sourced one.
 
@@ -517,17 +515,17 @@ or a wearable. Until then it rests on the studies, and either setting is a
 claim: applying it claims the published bias, and not applying it claims a
 sleep efficiency of 100%, which no study supports for anyone.
 
-**Switched off by default.** `SleepEstimates.applyEfficiency` is false, so no
-number on screen changes until the owner decides. The work to show them the
-difference on their own nights is M7 item 1.
+**On in the app since 2026-12-22**, the owner's choice after seeing what it does
+to their own nights. `SleepEstimates.live` sets `applyEfficiency`, and the app
+passes it. The package default stays `.off`, so a caller has to ask for it.
 
 ### 3.3 A night nobody knows (2026-12-22)
 
-**Two answers to the same question.** When a night has no data the model is
-given a night of the **sleep target** at the habitual times (section 4,
-"Nights with no data"), while the debt ledger skips the day and leaves the
-balance where it was. So the curve says they slept and the debt says nothing
-happened, from the same missing night. One of the two has to be wrong.
+**Two answers to the same question.** Until 2026-12-22, a night with no data
+gave the model a night of the **sleep target** at the habitual times, while the
+debt ledger skipped the day and left the balance where it was. So the curve said
+they slept and the debt said nothing happened, from the same missing night. One
+of the two had to be wrong.
 
 **The target is not an estimate of behaviour.** The sleep need is what the
 person is aiming for, set in Settings and defaulting to 8 h. What they
@@ -538,11 +536,13 @@ what happened, and under section 1.1 the first rung of the ladder is their own
 data.
 
 **The estimate.** A night with no data **between two nights that were
-recorded** is filled with the **median length of the main sleeps recorded in
-the last 14 days**, at the habitual times, and the debt ledger fills the same
-night rather than skipping it. The day stays low-confidence in both, and the
-ledger marks the entry `filledFromUsualNight` so the UI can say the balance
-rests on a guess.
+recorded** is filled with the **median time asleep over up to 14 of the latest
+recorded nights**, ending at the habitual wake, and the debt ledger fills the same
+night rather than skipping it. Time asleep means after section 3.2, so a filled
+night counts for exactly what a recorded night of the usual length does, in the
+model and in the debt. Naps logged that day are added, as on any other day. The
+day stays low-confidence in both, and the ledger marks the entry
+`filledFromUsualNight` so the UI can say the balance rests on a guess.
 
 - *Only a gap inside the history.* A day before the first recorded night is
   not a missing observation: the app was not watching, and filling it would
@@ -550,6 +550,10 @@ rests on a guess.
   in the model and nothing in the ledger. Without this the sparse fixture
   filled nine of fourteen days from five recorded nights, which is a debt made
   mostly of guesses.
+- *The debt waits for a later night.* A day after the last recorded night may be
+  a night still to come. The ledger skips it until a later night is recorded. The
+  model can't wait, because it needs some sleep to run on, so it assumes the usual
+  night there too.
 - *And only while the window is mostly measured.* The fill applies only when at
   least `DisplayConventions.debtFillMinimumNights` of the fourteen days hold a
   recorded night. That is a convention, not science: the balance should rest on
@@ -557,30 +561,33 @@ rests on a guess.
   `regularityMinimumDays` and `shortNightMinimumNights` already ask of the same
   window. Below it, the ledger skips unknown days and the model fills with the
   target, exactly as before.
-
 - *Why the median and not the mean.* The same reason `HabitualSchedule`
   already takes medians for onset and wake: one 14-hour reading from a phone
   left on a desk should not move the usual night.
-- *Why the last 14 days.* It is the window the habitual schedule already uses,
-  and the one the debt ledger covers.
+- *Why up to 14 nights.* It is what the habitual schedule already uses
+  (section 2).
 - *Where the target still rules.* The rested reference simulation in section 6
   keeps using the target, because "rested" is defined as sleeping the target,
   not as sleeping what they usually do.
 
 **Likely range.** The whole difference between the target and the median
-night: nothing when they coincide, and hours when they do not. For the owner
-today the median night is 8.26 h in bed against a target of 8 h, so the fill
-changes little; for a user who habitually sleeps short, it is the difference
-between a debt that grows while the phone misses nights and one that does not.
+night: nothing when they coincide, and hours when they do not. For a user who
+habitually sleeps short, it is the difference between a debt that grows while the phone misses nights and one that does not.
+
+**Corrected 2026-12-23.** The first version, installed on December 22, differed
+from this section in four ways. The ledger also filled days after the last
+recorded night, so a night's debt appeared at midnight. The model was given the
+usual time in bed rather than time asleep. The ledger charged the fall-asleep
+allowance twice on a filled night. And it left out that day's naps.
 
 **How it is judged.** On the days the fill covers, nothing can judge it —
 that is what "no data" means. It is judged indirectly: the fill should make
 the days around a gap continuous rather than stepped, and a night the owner
 later types in replaces it outright.
 
-**Switched off by default.** `SleepEstimates.fillUnknownWithObserved` is
-false, so the ledger still skips unknown nights and the model still fills with
-the target, until the owner decides.
+**On in the app since 2026-12-22**, the owner's choice, through
+`SleepEstimates.live`. The package default stays `.off`, where the ledger skips
+unknown nights and the model fills with the target.
 
 ## 4. Alertness model (v1): Three-Process Model
 
@@ -706,9 +713,11 @@ section 3 rules 7 and 8) is treated the same way; any naps on it are kept. The
 model assumes a habitual night of exactly `N` hours ending at the habitual
 wake time on that day, and output from that night until the next recorded
 main sleep begins is marked `lowConfidence`. This is an assumption, not
-data, and the UI says so. A real all-nighter is invisible unless marked by the user or detector (rule 7). The debt ledger does not use filled nights (section
-5: days with no data are skipped). A filled night ends at the habitual wake
-time and starts `N` hours earlier. The same rule places the nights of the
+data, and the UI says so. A real all-nighter is invisible unless marked by the
+user or detector (rule 7). With the estimate in section 3.3 on, as it is in the
+app, nights after the first recorded one use the usual time asleep instead of
+`N`, and the debt ledger fills the gaps between recorded nights the same way. A
+filled night ends at the habitual wake time and starts that many hours earlier. The same rule places the nights of the
 rested reference simulation in section 6 (a display convention).
 
 **Personalising phase.** The default `p = 16.8` assumes a conventional
@@ -1143,13 +1152,15 @@ debt_0 = 0                                     (14 days before today)
 debt_d = clamp( debt_{d−1} + (N − sleep_d), 0, 14·N/2 )
 ```
 
-- `sleep_d` is total time asleep in episodes ending on day `d`.
+- `sleep_d` is total time asleep in episodes ending on day `d`, estimated from
+  time in bed where that is all the phone can see (section 3.2).
 - Surplus sleep pays debt down hour for hour but debt never goes below
   zero. Both are accounting choices. Prior extension affected recovery in
   Rupp 2009. In Banks 2010 some outcomes remained impaired after a long
   recovery opportunity. A zero balance cannot establish recovery.
 - Days whose night is unknown (no data, or naps only; section 3 rule 8)
-  are skipped (debt unchanged) and reduce confidence. A night marked "I
+  are skipped (debt unchanged) and reduce confidence, except a gap between
+  recorded nights, which section 3.3 fills. A night marked "I
   didn't sleep" is counted, with that day's naps as `sleep_d`.
 - Window: 14 days. Display in hours and minutes, with the nightly
   contributions listed so the user can see where it came from.
@@ -1192,6 +1203,25 @@ habitual bedtime), sampled every 5 minutes:
 | Evening peak | highest local maximum after the dip (conditional) |
 | Wind-down | 90 min before planned bedtime for the next wake date. Use habitual onset when the night has no plan. This is a habit prompt. |
 
+A local extremum counts only at a prominence of at least 0.3 scale units.
+For a peak, the curve must fall by that much on both sides before
+reaching a higher point or the end of the window. Reverse the test for
+a dip. A morning peak may stand alone. Show a dip and evening peak only
+when both qualify after the morning peak. With v1
+on a regular schedule none of the three conditional events qualify (section
+4), so in practice the daily peak, low energy and wind-down are the events
+users see. When a morning peak qualifies, the daily peak is still emitted
+only once: if it coincides with a qualifying peak, emit the qualifying peak
+and not a duplicate.
+
+A rested regular example bottoms out near 8.8 before bed. Low energy marks
+the first qualifying awake sample. Alertness may rise again later, as the
+[short-night example](SCIENTIFIC_AUDIT.md#reproduced-examples) shows. Keep
+copy local to that time ("Your predicted alertness may be low around this
+time"). Never say "impaired" or give driving or safety advice.
+
+"Inertia cleared" was removed with sleep inertia (section 4).
+
 ### 7.1 Check-in prompts: asking where the answer matters
 
 A rating is worth asking for where the things we are unsure about disagree.
@@ -1218,26 +1248,9 @@ recorded or planned sleep, and in the past.
 This is a **convention about when to ask**, not a model output: nothing on
 screen depends on it, and a missed prompt costs nothing. The ratings
 themselves are the Karolinska Sleepiness Scale as already used in the
-check-in form, and they are never fed back into the forecast.
-
-A local extremum counts only at a prominence of at least 0.3 scale units.
-For a peak, the curve must fall by that much on both sides before
-reaching a higher point or the end of the window. Reverse the test for
-a dip. A morning peak may stand alone. Show a dip and evening peak only
-when both qualify after the morning peak. With v1
-on a regular schedule none of the three conditional events qualify (section
-4), so in practice the daily peak, low energy and wind-down are the events
-users see. When a morning peak qualifies, the daily peak is still emitted
-only once: if it coincides with a qualifying peak, emit the qualifying peak
-and not a duplicate.
-
-A rested regular example bottoms out near 8.8 before bed. Low energy marks
-the first qualifying awake sample. Alertness may rise again later, as the
-[short-night example](SCIENTIFIC_AUDIT.md#reproduced-examples) shows. Keep
-copy local to that time ("Your predicted alertness may be low around this
-time"). Never say "impaired" or give driving or safety advice.
-
-"Inertia cleared" was removed with sleep inertia (section 4).
+check-in form, and they are never fed back into the forecast. The prediction
+saved beside a rating is sampled from the same input as the curve on screen,
+including the estimates in sections 3.2 and 3.3.
 
 ### Local reminders
 

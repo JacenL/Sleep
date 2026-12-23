@@ -1,4 +1,6 @@
-# Technical plan for the journal and planned rest
+# Technical plan for the journal and planned rest (built)
+
+> **History.** Built on December 22. [PROGRESS.md](PROGRESS.md) says where it differs.
 
 Proposed design against `90e9201` and the [draft inventory](PROGRESS.md).
 This is a blueprint. [Interactions](FEATURES.md) define what each action

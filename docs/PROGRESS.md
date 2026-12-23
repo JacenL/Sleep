@@ -1,7 +1,7 @@
 # Naps, Day log, planned rest and repeated short nights: status
 
-Updated December 22, 2026 · combined into `m2-data-layer` · installed on the
-iPhone that day · **not pushed**
+Updated December 23, 2026 · on `m2-data-layer` and pushed · the iPhone has the
+December 22 build, without the December 23 fixes below
 
 Resume here. [Plan](IMPLEMENTATION_PLAN.md) · [features](FEATURES.md) ·
 [engineering](TECHNICAL_PLAN.md) · [design as built](DESIGN.md#naps-and-day-log)
@@ -78,6 +78,25 @@ night card went on comparing time in bed with a target that means sleep, and
 preferences stored before check-ins existed would have failed to decode and
 silently switched off someone's reminders.
 
+## Fixes to the accuracy run (December 23, not on the iPhone yet)
+
+Checking the app's wording against its code found faults in the December 22 build:
+
+- Debt was also added for days after the last recorded night, so a night's worth
+  appeared at midnight. It now waits until a later night is recorded.
+- A filled night was longer than a recorded one in the energy model, which was
+  given time in bed. In the debt it was shorter, because the fall-asleep
+  allowance was charged twice, and that day's naps were left out.
+- A check-in saved a prediction made without the estimates, so not the curve on
+  screen. New ratings are `tpm-v1.2`. Ratings from the December 22 build are
+  `tpm-v1.1` and are never compared with them.
+- Month's rings and the week's bars compared time in bed with a target that means
+  sleep. Both now use estimated time asleep. The figures shown stay as recorded.
+- Energy, Sleep, Day log, Settings and How this is calculated described the
+  rules from before the estimates.
+
+SCIENCE.md 3.3 has the detail. Four new tests fail on the December 22 code.
+
 ## Open: one accessibility audit fails, and the test is not deterministic
 (found 2026-12-22 night, not fixed)
 
@@ -95,7 +114,8 @@ Two separate problems.
    look like a regression from the December 22 work at first: a run at
    `c6ba856` passed only because that simulator was on Month. Pinned to
    Timeline, `c6ba856` fails identically, same element, same frame, so the
-   defect **predates** that day's work and is almost certainly on `main` too.
+   defect **predates** that day's work. It is not on `main`, which has neither
+   the Timeline nor this test, so fast-forwarding would bring the failure there.
 2. **The reported failure is unexplained.** The colours are not marginal:
    `SecondaryText` on `Inset` is **6.41:1** in light and **7.61:1** in dark,
    against the 4.5:1 that text under 18 pt needs, and `PaletteTests` asserts

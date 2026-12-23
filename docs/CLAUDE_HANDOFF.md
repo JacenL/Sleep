@@ -1,4 +1,8 @@
-# Implementation brief for Claude Opus 5.6
+# Implementation brief for naps and Day log (finished)
+
+> **History, not a task list.** This work was built and combined on December 22.
+> Start from "Status and handoff" in [ROADMAP.md](ROADMAP.md). Rules here that
+> later work changed, such as debt skipping every missing night, are out of date.
 
 December 21, 2026 · Sleep · naps, daily activities and planned rest
 

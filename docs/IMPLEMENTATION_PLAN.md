@@ -1,4 +1,6 @@
-# Implementation and verification sequence
+# Implementation and verification sequence (finished)
+
+> **History.** Built on December 22. [PROGRESS.md](PROGRESS.md) says what exists.
 
 For Claude after the owner requests implementation. Each phase should
 stand on its own with existing tests green. Use [FEATURES](FEATURES.md)

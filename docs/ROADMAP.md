@@ -1,12 +1,12 @@
 # Roadmap
 
-## Status and handoff (2026-12-22)
+## Status and handoff (2026-12-23)
 
 **Where things stand.** M0 and M1 are on `main`. Everything since is on
 `m2-data-layer`, which holds the working app: automatic tracking, the Energy,
 Sleep and Insights screens, reminders, export and settings. `main` moves only
 when the owner accepts M2. Everything since December 18 by Claude, Gemini and
-Codex is combined there and not pushed yet. Compare with `origin/m2-data-layer`.
+Codex is combined there and pushed to `origin/m2-data-layer`.
 
 **New on December 22, and on the iPhone.** Naps logged by length, Day log,
 Start a nap with an optional wake alarm, and the Repeated short nights card in
@@ -20,25 +20,33 @@ after: 11 sleep entries and 60 app-use rows, byte for byte the same start and en
 times, with the backups in `private-sleep/phone/pre-checkins-1222` and
 `post-checkins-1222`.
 
-Two things on that build need the owner. Check-ins switch themselves on at first
-launch, three a day, but nothing is sent until iOS is asked, and the phone's own
-preferences show it never has been: no reminder was ever saved there. Settings,
-Reminders now says so and has an "Allow notifications" button, which is the one
-tap that starts the prompts. And the sleep debt now reads about three times what
-it did, because time asleep is estimated from time in bed and a gap between
-recorded nights is filled from the usual night
+Two things to know about that build. Check-ins switch themselves on at first
+launch, three a day, but nothing is sent until iOS allows notifications, which
+the "Allow notifications" button in Settings, Reminders asks for. The owner said
+on December 22 that this is now allowed. It has not been checked on the phone, and
+no prompt has been seen to arrive there. And the sleep debt now reads well over
+twice what it did, because time asleep is estimated from time in bed and a gap
+between recorded nights is filled from the usual night
 ([SCIENCE.md 3.2](SCIENCE.md#32-estimated-time-asleep-2026-12-22) and
 [3.3](SCIENCE.md#33-a-night-nobody-knows-2026-12-22)); they chose both.
 
-**`main` is still 105 commits behind, on purpose.** The owner asked for
+**`main` is far behind, on purpose.** The owner asked for
 `m2-data-layer` to be pushed to `main` on December 22. The full suite was run
 first and one test failed: Apple's contrast audit, on the weekday label of the
-nights Timeline. It is pre-existing, it reproduces at `c6ba856`, and the
-colours measure 6.41:1 and 7.61:1 against a 4.5:1 requirement, so the report
+nights Timeline. It predates the December 22 work (it reproduces at `c6ba856`),
+but `main` has neither the Timeline nor that test, so fast-forwarding would
+bring the failure there. The colours measure 6.41:1 and 7.61:1 against a 4.5:1 requirement, so the report
 is unexplained. The audit also depends on which nights view the simulator last
 had. Both are written up in [PROGRESS.md](PROGRESS.md), "Open: one
 accessibility audit fails". **Ask the owner before fast-forwarding `main`**:
 they were asked whether to fix it first or push anyway, and had not answered.
+
+**Fixed on December 23, not on the iPhone yet.** The December 22 build adds a
+night's debt at midnight for a night still to come, counts a filled night
+differently in the forecast and the debt, and saves check-in predictions that
+leave the estimates out. [PROGRESS.md](PROGRESS.md), "Fixes to the accuracy run",
+lists them. Install soon, with the owner's yes: ratings collected on the old
+build can't be compared with later ones.
 
 **What comes next.** Let the check-ins accumulate, then read them: nothing else
 can settle [SCIENCE.md 4.4](SCIENCE.md#44-which-body-clock-is-theirs-open-2026-12-22),
@@ -64,7 +72,7 @@ only where it would be a random guess, and always labelled with its range.
 is the method; "M7 — Accuracy first" below is the backlog it creates, in order.
 CLAUDE.md, DESIGN.md and FEATURES.md were brought into line the same day.
 
-**Next step.** M7 item 1, which starts with the nights themselves. Copy the
+**Alongside that,** M7 item 1, which starts with the nights themselves. Copy the
 phone's database, compare the detected start and end with what the owner
 remembers, and write the result in `private-sleep/analysis/NOTES.md`. The first
 night that can benefit from the app-use rule ends on December 19. Ask for their
@@ -125,7 +133,7 @@ both are here, so don't merge them.
 | M0 · App | Native iOS 26 tabs, SwiftData, Swift Charts, iPhone only, dark and light, signed installs | Speed and smoothness on the phone |
 | M1 · Calculations | Three-process forecast, debt ledger, event times, regularity, sensitivity report, diary comparison | Accuracy for one person, especially after repeated short nights |
 | M2 · Tracking | Automatic nights from motion, steps and app use, running on the owner's iPhone. Automatic zeros, corrections, merging, denied access, Shortcuts actions, reading Health | Accuracy on new nights, running the Shortcuts actions on a phone, live Health data and its background delivery. Writing hand entries to Health is allowed but not built |
-| M2b · Model choice | 40 three-process scenarios compared. The morning or evening question selects a published variant. A restricted SAFTE calculation shows how a dip can arise. McCauley 2013 is reproduced and used only for repeated short nights | SAFTE's version, phase adjustment and sleep rules, then a full comparison and the owner's choice |
+| M2b · Model choice | 40 three-process scenarios compared. The morning or evening question selects a published variant. SAFTE and the unified model of performance are implemented and reproduced, and feed nothing on screen. McCauley 2013 is reproduced and used only for repeated short nights | A full comparison and the owner's choice |
 | M3 · Energy | Predicted curve to drag along, the model's own events with explanations, rested comparison, forecast inputs, a seven-day sleep plan | Time ranges, only if justified |
 | M4 · Sleep | Last night, timeline, month, blanket, history up to any range, export, debt contributions, day details with editing and past curves | Health stages, if a wearable is added |
 | Naps and Day log | Naps by length or time, activities, planned rest with a wake alarm, optional workouts, three shortcuts | All of it on the phone: the alarm, Siri, a real workout |
@@ -450,9 +458,8 @@ night), whether logged activities should move the main energy number or sit
 beside it, and whether the app may set their sleep need itself or only suggest
 it. The check-in question was answered yes on December 22.
 
-One tap is also waiting on them: iOS has never been asked for notification
-permission on their phone, so no check-in prompt can be delivered until they
-tap "Allow notifications" in Settings, Reminders. Note that the in-app section
+If check-in prompts don't arrive, look first at Settings, Reminders in the app,
+which says whether iOS allows notifications. Note that the in-app section
 is called Reminders, which is easily confused with Apple's own Reminders app
 and its privacy screen; this app uses notifications only and never EventKit.
 

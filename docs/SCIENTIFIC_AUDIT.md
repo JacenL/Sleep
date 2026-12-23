@@ -1,5 +1,10 @@
 # Scientific audit of naps, activities and the current forecast
 
+> **As of December 21.** The next day the app began estimating time asleep and
+> filling gaps between recorded nights, in the forecast and in the debt.
+> [SCIENCE.md 3.2 and 3.3](SCIENCE.md#32-estimated-time-asleep-2026-12-22) replace
+> what this page says about both.
+
 December 21, 2026 · `90e9201` plus the [uncommitted draft](PROGRESS.md).
 This is a review of the calculation paths relevant to the proposal. It
 does not certify individual accuracy. References are in the
