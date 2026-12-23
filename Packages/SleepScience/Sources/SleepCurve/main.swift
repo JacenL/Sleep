@@ -15,6 +15,8 @@ usage: sleep-curve [--preset NAME | --history FILE.csv] [--day YYYY-MM-DD]
   --lapses       the same histories beside McCauley 2013, a second published model, by itself
   --ump          the same histories through the unified model of performance (Ramakrishnan 2016),
                  with and without caffeine, by itself
+  --safte        the same histories through the original SAFTE model (Hursh 2004), with its zone
+                 times and what its best estimates are worth, by itself
   --preset    built-in 21-night history ending on --day (default: regular)
                 regular   8 hours from 23:00 every night
                 short     14 nights of 6 hours from 01:00 after 7 regular nights
@@ -58,7 +60,8 @@ var arguments = CommandLine.arguments.dropFirst()
 let comparingVariants = arguments.elementsEqual(["--variants"])
 let comparingLapses = arguments.elementsEqual(["--lapses"])
 let comparingUnified = arguments.elementsEqual(["--ump"])
-if comparingVariants || comparingLapses || comparingUnified {
+let comparingSAFTE = arguments.elementsEqual(["--safte"])
+if comparingVariants || comparingLapses || comparingUnified || comparingSAFTE {
     arguments = arguments.dropFirst()
     options["--tz"] = "America/New_York"
 }
@@ -173,6 +176,11 @@ if comparingLapses {
 
 if comparingUnified {
     printUnifiedReport(day: target, calendar: calendar)
+    exit(0)
+}
+
+if comparingSAFTE {
+    printSAFTEReport(day: target, calendar: calendar)
     exit(0)
 }
 
