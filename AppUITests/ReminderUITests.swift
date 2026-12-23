@@ -47,6 +47,23 @@ final class ReminderUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Reminders are off"].waitForExistence(timeout: 5))
     }
 
+    /// Check-ins can be switched on and off in Settings, and say how many a day they are.
+    /// On a real install they arrive switched on; that is a unit test, since a fixture run
+    /// deliberately keeps away from the stored preferences.
+    @MainActor func testCheckInsCanBeSwitchedOnAndOff() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-fixture", "regular", "-openOnInsights", "YES"]
+        open(app)
+        let control = app.switches["checkins-on"].firstMatch
+        for _ in 0..<4 where !control.isHittable { app.swipeUp() }
+        XCTAssertTrue(control.waitForExistence(timeout: 6))
+        toggle(app, "checkins-on")
+        XCTAssertTrue(app.staticTexts["3 a day"].waitForExistence(timeout: 4))
+        screenshot(app, "check-ins-on")
+        toggle(app, "checkins-on")
+        XCTAssertFalse(app.staticTexts["3 a day"].waitForExistence(timeout: 2))
+    }
+
     #if targetEnvironment(simulator)
     /// Uses the real simulator notification service with a single silent test message.
     /// The app records the foreground notification delegate callback, not just submission.

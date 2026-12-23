@@ -1104,6 +1104,34 @@ The caffeine factor's strongest moment matches the analytic
 - Time in bed is the input, travel and shifted phase are excluded, and it says
   nothing about an individual.
 
+### 4.4 Which body clock is theirs (open, 2026-12-22)
+
+The phase comes from the rated morning-or-evening answer whenever there is
+one, and from recorded mid-sleep only when there is not (section 4,
+"Personalising phase"). For a person whose recorded mid-sleep is far later
+than the average of their rated group, the two disagree sharply: on one real
+history the rated type put the daily peak in the early afternoon and the
+person's own recorded timing put it in the early evening, **4 h 30 min**
+apart, and the whole four-option question spans only 2 h of phase (14.61 to
+16.62 h). Preferring the answer over eleven nights of their own data inverts
+the ladder in section 1.1.
+
+It is not a one-line fix, and the app has **not** been changed:
+
+- The two numbers are not on one scale. The type phases come from Ingre's
+  model 6d, which drops the 12 h term; the 16.8 h default that the mid-sleep
+  heuristic shifts belongs to the model that keeps it. Only the curves they
+  produce can be compared.
+- The heuristic's 1 h of phase per 1 h of mid-sleep is too strong. Dim-light
+  melatonin onset against mid-sleep gives r = 0.68 in one sample and 0.32 in
+  another, with a standardised beta near 0.51. A defensible slope is below 1,
+  and how far below is not settled.
+
+Nothing already in the app can decide it, so the decision is deferred to
+evidence from this person: check-ins, section 7.1. Until they accumulate, the
+rated answer stands, because changing it would be swapping one group average
+for a weaker rule.
+
 ## 5. Sleep debt
 
 Laboratory definition: cumulative sleep lost relative to need over a period
@@ -1163,6 +1191,34 @@ habitual bedtime), sampled every 5 minutes:
 | Afternoon dip | lowest local minimum between the morning peak and the evening peak (conditional) |
 | Evening peak | highest local maximum after the dip (conditional) |
 | Wind-down | 90 min before planned bedtime for the next wake date. Use habitual onset when the night has no plan. This is a habit prompt. |
+
+### 7.1 Check-in prompts: asking where the answer matters
+
+A rating is worth asking for where the things we are unsure about disagree.
+Section 4.4 leaves exactly one such question open, with two candidate body
+clocks, so the prompts go where those two curves are furthest apart.
+
+For each waking day in the reminder horizon, both candidate curves are
+predicted at 15-minute steps and the prompts are placed, greedily, at the
+times of largest disagreement:
+
+| Rule | Value | Why |
+|---|---|---|
+| Not until after waking | 1 h | Sleep inertia is real and v1 does not model it (section 4), so a rating there measures grogginess, not phase |
+| Nothing near bedtime | 1 h | The last prompt of the day should not read as a bedtime nag |
+| Minimum gap | 3 h | Ratings closer together say nearly the same thing |
+| Most per day | 4 | Beyond this it is nagging |
+| Default when switched on | 3 | Morning, afternoon and evening, which is what separating two phases needs |
+
+With only one candidate — no rated answer, so recorded mid-sleep is already
+what the app uses — there is nothing to tell apart, and the prompts spread
+evenly across the waking day instead. Prompts are skipped in quiet hours, in
+recorded or planned sleep, and in the past.
+
+This is a **convention about when to ask**, not a model output: nothing on
+screen depends on it, and a missed prompt costs nothing. The ratings
+themselves are the Karolinska Sleepiness Scale as already used in the
+check-in form, and they are never fed back into the forecast.
 
 A local extremum counts only at a prominence of at least 0.3 scale units.
 For a peak, the curve must fall by that much on both sides before

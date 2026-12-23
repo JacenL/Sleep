@@ -3,10 +3,27 @@ import Foundation
 public struct ReminderPreferences: Sendable, Codable, Equatable {
     public var enabled: Set<EnergyEvent.Kind>
     public var quietHours: QuietHours?
+    /// How many times a day to ask for an alertness rating. Zero is off. Capped by
+    /// `CheckInPlan.maximumPerDay`, and the times are chosen in `CheckInPlan`.
+    public var checkInsPerDay: Int
 
-    public init(enabled: Set<EnergyEvent.Kind> = [], quietHours: QuietHours? = nil) {
+    /// True when anything here needs permission to send a notification.
+    public var wantsNotifications: Bool { !enabled.isEmpty || checkInsPerDay > 0 }
+
+    public init(enabled: Set<EnergyEvent.Kind> = [], quietHours: QuietHours? = nil, checkInsPerDay: Int = 0) {
         self.enabled = enabled
         self.quietHours = quietHours
+        self.checkInsPerDay = checkInsPerDay
+    }
+
+    /// Written by hand so that preferences stored before check-ins existed still decode. The
+    /// synthesized decoder would throw on the missing key, and the caller would fall back to
+    /// empty preferences, silently switching off reminders someone had set up.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        enabled = try container.decodeIfPresent(Set<EnergyEvent.Kind>.self, forKey: .enabled) ?? []
+        quietHours = try container.decodeIfPresent(QuietHours.self, forKey: .quietHours)
+        checkInsPerDay = try container.decodeIfPresent(Int.self, forKey: .checkInsPerDay) ?? 0
     }
 
     /// Local wall times. Start inclusive, end exclusive, equal endpoints silence the whole day.

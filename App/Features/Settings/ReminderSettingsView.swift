@@ -45,12 +45,14 @@ struct ReminderSettingsView: View {
             footer: {
                 Text("Wind-down is 90 minutes before bedtime. Energy times are predictions and can shift as new sleep data arrives.")
             }
+            checkIns
             quietHours
             upcoming
-            if !draft.enabled.isEmpty {
+            if draft.wantsNotifications {
                 Section {
                     Button("Turn off all reminders") {
                         draft.enabled = []
+                        draft.checkInsPerDay = 0
                         save()
                     }
                 }
@@ -130,6 +132,28 @@ struct ReminderSettingsView: View {
         }
     }
 
+    /// Check-ins are the only thing that can tell the app which body clock is yours, so this
+    /// section says what they are for rather than treating them as another reminder.
+    @ViewBuilder private var checkIns: some View {
+        Section {
+            Toggle("Ask how alert I feel", isOn: Binding(
+                get: { draft.checkInsPerDay > 0 },
+                set: { on in
+                    draft.checkInsPerDay = on ? DisplayConventions.defaultCheckInsPerDay : 0
+                    save()
+                }))
+            .accessibilityIdentifier("checkins-on")
+            if draft.checkInsPerDay > 0 {
+                Stepper("\(draft.checkInsPerDay) a day",
+                        value: Binding(get: { draft.checkInsPerDay }, set: { draft.checkInsPerDay = $0; save() }),
+                        in: 1...CheckInPlan.maximumPerDay)
+            }
+        } header: { Text("Check-ins") }
+        footer: {
+            Text("Tapping the prompt opens the rating straight away. The times are picked for the hours where your predicted energy is least certain, so a rating tells us most. Missing some is fine: nothing is counted against you and the app never nags.")
+        }
+    }
+
     private func eventToggle(_ kind: EnergyEvent.Kind) -> some View {
         Toggle(kind.reminderName, isOn: Binding(
             get: { draft.enabled.contains(kind) },
@@ -173,11 +197,15 @@ struct ReminderSettingsView: View {
             Section {
                 if saving {
                     ProgressView("Updating reminders")
-                } else if scheduler.upcoming.isEmpty {
-                    Text("No reminders scheduled. Check your plan, quiet hours and available sleep history.")
+                } else if scheduler.upcoming.isEmpty && scheduler.upcomingCheckIns.isEmpty {
+                    Text("Nothing scheduled. Check your plan, quiet hours and available sleep history.")
                 } else {
                     ForEach(scheduler.upcoming, id: \.self) { event in
                         LabeledContent(event.kind.reminderName, value: Formatting.moment(event.date))
+                            .monospacedDigit()
+                    }
+                    ForEach(scheduler.upcomingCheckIns, id: \.self) { time in
+                        LabeledContent("Check-in", value: Formatting.moment(time))
                             .monospacedDigit()
                     }
                 }

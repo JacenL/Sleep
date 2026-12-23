@@ -1,6 +1,7 @@
 import Foundation
 import SleepScience
 import Testing
+import UserNotifications
 @testable import Sleep
 
 @MainActor struct NotificationSchedulerTests {
@@ -159,5 +160,104 @@ import Testing
             #expect(parts.calendar?.date(from: parts) == date)
             #expect(parts.timeZone?.secondsFromGMT() == 0)
         }
+    }
+}
+
+/// Check-in prompts: scheduled like reminders, but their own kind of request, and their own
+/// switch. The owner agreed to them on the understanding that missing one costs nothing.
+@MainActor struct CheckInSchedulingTests {
+    private var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/New_York")!
+        return calendar
+    }
+    private var now: Date { calendar.date(from: DateComponents(year: 2026, month: 4, day: 21, hour: 9))! }
+    private func snapshot() -> Dashboard.Snapshot {
+        let fixture = FixtureSleepStore(.regular, endingOn: now, calendar: calendar)
+        let history = SleepHistoryView(records: fixture.allRecords(),
+                                       firstDay: calendar.date(byAdding: .day, value: -20, to: now)!,
+                                       lastDay: now, calendar: calendar)
+        return Dashboard.Snapshot(history, need: 8, now: now, calendar: calendar,
+                                  preferences: .init(fixedWake: ClockTime(hour: 7, minute: 0)),
+                                  circadianType: .evening)
+    }
+
+    @Test func promptsAreScheduledOnlyWhenAskedFor() async throws {
+        let center = MemoryReminderCenter()
+        center.authorization = .allowed
+        let scheduler = NotificationScheduler(center: center)
+        await scheduler.refresh(snapshot(), paused: false, calendar: calendar)
+        #expect(center.pendingCheckIns.isEmpty)
+
+        try await scheduler.save(.init(checkInsPerDay: 3))
+        await scheduler.refresh(snapshot(), paused: false, calendar: calendar)
+        #expect(!scheduler.upcomingCheckIns.isEmpty)
+        #expect(center.pendingCheckIns.count == scheduler.upcomingCheckIns.count)
+        #expect(center.pendingCheckIns.keys.allSatisfy { $0.hasPrefix(NotificationScheduler.checkInPrefix) })
+        // Every prompt is in the future and inside the horizon the scheduler promises.
+        for time in scheduler.upcomingCheckIns {
+            #expect(time > now)
+            #expect(time <= now.addingTimeInterval(DisplayConventions.reminderHorizon))
+        }
+        // Asking twice changes nothing: the same times keep the same identifiers.
+        let additions = center.additions
+        await scheduler.refresh(snapshot(), paused: false, calendar: calendar)
+        #expect(center.additions == additions)
+    }
+
+    @Test func turningThemOffRemovesTheirRequestsAndLeavesRemindersAlone() async throws {
+        let center = MemoryReminderCenter()
+        center.authorization = .allowed
+        let scheduler = NotificationScheduler(center: center)
+        try await scheduler.save(.init(enabled: [.windDown], checkInsPerDay: 2))
+        await scheduler.refresh(snapshot(), paused: false, calendar: calendar)
+        #expect(!center.pendingCheckIns.isEmpty)
+        #expect(!center.pending.isEmpty)
+
+        try await scheduler.save(.init(enabled: [.windDown]))
+        await scheduler.refresh(snapshot(), paused: false, calendar: calendar)
+        #expect(center.pendingCheckIns.isEmpty)
+        #expect(!center.pending.isEmpty)
+    }
+
+    /// The owner asked for check-ins to be set up, not offered, so the first run of this version
+    /// switches them on. Once. Turning them off must stick.
+    @Test func checkInsAreSetUpOnceOnFirstRun() async throws {
+        let suite = "test.checkins." + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+
+        let first = NotificationScheduler(center: MemoryReminderCenter(), defaults: defaults)
+        #expect(first.preferences.checkInsPerDay == DisplayConventions.defaultCheckInsPerDay)
+
+        try await first.save(.init(checkInsPerDay: 0))
+        let second = NotificationScheduler(center: MemoryReminderCenter(), defaults: defaults)
+        #expect(second.preferences.checkInsPerDay == 0)
+        #expect(!second.preferences.wantsNotifications)
+    }
+
+    /// Preferences stored before check-ins existed must still decode, or someone's reminders
+    /// would silently switch themselves off on update.
+    @Test func olderStoredPreferencesStillDecode() throws {
+        let old = #"{"enabled":["windDown"]}"#.data(using: .utf8)!
+        let decoded = try JSONDecoder().decode(ReminderPreferences.self, from: old)
+        #expect(decoded.enabled == [.windDown])
+        #expect(decoded.checkInsPerDay == 0)
+        #expect(decoded.wantsNotifications)
+    }
+}
+
+/// Tapping a check-in prompt, and nothing else, opens the rating form.
+@MainActor struct CheckInRouteTests {
+    @Test func onlyATapOnACheckInOpensTheForm() {
+        let route = CheckInRoute.shared
+        route.requested = false
+        #expect(!route.handle(category: "something.else", action: CheckInNotification.openAction))
+        #expect(!route.requested)
+        #expect(!route.handle(category: CheckInNotification.category, action: UNNotificationDismissActionIdentifier))
+        #expect(!route.requested)
+        #expect(route.handle(category: CheckInNotification.category, action: CheckInNotification.openAction))
+        #expect(route.requested)
+        route.requested = false
     }
 }

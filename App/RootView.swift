@@ -165,6 +165,8 @@ struct RootView: View {
     }
     @State private var selection = Screen.first
     @State private var dashboard = Dashboard()
+    @State private var route = CheckInRoute.shared
+    @State private var showCheckIn = false
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
@@ -185,6 +187,23 @@ struct RootView: View {
             if let data = dashboard.snapshot {
                 SleepSetupView(data: data, environment: dashboard.environment)
             }
+        }
+        // A tapped check-in prompt opens the rating form itself, not the tab it lives on.
+        .sheet(isPresented: $showCheckIn, onDismiss: { Task { await dashboard.refresh() } }) {
+            NavigationStack {
+                AlertnessCheckView(model: AlertnessChecks(environment: dashboard.environment))
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Done") { showCheckIn = false }
+                        }
+                    }
+            }
+        }
+        // The prompt can be tapped while the app is closed, so check on appearing as well.
+        .onChange(of: route.requested, initial: true) { _, requested in
+            guard requested else { return }
+            route.requested = false
+            showCheckIn = true
         }
         .environment(dashboard)
         .tint(Palette.accent)

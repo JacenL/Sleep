@@ -12,6 +12,9 @@ public enum DisplayConventions {
     public static let defaultSleepNeedHours: Double = 8
     public static let sleepNeedRangeHours: ClosedRange<Double> = 6...10
 
+    /// How many check-ins a day to ask for when they are switched on. Three covers morning,
+    /// afternoon and evening, which is what telling two candidate body clocks apart needs.
+    public static let defaultCheckInsPerDay = 3
     /// Recorded nights the 14-day window must hold before a gap inside it is filled from the
     /// usual night (SCIENCE.md 3.3). A convention, not science: the balance should rest on more
     /// measurement than guesswork. It is the majority that `regularityMinimumDays` and

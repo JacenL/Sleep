@@ -12,6 +12,17 @@ protocol ReminderCenter: AnyObject {
     func pendingIDs() async -> Set<String>
     func remove(_ ids: [String])
     func schedule(_ reminder: SleepReminder, id: String) async throws
+    func scheduleCheckIn(at date: Date, id: String) async throws
+}
+
+/// What a check-in prompt says. It asks; it never reports a score, and missing one costs nothing.
+enum CheckInNotification {
+    static let title = "How alert do you feel?"
+    static let body = "Tap to rate it. Takes a few seconds, and missing one is fine."
+    /// Marks the notification as one that should open the rating form.
+    static let category = "sleep.checkin"
+    /// Tapping the notification itself, rather than swiping it away.
+    static let openAction = UNNotificationDefaultActionIdentifier
 }
 
 extension EnergyEvent.Kind {
@@ -76,6 +87,15 @@ final class DeviceReminderCenter: NSObject, ReminderCenter, UNUserNotificationCe
         return UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
     }
 
+    func scheduleCheckIn(at date: Date, id: String) async throws {
+        let content = UNMutableNotificationContent()
+        content.title = CheckInNotification.title
+        content.body = CheckInNotification.body
+        content.categoryIdentifier = CheckInNotification.category
+        content.sound = .default
+        try await center.add(UNNotificationRequest(identifier: id, content: content, trigger: Self.trigger(for: date)))
+    }
+
     func schedule(_ reminder: SleepReminder, id: String) async throws {
         let content = UNMutableNotificationContent()
         content.title = reminder.kind == .windDown ? "Wind down" : "Predicted " + reminder.kind.reminderName.lowercased()
@@ -96,6 +116,14 @@ final class DeviceReminderCenter: NSObject, ReminderCenter, UNUserNotificationCe
     var probeDelivered: (() -> Void)?
     #endif
 
+    /// Tapping a check-in prompt opens the rating form, which is the whole point of sending it.
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                           didReceive response: UNNotificationResponse) async {
+        let category = response.notification.request.content.categoryIdentifier
+        let action = response.actionIdentifier
+        await MainActor.run { CheckInRoute.shared.handle(category: category, action: action) }
+    }
+
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
                                            willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         #if DEBUG && targetEnvironment(simulator)
@@ -112,18 +140,25 @@ final class MemoryReminderCenter: ReminderCenter {
     var authorization: ReminderAccess = .unknown
     var decision: ReminderAccess = .allowed
     var pending = [String: SleepReminder]()
+    var pendingCheckIns = [String: Date]()
     var requests = 0
     var additions = 0
     var addFailure: Error?
 
     func access() async -> ReminderAccess { authorization }
     func requestAccess() async throws { requests += 1; authorization = decision }
-    func pendingIDs() async -> Set<String> { Set(pending.keys) }
-    func remove(_ ids: [String]) { for id in ids { pending[id] = nil } }
+    func pendingIDs() async -> Set<String> { Set(pending.keys).union(pendingCheckIns.keys) }
+    func remove(_ ids: [String]) { for id in ids { pending[id] = nil; pendingCheckIns[id] = nil } }
     func schedule(_ reminder: SleepReminder, id: String) async throws {
         if let addFailure { throw addFailure }
         additions += 1
         pending[id] = reminder
+    }
+
+    func scheduleCheckIn(at date: Date, id: String) async throws {
+        if let addFailure { throw addFailure }
+        additions += 1
+        pendingCheckIns[id] = date
     }
 }
 
@@ -133,9 +168,11 @@ final class NotificationScheduler {
     private let defaults: UserDefaults?
     private static let key = "localReminderPreferences"
     static let prefix = "sleep.event."
+    static let checkInPrefix = "sleep.checkin."
     private(set) var preferences: ReminderPreferences
     private(set) var access: ReminderAccess = .unknown
     private(set) var upcoming: [SleepReminder] = []
+    private(set) var upcomingCheckIns: [Date] = []
     private(set) var error: String?
     private(set) var paused = false
     private var checked = false
@@ -149,20 +186,33 @@ final class NotificationScheduler {
     }
     var backgroundUnavailable = false
     var usesSystemCenter: Bool { defaults != nil }
-    var enabled: Bool { !preferences.enabled.isEmpty }
+    var enabled: Bool { preferences.wantsNotifications }
+
+    /// Set once, the first time this version runs: the owner asked for check-ins to be set up
+    /// rather than offered. It only writes the preference, so no system prompt appears here, and
+    /// Settings can switch them off again.
+    private static let checkInsOfferedKey = "checkInsConfigured"
 
     init(center: any ReminderCenter = MemoryReminderCenter(), defaults: UserDefaults? = nil) {
         self.center = center
         self.defaults = defaults
-        preferences = defaults?.data(forKey: Self.key).flatMap {
+        var stored = defaults?.data(forKey: Self.key).flatMap {
             try? JSONDecoder().decode(ReminderPreferences.self, from: $0)
         } ?? ReminderPreferences()
+        if let defaults, !defaults.bool(forKey: Self.checkInsOfferedKey) {
+            defaults.set(true, forKey: Self.checkInsOfferedKey)
+            if stored.checkInsPerDay == 0 {
+                stored.checkInsPerDay = DisplayConventions.defaultCheckInsPerDay
+                if let data = try? JSONEncoder().encode(stored) { defaults.set(data, forKey: Self.key) }
+            }
+        }
+        preferences = stored
     }
 
     /// Only an explicit save may show the system prompt.
     func save(_ draft: ReminderPreferences) async throws {
         access = await center.access()
-        if !draft.enabled.isEmpty && access == .unknown {
+        if draft.wantsNotifications && access == .unknown {
             try await center.requestAccess()
             access = await center.access()
         }
@@ -219,11 +269,26 @@ final class NotificationScheduler {
                                        fallAsleepAllowance: data.allowance)
             }.value
         }
-        let existing = await center.pendingIDs().filter { $0.hasPrefix(Self.prefix) }
+        var prompts: [Date] = []
+        if let data = work.data, !work.paused, desired.checkInsPerDay > 0, access == .allowed {
+            prompts = await Task.detached(priority: .utility) {
+                CheckInPlan.upcoming(days: data.days, plan: data.plan, preferences: data.preferences,
+                                     perDay: desired.checkInsPerDay, quietHours: desired.quietHours,
+                                     circadianType: data.circadianType, now: data.createdAt,
+                                     calendar: work.calendar, estimates: .live,
+                                     fallAsleepAllowance: data.allowance)
+            }.value
+        }
+        let pending = await center.pendingIDs()
+        let existing = pending.filter { $0.hasPrefix(Self.prefix) }
+        let existingPrompts = pending.filter { $0.hasPrefix(Self.checkInPrefix) }
         guard next == nil, desired == preferences else { return }
         let ids = Set(events.map(Self.identifier))
         let stale = existing.subtracting(ids)
         if !stale.isEmpty { center.remove(Array(stale)) }
+        let promptIDs = Set(prompts.map(Self.checkInIdentifier))
+        let stalePrompts = existingPrompts.subtracting(promptIDs)
+        if !stalePrompts.isEmpty { center.remove(Array(stalePrompts)) }
         var accepted: [SleepReminder] = []
         var failure: String?
         for event in events {
@@ -234,8 +299,18 @@ final class NotificationScheduler {
                 accepted.append(event)
             } catch { failure = error.localizedDescription }
         }
+        var acceptedPrompts: [Date] = []
+        for prompt in prompts {
+            guard next == nil, desired == preferences else { return }
+            let id = Self.checkInIdentifier(prompt)
+            do {
+                if !existingPrompts.contains(id) { try await center.scheduleCheckIn(at: prompt, id: id) }
+                acceptedPrompts.append(prompt)
+            } catch { failure = error.localizedDescription }
+        }
         guard next == nil, desired == preferences else { return }
         upcoming = accepted
+        upcomingCheckIns = acceptedPrompts
         error = failure
         paused = work.paused
         checked = desired == preferences
@@ -243,6 +318,10 @@ final class NotificationScheduler {
 
     private static func identifier(_ event: SleepReminder) -> String {
         prefix + event.kind.rawValue + "." + String(event.date.timeIntervalSince1970.rounded(.up))
+    }
+
+    private static func checkInIdentifier(_ date: Date) -> String {
+        checkInPrefix + String(date.timeIntervalSince1970.rounded(.up))
     }
 
     #if DEBUG && targetEnvironment(simulator)
