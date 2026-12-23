@@ -30,6 +30,17 @@ recorded nights is filled from the usual night
 ([SCIENCE.md 3.2](SCIENCE.md#32-estimated-time-asleep-2026-12-22) and
 [3.3](SCIENCE.md#33-a-night-nobody-knows-2026-12-22)); they chose both.
 
+**What comes next.** Let the check-ins accumulate, then read them: nothing else
+can settle [SCIENCE.md 4.4](SCIENCE.md#44-which-body-clock-is-theirs-open-2026-12-22),
+the largest open question. Before the ratings can be read, the comparison has to
+be built: `AlertnessComparison` scores ratings against one curve, and 4.4 needs
+them scored against both candidates over the same times.
+
+After that, the detection half of findings 4 and 5 in the audit, which needs a
+fresh motion export. iOS keeps about seven days, so the nights of December 19
+and 20 stop being readable around December 26. An export needs a temporary build
+on the owner's phone, so it needs their yes.
+
 The free signing was renewed that day and lasts until about 5:20 PM Eastern on
 **December 29**. If it runs out, the app stops opening until it is installed again.
 The data stays, and nights from the last seven days are filled in from the
@@ -389,15 +400,25 @@ now a choice between working models rather than a research question.
 **The audit of December 22** went through every number the app produces and
 ranked what is wrong by what it is worth:
 [RESEARCH.md, "Accuracy audit"](RESEARCH.md#accuracy-audit--december-22-2026).
-It reordered this list. Two defects are now built and switched off, waiting on
-the owner, because each changes what a number means: time asleep estimated
-from time in bed (item 1, SCIENCE.md 3.2) and a night with no data filled from
-their usual night rather than their target (item 2, SCIENCE.md 3.3). The
-largest single finding is in item 9, not item 1: the rated morning-or-evening
-question overrides the recorded sleep timing, and on a real history those two
-routes put the daily peak 4 h 30 min apart. Nothing in the app's data can
-settle that, which promotes **item 11** — check-ins are now the only way to
-decide where the owner's best hours actually are.
+It reordered this list. Two defects are built and, since the owner chose them
+that evening, **switched on**: time asleep estimated from time in bed (item 1,
+[SCIENCE.md 3.2](SCIENCE.md#32-estimated-time-asleep-2026-12-22)) and a gap
+between recorded nights filled from their usual night rather than their target
+(item 2, [3.3](SCIENCE.md#33-a-night-nobody-knows-2026-12-22)). Both are
+labelled on screen and in "How this is calculated", and `SleepEstimates.off`
+is still the default everywhere else, so the research tools and McCauley's
+model reproduce published behaviour unchanged.
+
+The largest single finding is in item 9, not item 1: the rated
+morning-or-evening question overrides the recorded sleep timing, and on a real
+history those two routes put the daily peak 4 h 30 min apart
+([SCIENCE.md 4.4](SCIENCE.md#44-which-body-clock-is-theirs-open-2026-12-22)).
+Nothing already in the app can settle it, which promoted **item 11**: the
+owner agreed to check-ins that evening, and they are built and on
+([7.1](SCIENCE.md#71-check-in-prompts-asking-where-the-answer-matters)). The
+prompts are placed where the two candidate curves disagree most, so the
+ratings are worth the asking. Once a fortnight of them exists, item 9 can be
+decided on the owner's own evidence rather than on a group average.
 
 **Still left out**, because they would lower accuracy: sleep stages scored by
 this app, and alarms timed to sleep cycles. A phone on a nightstand cannot see
@@ -411,12 +432,19 @@ a change yet, say so plainly rather than implying it fits them. Ask before
 anything that changes what a number on screen means, or that would send their
 data off the phone.
 
-**Needs the owner.** Four of the plan's questions are unanswered: whether a
+**Needs the owner.** Three of the plan's questions are unanswered: whether a
 small Mac helper may tell the app when the Mac was last used (it would fix
-laptop evenings but take data off the phone), whether logged activities should
-move the main energy number or sit beside it, whether they will do two or three
-check-ins a day for a fortnight, and whether the app may set their sleep need
-itself or only suggest it.
+laptop evenings but take data off the phone — the audit raised its value, since
+the Mac's power log is currently the only thing that can contradict a detected
+night), whether logged activities should move the main energy number or sit
+beside it, and whether the app may set their sleep need itself or only suggest
+it. The check-in question was answered yes on December 22.
+
+One tap is also waiting on them: iOS has never been asked for notification
+permission on their phone, so no check-in prompt can be delivered until they
+tap "Allow notifications" in Settings, Reminders. Note that the in-app section
+is called Reminders, which is easily confused with Apple's own Reminders app
+and its privacy screen; this app uses notifications only and never EventKit.
 
 ## Later (not scheduled)
 

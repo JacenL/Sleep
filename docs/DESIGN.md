@@ -276,6 +276,17 @@ History compares directions of change against the same clock-only
 baseline for the same pairs. Show ties and missing inputs. Keep the
 limitations and sources accessible from the form and report.
 
+**Prompts (December 22).** The app may ask for a rating a few times a day,
+switched on in Settings, Reminders. Tapping the notification opens the form
+itself, as a sheet over whatever is on screen, rather than landing the person
+on a tab to go looking. The times are chosen where a rating settles something
+(SCIENCE.md 7.1), never on the hour or at a tidy "three times a day".
+
+Missing a prompt costs nothing and the screen must say so. No streaks, no
+counts of what was missed, no catching up, no second prompt for the same
+moment. A person who answers one rating in a week has given us one useful
+rating, and the copy treats it that way.
+
 ### Check phone estimates
 
 Settings links to an optional diary comparison. Enter independent notes
@@ -362,6 +373,9 @@ Notification permission is separate, in Reminders.
   "our best estimate", "roughly 30 minutes", "studies disagree on how long it
   lasts". Don't stack hedges — one honest qualifier reads as confidence, three
   read as an excuse. SCIENCE.md section 10 lists the allowed wording.
+- A request for the person's own input says what it costs and that skipping it
+  is fine: "takes a few seconds, and missing one is fine". Never imply a duty,
+  a streak or a quota.
 - Notifications name the prediction in the title and explain it in one
   sentence. Avoid unsupported time windows, scores, sleep history and
   sensitive details on the lock screen. Wind-down is a planning prompt.

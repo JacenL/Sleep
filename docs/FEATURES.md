@@ -14,6 +14,8 @@ forecast adjustment or permanent Lock Screen display.
 | --- | --- | --- |
 | First | Log a nap by length, optionally place it, find and correct it in Day log | Solves recall directly. Conversion and data integrity come first. |
 | Next | Fast activity entry, check-in access and opt-in workouts | The same history view can show context without collecting an entire diary. |
+| Dec 22 | Sleep counted as time asleep, estimated from time in bed, and a gap between recorded nights filled from the usual night | Both were comparing the wrong things against a target that means sleep. Labelled estimates, switchable, SCIENCE.md 3.2 and 3.3. |
+| Dec 22 | Check-in prompts, a few a day, opening the rating form when tapped | The only way to settle which body clock is the owner's (SCIENCE.md 4.4). Times are placed where the candidate curves disagree, SCIENCE.md 7.1. |
 | Then | Start Nap with a finish time, optional system alarm and an optional rest receipt | Adds convenience after a safe way to record actual sleep exists. |
 | Optional | Pin a shortcut, then consider a native Lock Screen control or private Live Activity | A configured shortcut can satisfy the need without another signed target. Add the extension only if it removes friction in device testing. |
 | Next, under accuracy first | Activity effects on the curve, a nap's lift and grogginess, a likely time for a length-only nap, a suggested nap window | Deferred in this file for want of validation. [SCIENCE.md section 1.1](SCIENCE.md#11-how-a-number-is-chosen-accuracy-first) now asks for the best estimate the studies support instead, labelled and ranged. Queued as "M7 — Accuracy first" in [ROADMAP.md](ROADMAP.md). |

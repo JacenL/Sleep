@@ -51,6 +51,33 @@ Codex stopped on December 18 with a script and no conclusion. Finished on Decemb
 - Code: `McCauleyModel`, `ShortNightTrend`, `sleep-curve --lapses` and
   `check_mccauley.py` in the package, `ShortNightCard` in the app.
 
+## Accuracy run and check-ins (December 22 evening, Claude)
+
+- `Estimates.swift`: `SleepEstimates`, with `off` and `live`. `live` estimates
+  time asleep at 85.7% of time in bed and fills a gap between recorded nights
+  from the usual night; the app passes it, everything else keeps `off`.
+  Derivations and ranges: SCIENCE.md 3.2 and 3.3, with rows in the register.
+- `SAFTEModel.swift`, `UnifiedPerformance.swift`: both models implemented and
+  reproduced by independent Python (`Verification/check_safte_model.py`, 48
+  checks; `check_ump.py`). Neither feeds a number on screen.
+- `CheckInPlan.swift`: prompt times placed where the two candidate body clocks
+  disagree most (SCIENCE.md 7.1). `CheckInRoute.swift` opens the rating form
+  when a prompt is tapped. `ReminderPreferences.checkInsPerDay` switches them
+  on, three a day from the first launch of this version.
+- `allowNotifications()`: a preference written for someone never passes through
+  `save`, which is the only thing that asks iOS, so the Reminders screen now
+  says when iOS has not been asked and offers the tap that asks it.
+- Tests: `SleepEstimatesTests`, `UnknownNightFillTests`, `CheckInPlanTests`,
+  `SAFTEModelTests`, `UnifiedPerformanceTests`, `CheckInSchedulingTests`,
+  `CheckInRouteTests`, `AllowNotificationsTests`, and a UI test for the
+  check-in switch.
+
+Three faults were found by the tests and the fixtures rather than by reading:
+the sparse fixture filled nine of fourteen days from five recorded nights, the
+night card went on comparing time in bed with a target that means sleep, and
+preferences stored before check-ins existed would have failed to decode and
+silently switched off someone's reminders.
+
 ## Decisions that differ from the plan
 
 - **An unreadable day-log row** is exported as `unreadable` instead of stopping
@@ -88,6 +115,12 @@ Xcode 26.6, iOS 26.5 simulators (iPhone 17 Pro Max and iPhone 17e), December 21 
 
 - On the final code, December 22: 149 science tests, 209 app unit tests and the
   whole UI suite of 33, accessibility audits included.
+- After the evening's accuracy run: **208 science tests and 216 app unit
+  tests**, with the reminder and debt UI tests run individually. Screens looked
+  at in the simulator with detected nights, HealthKit nights and no data.
+- Installed on the owner's iPhone on December 22 (`7bb0504`). The database was
+  copied before, after, and after the first launch: 11 sleep entries with
+  identical start and end times each time.
 - `-previewDark NO` used to follow the simulator, and the iPhone 17e was set to
   dark, so audits named "light" there had checked dark. It now forces light, and
   the run above covers both.
