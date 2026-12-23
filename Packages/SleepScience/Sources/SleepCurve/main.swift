@@ -30,6 +30,10 @@ usage: sleep-curve [--preset NAME | --history FILE.csv] [--day YYYY-MM-DD]
   --need      sleep need N in hours (default: 8)
   --tz        time zone identifier (default: the machine's)
   --step      minutes between rows, in whole seconds (default: 5)
+  --type      rated circadian type: morning|intermediate|evening|extremeEvening (Ingre model 6d,
+              which drops the 12 h term). Without it the mid-sleep heuristic sets the phase
+  --phase     circadian acrophase in local decimal hours, overriding --type and the heuristic.
+              For comparing phase choices on one history; the app never takes a phase this way
   --inertia   add sleep inertia W (off in v1)
   --no-brake  use the original exponential sleep recovery
 """
@@ -69,7 +73,7 @@ while let argument = arguments.popFirst() {
     switch argument {
     case "--inertia", "--no-brake": flags.insert(argument)
     case "-h", "--help": print(usage); exit(0)
-    case "--preset", "--history", "--day", "--need", "--tz", "--step":
+    case "--preset", "--history", "--day", "--need", "--tz", "--step", "--type", "--phase":
         guard let value = arguments.popFirst() else { fail("missing value for \(argument)") }
         guard options[argument] == nil else { fail("duplicate option \(argument)") }
         options[argument] = value
@@ -190,11 +194,18 @@ let firstDay = episodes.map { calendar.startOfDay(for: $0.end) }.min() ?? target
 let days = DayAssigner.days(from: episodes, firstDay: min(firstDay, target), lastDay: target, calendar: calendar)
 let schedule = HabitualSchedule.from(days: days, through: target, calendar: calendar)
 
-var parameters = ThreeProcessParameters.published
+let ratedType = options["--type"].map { name -> IngreCircadianType in
+    guard let type = IngreCircadianType(rawValue: name) else { fail("Unknown --type \(name).") }
+    return type
+}
+var parameters = ratedType == nil ? ThreeProcessParameters.published : .typeAdjusted
 parameters.includeSleepInertia = flags.contains("--inertia")
 parameters.brakeEnabled = !flags.contains("--no-brake")
 let model = ThreeProcessModel(parameters: parameters)
-let acrophase = schedule.acrophaseHours(parameters: parameters)
+let acrophase = options["--phase"].map { text -> Double in
+    guard let hours = Double(text), hours >= 0, hours < 24 else { fail("--phase must be 0 to 24.") }
+    return hours
+} ?? ratedType?.phaseHours ?? schedule.acrophaseHours(parameters: parameters)
 let input = AlertnessInput(sleep: episodes.flatMap(\.fragments), sleepNeedHours: need, acrophaseHours: acrophase,
                            calendar: calendar)
 

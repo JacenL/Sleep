@@ -106,15 +106,57 @@ the shape of the fortnight, so adopting one trades away the other. That is the
 owner's decision (SCIENCE.md 4.1, step 5), and it is now a choice between three
 working, reproduced models.
 
+## The accuracy audit, December 22 evening
+
+Every number the app produces, ranked by what being wrong is worth:
+[RESEARCH.md, "Accuracy audit"](RESEARCH.md#accuracy-audit--december-22-2026).
+The owner's own figures stay in `private-sleep/analysis/NOTES.md`.
+
+Two defects are now built, tested and **switched off**, because each changes
+what a number on screen means and that needs the owner's word:
+
+- **Time asleep, estimated from time in bed** (SCIENCE.md 3.2). The app
+  subtracts time in bed from a sleep need that means sleep. Boulos et al. 2019
+  pool 169 polysomnography studies: efficiency 85.7%. `SleepEstimates
+  .applyEfficiency`. Their own fall-asleep allowance of 15 min is credited
+  back first, so the estimate never charges twice for falling asleep.
+- **A night nobody knows** (SCIENCE.md 3.3). The model filled it with the
+  sleep target while the ledger skipped the day, so the curve slept and the
+  debt stood still. Now both fill it with the median recorded night.
+  `SleepEstimates.fillUnknownWithObserved`.
+
+Switching either on changes the headline debt a lot; the private notes have
+the four numbers to show the owner.
+
+**The largest finding is neither of those.** The app takes the body clock from
+the rated morning-or-evening question whenever there is one, and ignores the
+recorded sleep timing. On the owner's real history those two routes put the
+daily peak 4 h 30 min apart, and the whole four-option question spans only 2 h
+of phase, so no answer they could give would reach the later figure. It is not
+a one-line fix: the two phases belong to different model variants, and the
+literature says mid-sleep moves the body clock by less than an hour per hour.
+Nothing in their data can settle it, because `ZALERTNESSCHECK` is empty — no
+check-in has ever been recorded. That makes M7 item 11 the unblocker.
+
+**New tools.** `sleep-curve --type` and `--phase` compare phase choices on one
+history. `private-sleep/analysis/efficiency_effect.py` runs the ledger four
+ways on the owner's own nights. The Mac's power log (`pmset -g log`, read
+only) judged three of the four newest nights and needs nothing from them.
+
 ## Next step
 
-M7 item 1, which starts with the owner's real nights: copy the phone's database,
-compare the detected start and end with what they remember, and write the result
-in `private-sleep/analysis/NOTES.md`. Collect those nights before changing the
-detection rule — they are both the acceptance test for M2 and the measuring stick
-for every later change.
+Three answers from the owner, in this order: whether the two built estimates go
+on, whether the app may prefer their own recorded timing over their rated type,
+and whether they will do check-ins for a fortnight. The third decides the
+largest open question and nothing else can.
 
-Waiting on the owner: whether a small Mac helper may tell the app when the Mac was
-last used; whether logged activities should move the main energy number or sit
-beside it; whether they will do two or three check-ins a day for a fortnight; and
-whether the app may set their sleep need itself or only suggest it.
+Then the detection half of items 4 and 5 in the audit, which needs a fresh
+motion export: iOS keeps about seven days, so the nights of Dec 19 and 20 stop
+being readable around Dec 26. That needs a temporary build installed on their
+phone, so it needs their yes.
+
+Also waiting on the owner: whether a small Mac helper may tell the app when the
+Mac was last used — the audit makes this more valuable, since the Mac log is
+currently the only thing that can contradict a detected night; whether logged
+activities should move the main energy number or sit beside it; and whether the
+app may set their sleep need itself or only suggest it.
