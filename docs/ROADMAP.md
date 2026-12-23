@@ -13,9 +13,20 @@ Start a nap with an optional wake alarm, and the Repeated short nights card in
 Insights. [PROGRESS.md](PROGRESS.md) says what exists, how it was checked, what
 wasn't and why.
 
-**On the iPhone.** `c47dd32` was installed on December 22 and opens. A private copy
-of the database was opened with it first. Every earlier sleep entry was unchanged
-after the install and after the first launch.
+**On the iPhone.** `ef9022c` was installed on December 22, over the top of
+`c47dd32`, with the whole accuracy run and the check-ins in it. No stored model
+changed, so no private copy was needed first. The database was copied before and
+after: 11 sleep entries and 60 app-use rows, byte for byte the same start and end
+times, with the backups in `private-sleep/phone/pre-checkins-1222` and
+`post-checkins-1222`.
+
+Two things on that build need the owner. Check-ins switch themselves on at first
+launch, three a day, but prompts are only scheduled while notifications are
+allowed: Settings, Reminders. And the sleep debt now reads about three times what
+it did, because time asleep is estimated from time in bed and a gap between
+recorded nights is filled from the usual night
+([SCIENCE.md 3.2](SCIENCE.md#32-estimated-time-asleep-2026-12-22) and
+[3.3](SCIENCE.md#33-a-night-nobody-knows-2026-12-22)); they chose both.
 
 The free signing was renewed that day and lasts until about 5:20 PM Eastern on
 **December 29**. If it runs out, the app stops opening until it is installed again.
