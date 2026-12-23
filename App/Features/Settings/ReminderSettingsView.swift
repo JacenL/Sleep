@@ -98,6 +98,21 @@ struct ReminderSettingsView: View {
                 Button("Open notification settings") {
                     if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
                 }
+            } else if scheduler.access == .unknown && scheduler.enabled {
+                HStack(spacing: Spacing.m) {
+                    IconBadge(systemName: "bell.badge", tint: Palette.secondaryText)
+                    Text("iOS hasn’t been asked yet")
+                }
+                Button("Allow notifications") {
+                    Task {
+                        do {
+                            try await scheduler.allowNotifications()
+                            await environment.refreshReminders()
+                            environment.requestReminderRefresh()
+                        } catch { problem = error.localizedDescription }
+                    }
+                }
+                .accessibilityIdentifier("allow-notifications")
             } else if scheduler.paused && scheduler.enabled {
                 HStack(spacing: Spacing.m) {
                     IconBadge(systemName: "bed.double.fill", tint: Palette.sleep)
@@ -123,7 +138,9 @@ struct ReminderSettingsView: View {
             }
         } footer: {
             if scheduler.access == .unknown {
-                Text("Choose events and tap Save to request notifications. You can keep using Sleep without them.")
+                Text(scheduler.enabled
+                     ? "Nothing can be sent until iOS is asked. Allowing takes one tap, and you can keep using Sleep without it."
+                     : "Choose events and tap Save to request notifications. You can keep using Sleep without them.")
             } else if hasChanges {
                 Text("Save to apply your changes.")
             } else if scheduler.access == .denied && scheduler.enabled {

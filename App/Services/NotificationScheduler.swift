@@ -228,6 +228,17 @@ final class NotificationScheduler {
 
     func checkAccess() async { access = await center.access() }
 
+    /// Ask iOS for permission, on an explicit tap. Settings written for someone — the check-ins
+    /// the owner asked to have set up — never went through `save`, so nothing had asked yet, and
+    /// a switch that is on while iOS was never asked sends nothing at all.
+    func allowNotifications() async throws {
+        access = await center.access()
+        guard access == .unknown else { return }
+        try await center.requestAccess()
+        access = await center.access()
+        checked = false
+    }
+
     /// Different dashboards can load Health data concurrently. Order the reads by
     /// their start, so a late response can't replace a newer plan or a pause.
     func beginRead() -> Int {

@@ -261,3 +261,31 @@ import UserNotifications
         route.requested = false
     }
 }
+
+/// Settings written for someone, rather than saved by them, still need iOS to be asked.
+@MainActor struct AllowNotificationsTests {
+    @Test func askingIsExplicitAndHappensOnce() async throws {
+        let center = MemoryReminderCenter()
+        center.decision = .allowed
+        let scheduler = NotificationScheduler(center: center)
+        #expect(center.requests == 0)
+
+        try await scheduler.allowNotifications()
+        #expect(center.requests == 1)
+        #expect(scheduler.access == .allowed)
+
+        // Already answered: asking again would do nothing and must not prompt.
+        try await scheduler.allowNotifications()
+        #expect(center.requests == 1)
+    }
+
+    @Test func aRefusalIsNotAskedAgain() async throws {
+        let center = MemoryReminderCenter()
+        center.decision = .denied
+        let scheduler = NotificationScheduler(center: center)
+        try await scheduler.allowNotifications()
+        #expect(scheduler.access == .denied)
+        try await scheduler.allowNotifications()
+        #expect(center.requests == 1)
+    }
+}
