@@ -65,6 +65,32 @@ final class ReminderUITests: XCTestCase {
     }
 
     #if targetEnvironment(simulator)
+    /// The whole path with the real notification centre: switch check-ins on, let iOS ask,
+    /// allow, and see the prompts listed. This is what the owner's phone does once permission
+    /// is granted, so it is the only honest way to say the feature works.
+    @MainActor func testCheckInsSchedulePromptsOncePermissionIsGranted() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-fixture", "regular", "-openOnInsights", "YES", "-reminderDeliveryTest", "YES"]
+        open(app)
+        let control = app.switches["checkins-on"].firstMatch
+        for _ in 0..<4 where !control.isHittable { app.swipeUp() }
+        XCTAssertTrue(control.waitForExistence(timeout: 6))
+        toggle(app, "checkins-on")
+
+        let permission = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        if permission.waitForExistence(timeout: 6), permission.buttons["Allow"].exists {
+            permission.buttons["Allow"].tap()
+        }
+        // The prompts appear in the schedule, which is the same list the owner sees.
+        let schedule = app.staticTexts["Scheduled · next 48 hours"]
+        for _ in 0..<6 where !schedule.exists { app.swipeUp() }
+        XCTAssertTrue(schedule.waitForExistence(timeout: 10))
+        let prompts = app.staticTexts.matching(NSPredicate(format: "label == %@", "Check-in"))
+        XCTAssertTrue(prompts.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertGreaterThanOrEqual(prompts.count, 1)
+        screenshot(app, "check-ins-scheduled")
+    }
+
     /// Uses the real simulator notification service with a single silent test message.
     /// The app records the foreground notification delegate callback, not just submission.
     @MainActor func testSimulatorNotificationArrives() {
