@@ -395,7 +395,7 @@ private struct LastNightRow: View {
                         if let bed = night.firstBed, let wake = night.lastWake {
                             Text(Formatting.time(bed) + " – " + Formatting.time(wake)).font(.subheadline.monospacedDigit()).foregroundStyle(Palette.secondaryText)
                         } else {
-                            Text(day.hasNightData ? day.nightStatus : "Not recorded yet. Your usual night is assumed.").font(.subheadline).foregroundStyle(Palette.secondaryText)
+                            Text(day.hasNightData ? day.nightStatus : "Not recorded yet. A night at your usual times is assumed.").font(.subheadline).foregroundStyle(Palette.secondaryText)
                         }
                     }
                     if !size.isAccessibilitySize { Spacer(minLength: 0) }
@@ -449,7 +449,7 @@ private struct ForecastBasis: View {
                             } else if day.noSleepMarked {
                                 Text("You logged no overnight sleep")
                             } else if !day.hasNightData {
-                                Text("Assumed target duration · missing night")
+                                Text("Missing night · filled in at your usual times")
                             } else {
                                 ForEach(day.mainSleep, id: \.start) { episode in
                                     Text(Formatting.duration(episode.asleepDuration) + " · " + SleepDataViewModel.originText(episode.origins))
@@ -466,7 +466,7 @@ private struct ForecastBasis: View {
                 } header: {
                     Text("Forecast day and \(nights.count - 1) prior days")
                 } footer: {
-                    Text("The model uses earlier days to estimate sleep pressure. Only the forecast fills missing nights. Debt skips them.")
+                    Text("The model uses earlier days to estimate sleep pressure. It counts 86% of an estimated night as sleep, and fills in a missing one. Debt fills one only between recorded nights, once seven of the last 14 are known.")
                 }
                 MethodLink()
             }

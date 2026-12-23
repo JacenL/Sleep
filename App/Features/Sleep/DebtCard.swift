@@ -46,10 +46,18 @@ struct DebtCard: View {
                     Text("Includes nights the phone estimated as zero sleep.").font(.footnote).foregroundStyle(Palette.secondaryText)
                 }
                 if ledger.daysWithoutData > 0 {
-                    Text("Limited data. Missing nights leave the balance unchanged.").font(.footnote).foregroundStyle(Palette.secondaryText)
+                    Text(missingNights).font(.footnote).foregroundStyle(Palette.secondaryText)
                 }
             }
         }
+    }
+
+    private var missingNights: String {
+        let filled = ledger.entries.count(where: \.filledFromUsualNight)
+        if filled == 0 { return "Limited data. Missing nights leave the balance unchanged." }
+        return filled == ledger.daysWithoutData
+            ? "Limited data. Missing nights are filled with your usual night."
+            : "Limited data. Missing nights between recorded ones are filled with your usual night. Others leave the balance unchanged."
     }
 
     private var trend: some View {
@@ -145,7 +153,7 @@ private struct Contributions: View {
                     }
                 }
             } header: { Text("Change in estimated debt") } footer: {
-                Text("Each night compared with your \(Formatting.duration(ledger.sleepNeedHours * 3600)) target. We count 86% of time in bed as sleep, our best estimate from sleep-laboratory studies, so a night counts for less than it lasted. The balance never goes below zero.")
+                Text("Each night compared with your \(Formatting.duration(ledger.sleepNeedHours * 3600)) target. We count 86% of an estimated night as sleep, our best estimate from sleep-laboratory studies, so it counts for less than it lasted. Hours you type in count in full. The balance never goes below zero.")
             }
             MethodLink()
         }

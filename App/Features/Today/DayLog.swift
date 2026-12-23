@@ -117,7 +117,10 @@ struct JournalBar: View {
         case .sleep(let span):
             let day = Calendar.current.startOfDay(for: span.end)
             let known = dashboard.snapshot?.days.first { $0.day == day }?.hasNightData == true
-            return "Nap added to your sleep log." + (known ? "" : " Debt skips this date until its night is known.")
+            let filled = dashboard.snapshot?.ledger.entries.first { $0.day == day }?.filledFromUsualNight == true
+            return "Nap added to your sleep log."
+                + (known ? "" : filled ? " Its night is unknown, so debt assumes your usual one."
+                    : " Debt skips this date until its night is known.")
         }
     }
 }

@@ -291,12 +291,13 @@ struct MethodLink: View {
                 }
                 Section("Time asleep — our best estimate") {
                     Text("Your phone can tell when it stopped moving. It can’t tell whether you were asleep. Everything automatic here measures time in bed, while your nightly target, your sleep debt and the energy forecast are all about sleep.")
-                    Text("So we estimate: we count 86% of a recorded night as sleep, and keep the waking time, which the phone sees most clearly. The figure comes from a 2019 review of 169 sleep-laboratory studies of 5,273 healthy adults, where sleep efficiency averaged 85.7%, somewhere between 84.8% and 86.6%. Under 35 it was nearer 89%, and we don’t ask your age.")
-                    Text("On a typical night this takes off about 50 minutes, and it raises your sleep debt. It is an average of other people, not a measurement of you: on any given night you may have slept more or less of the time you were in bed. Any time you allow for falling asleep is credited back first, so it is never counted twice.")
+                    Text("So we estimate: we count 86% of an estimated night as sleep, and keep the waking time, which the phone sees most clearly. The figure comes from a 2019 review of 169 sleep-laboratory studies of 5,273 healthy adults, where sleep efficiency averaged 85.7%, somewhere between 84.8% and 86.6%. Under 35 it was nearer 89%, and we don’t ask your age.")
+                    Text("Eight hours in bed comes to about 6 h 50 min asleep, which raises your sleep debt. Hours you type in yourself count in full. It is an average of other people, not a measurement of you: on any given night you may have slept more or less of the time you were in bed. Any time you allow for falling asleep is credited back first, so it is never counted twice.")
                 }
                 Section("A night your phone missed — our best estimate") {
-                    Text("When a night between two recorded ones has no data at all, we assume you slept your usual night — the middle one of your last 14 — at your usual times, and the debt moves with it. We used to assume you hit your target, which invented sleep for anyone who habitually sleeps less than they aim for.")
-                    Text("Days before your first recorded night are left out instead. The app wasn’t watching then, and guessing there would stretch your history back before it began.")
+                    Text("When a night between two recorded ones has no data at all, we assume you slept your usual night: the middle time asleep of up to 14 recorded nights, at your usual times. The debt moves with it. We used to assume you hit your target, which invented sleep for anyone who habitually sleeps less than they aim for.")
+                    Text("This needs seven recorded nights out of the last 14. With fewer, the forecast assumes your target and the debt skips the night. The same goes for days before your first recorded night, when the app wasn’t watching.")
+                    Text("The forecast also assumes your usual night when the latest one isn’t recorded yet. The debt waits until a later night is known.")
                     Text("Nothing can check a night nobody recorded, so these days stay marked as unknown and the figures they feed stay low confidence. Adding the night yourself replaces the guess.")
                 }
                 Section("Sleep plan") {

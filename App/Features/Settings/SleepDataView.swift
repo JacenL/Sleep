@@ -14,7 +14,7 @@ struct SleepDataView: View {
                     get: { model.lastNightMarkedNoSleep },
                     set: { marked in Task { await model.setNoSleep(marked, nightEndingOn: model.lastNight) } }))
             } footer: {
-                Text("A night with nothing recorded or detected is assumed to be a usual night in the forecast.")
+                Text("The forecast fills in a night with nothing recorded or detected at your usual times.")
             }
             daysSection
         }
