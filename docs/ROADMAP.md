@@ -30,6 +30,16 @@ recorded nights is filled from the usual night
 ([SCIENCE.md 3.2](SCIENCE.md#32-estimated-time-asleep-2026-12-22) and
 [3.3](SCIENCE.md#33-a-night-nobody-knows-2026-12-22)); they chose both.
 
+**`main` is still 105 commits behind, on purpose.** The owner asked for
+`m2-data-layer` to be pushed to `main` on December 22. The full suite was run
+first and one test failed: Apple's contrast audit, on the weekday label of the
+nights Timeline. It is pre-existing, it reproduces at `c6ba856`, and the
+colours measure 6.41:1 and 7.61:1 against a 4.5:1 requirement, so the report
+is unexplained. The audit also depends on which nights view the simulator last
+had. Both are written up in [PROGRESS.md](PROGRESS.md), "Open: one
+accessibility audit fails". **Ask the owner before fast-forwarding `main`**:
+they were asked whether to fix it first or push anyway, and had not answered.
+
 **What comes next.** Let the check-ins accumulate, then read them: nothing else
 can settle [SCIENCE.md 4.4](SCIENCE.md#44-which-body-clock-is-theirs-open-2026-12-22),
 the largest open question. Before the ratings can be read, the comparison has to

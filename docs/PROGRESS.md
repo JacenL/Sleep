@@ -78,6 +78,41 @@ night card went on comparing time in bed with a target that means sleep, and
 preferences stored before check-ins existed would have failed to decode and
 silently switched off someone's reminders.
 
+## Open: one accessibility audit fails, and the test is not deterministic
+(found 2026-12-22 night, not fixed)
+
+`DataLayerUITests/testAccessibilityAudit` fails on the **iPhone 17e** with
+`Contrast failed | Tue | (30.0, 659.2, 19.3, 13.3)`, in light and in dark. The
+element is the weekday label of the first row of the nights **Timeline**
+(`NightlyHistoryView`, the `.caption` `Palette.secondaryText` label above the
+day numeral).
+
+Two separate problems.
+
+1. **The test depends on leftover state.** It never sets `-nightsView`, so it
+   audits whichever of Timeline, Month or Blanket that simulator last had. The
+   same commit passes or fails depending on it. This is what made the failure
+   look like a regression from the December 22 work at first: a run at
+   `c6ba856` passed only because that simulator was on Month. Pinned to
+   Timeline, `c6ba856` fails identically, same element, same frame, so the
+   defect **predates** that day's work and is almost certainly on `main` too.
+2. **The reported failure is unexplained.** The colours are not marginal:
+   `SecondaryText` on `Inset` is **6.41:1** in light and **7.61:1** in dark,
+   against the 4.5:1 that text under 18 pt needs, and `PaletteTests` asserts
+   that pair and passes. No pair of surrounding colours (`Inset`, `Surface`,
+   either scheme) falls below the threshold, so Apple's audit is measuring
+   something other than the asset colours. The cause was not found. Do not
+   assume it is a false positive without finding it.
+
+To reproduce, add `"-nightsView", "Timeline"` to the audit's launch arguments
+and run it on the iPhone 17e. A fix should probably pin the view so the test
+stops depending on state, and then explain the contrast report before changing
+any colour.
+
+This is the one thing stopping `main` from being fast-forwarded: the rule is
+that `main` only takes a branch with tests passing. The owner was asked whether
+to fix it first or push `main` anyway, and had not answered.
+
 ## Decisions that differ from the plan
 
 - **An unreadable day-log row** is exported as `unreadable` instead of stopping
