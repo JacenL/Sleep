@@ -112,8 +112,10 @@ Every number the app produces, ranked by what being wrong is worth:
 [RESEARCH.md, "Accuracy audit"](RESEARCH.md#accuracy-audit--december-22-2026).
 The owner's own figures stay in `private-sleep/analysis/NOTES.md`.
 
-Two defects are now built, tested and **switched off**, because each changes
-what a number on screen means and that needs the owner's word:
+Two defects are built, tested and **switched on**: the owner chose both on
+2026-12-22, after seeing what each does to their own debt. The app passes
+`SleepEstimates.live`; `.off` is still the default everywhere else, so the
+research tools and McCauley's model reproduce published behaviour unchanged.
 
 - **Time asleep, estimated from time in bed** (SCIENCE.md 3.2). The app
   subtracts time in bed from a sleep need that means sleep. Boulos et al. 2019
@@ -125,8 +127,14 @@ what a number on screen means and that needs the owner's word:
   debt stood still. Now both fill it with the median recorded night.
   `SleepEstimates.fillUnknownWithObserved`.
 
-Switching either on changes the headline debt a lot; the private notes have
-the four numbers to show the owner.
+Two rules the sparse fixture forced out (SCIENCE.md 3.3): only a gap *between*
+recorded nights is filled, and only while at least seven of the fourteen days
+hold a night, so the balance is never mostly guesswork. The night card used to
+compare time in bed with a target that means sleep; the big figure is still the
+night as recorded, and the bar and caption now compare the estimate with the
+target. Both estimates are named in "How this is calculated".
+
+The private notes have the before-and-after debt figures.
 
 **The largest finding is neither of those.** The app takes the body clock from
 the rated morning-or-evening question whenever there is one, and ignores the
@@ -145,10 +153,9 @@ only) judged three of the four newest nights and needs nothing from them.
 
 ## Next step
 
-Three answers from the owner, in this order: whether the two built estimates go
-on, whether the app may prefer their own recorded timing over their rated type,
-and whether they will do check-ins for a fortnight. The third decides the
-largest open question and nothing else can.
+Two answers from the owner: whether the app may prefer their own recorded
+timing over their rated morning-or-evening answer, and whether they will do
+check-ins for a fortnight. The second decides the first and nothing else can.
 
 Then the detection half of items 4 and 5 in the audit, which needs a fresh
 motion export: iOS keeps about seven days, so the nights of Dec 19 and 20 stop
