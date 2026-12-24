@@ -56,18 +56,6 @@ struct SleepPlanLink: View {
     }
 }
 
-/// Bed to wake, with the length of the night between them.
-private struct NightPath: View {
-    let night: SleepPlan.Night
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.m) {
-            DurationText(night.wake.timeIntervalSince(night.bed))
-            PlanTimes(night: night)
-        }
-    }
-}
-
 struct PlanTimes: View {
     let night: SleepPlan.Night
 
@@ -109,10 +97,20 @@ private struct SleepPlanView: View {
             if let data = dashboard.snapshot {
                 let plan = data.plan
                 let week = plan.week(preferences)
+                if let next = week.first, data.forecast != nil {
+                    Section {
+                        let day = Calendar.current.component(.weekday, from: next.wake), hasOwnTime = preferences.weekdayWakes[day] != nil
+                        TonightTrial(data: data, planned: next, exception: hasOwnTime ? Calendar.current.weekdaySymbols[day - 1] : nil,
+                                     isUnsaved: preferences != data.preferences) { time in
+                            if hasOwnTime { preferences.weekdayWakes[day] = time } else { preferences.fixedWake = time }
+                        }
+                            .listRowInsets(EdgeInsets(top: Spacing.s, leading: 0, bottom: Spacing.l, trailing: 0))
+                            .listRowBackground(Color.clear).listRowSeparator(.hidden)
+                    }
+                }
                 Section {
                     if let next = week.first {
-                        NightPath(night: next)
-                            .padding(.vertical, Spacing.xs)
+                        PlanTimes(night: next).padding(.vertical, Spacing.xs)
                         LabeledContent("Wind down", value: Formatting.moment(next.windDown))
                         if next.bed < Date.now {
                             Text("This bedtime has passed. Less than the planned time remains before waking.")
@@ -128,7 +126,7 @@ private struct SleepPlanView: View {
                     if plan.allowanceMinutes > 0 {
                         LabeledContent("Time to fall asleep", value: "\(plan.allowanceMinutes) min")
                     }
-                } header: { ListCaption { Text("Next planned night") } }
+                } header: { ListCaption { Text("Your plan") } }
                 footer: { ListCaption {
                     Text("We count back from wake time using your target and any time you allow for falling asleep. Edit both in Settings. This plan doesn’t set an alarm or change your forecast.")
                 } }
