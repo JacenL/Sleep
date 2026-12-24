@@ -223,7 +223,7 @@ struct MethodLink: View {
                     Text("Two numbers below are our own best estimate: how much of your time in bed you were asleep, and what happened on a night your phone missed. Both are marked. Everything else is a published model or a presentation choice. Sleep stages and alarms timed to sleep cycles stay out: a phone on a nightstand can’t see them, so guessing would make the app less accurate, not more.")
                 }
                 Section(titled: "Phone estimates") {
-                    Text("Stillness and steps suggest when your phone was put down. This method estimates time in bed and hasn’t been validated against a sleep study. Quiet time awake can look like sleep. If there’s enough history but no long still stretch, the app may count zero sleep. Open the night in Sleep to clear an incorrect estimate or add an entry.")
+                    Text("Stillness and steps suggest when your phone was put down. This method estimates time in bed and hasn’t been validated against a sleep study. Quiet time awake can look like sleep. If there’s enough history but no long still stretch, the app may count zero sleep. Open that night in Nights to clear an incorrect estimate or add an entry.")
                     Text("Nudges lasting a few seconds are ignored. Sometimes your phone reports movement it can’t name. We treat 15 minutes or more of that without steps as still, because a phone lying in bed often looks that way. That’s our assumption, based on only a few nights.")
                     Text("Having Sleep open in the evening counts as being up, so a night can’t start before you last had it open. Evening means until an hour after your usual bedtime, or within an hour of when the night seemed to start. Opening it later in the night changes nothing. The app keeps these times for a few days, only on this iPhone.")
                     Text("An unknown motion interval can connect two still periods if no steps intervene. Leaving your phone behind can make a night look longer. Using it in bed or sleeping in a moving vehicle can shorten the estimate.")
@@ -249,7 +249,7 @@ struct MethodLink: View {
                     Text("The three-process model estimates alertness from sleep history and daily rhythms. It leaves out grogginess just after waking and may miss an afternoon dip or evening peak. Avoid using this forecast for safety decisions.")
                     Text("If you say whether you’re a morning or evening person, the model uses the daily rhythm published for that group. In the study behind the model, this fitted people’s own ratings a little better. It’s still a group average.")
                     Text("Without an answer, the model shifts your daily rhythm using your typical sleep midpoint. This is an approximation.")
-                    Text("The model can understate the effects of repeated short nights, which Insights estimates separately. It doesn’t account for caffeine, illness or light exposure.")
+                    Text("The model can understate the effects of repeated short nights, which Patterns estimates separately. It doesn’t account for caffeine, illness or light exposure.")
                     Text("A nap counts once it has a wake time. Naps logged by length alone, meals, caffeine, exercise and planned rests stay in Day log and change no numbers.")
                     Text("The percentage compares predicted alertness above the model’s minimum with a simulated rested peak on the same scale. We cap it at 105%. This is a display choice. It can’t measure performance.")
                     Text("The cat on Today sits up, settles or sleeps by that same prediction. It adds no information, and you can change it or send it away in Settings.")
@@ -259,7 +259,7 @@ struct MethodLink: View {
                     Text("Over 14 days, each shortfall adds to the balance. Extra sleep reduces it. The balance starts at zero, stays above or at zero and is capped at seven nights of your target. A zero balance doesn’t guarantee recovery.")
                 }
                 Section(titled: "Repeated short nights") {
-                    Text("The predicted energy curve levels off after a few short nights. In lab studies people kept getting slower for two weeks. This card uses a second published model, built from studies like those. The two use different scales, so it changes neither your energy nor your debt.")
+                    Text("The predicted energy curve levels off after a few short nights. In lab studies people kept getting slower for two weeks. The figure in Patterns uses a second published model, built from studies like those. The two use different scales, so it changes neither your energy nor your debt.")
                     Text("A slow reaction takes more than half a second on a 10-minute reaction test. We average the prediction from 2 to 14 hours after waking and show the difference from eight hours in bed every night. The authors advise against using the model as an absolute level.")
                     Text("It counts time in bed over the last \(Dashboard.historyDays) days and assumes eight hours a night before that. Missing nights also count as eight hours, so the figure can come out too low. It leaves out your nightly target, whether you’re a morning or evening person, travel and caffeine.")
                 }
