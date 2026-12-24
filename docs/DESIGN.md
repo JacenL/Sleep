@@ -62,7 +62,8 @@ Everything follows from it, and it tells measured from predicted at a glance.
   on 2026-12-24, and none with no cat).
 - **No cards.** `Block` sets a subject on the page itself, under a running
   stitch. `Patch` is the only filled shape, sewn on with a stitched edge and kept
-  for something to act on. Lists use `CozyList`, and links at the foot of a page
+  for something to act on. A `Block` that is a link needs `.contentShape(Rectangle())`,
+  or its blank parts don't respond. Lists use `CozyList`, and links at the foot of a page
   use `RowLinks`.
 - **Type.** Rockwell Bold for statements, headings and figures; SF Pro for
   everything else. Each tab opens with one large statement. Sizes and weights are
@@ -214,16 +215,16 @@ sleep anywhere in the app.
      8). Missing nights stay as plain knitting. Tap a row to name the night
      and open it, or hold and slide to read along the rows, with the row under the
      finger lifted off above it. Share it as a picture.
-3. **Sleep history** shows the week's average and opens every night. Offer
+3. **Estimated sleep debt** has its 14-day trend. Each night opens the nightly
+   contributions.
+4. **Sleep history** shows the week's average and opens every night. Offer
    7, 30 and 90 days, one year, and any custom range through today. Show the
    average, coverage, longest and shortest nights, and the nights grouped by
    month, newest first. Use one bar per night up to 45 nights, then one per
    week, then one per month. Keep this link even when the log is empty.
-4. **Export** previews the last rows as they will look in a spreadsheet,
-   then offers a CSV or a copy to paste. The default has eight plain columns.
-   A switch adds the rest. Say that the file holds private data.
-5. **Estimated sleep debt** has its 14-day trend. Each night opens the nightly
-   contributions.
+5. **Export**, from Sleep history, previews the last rows as they will look in a
+   spreadsheet, then offers a CSV or a copy to paste. The default has eight plain
+   columns. A switch adds the rest. Say that the file holds private data.
 6. Tapping a day opens **Day detail**: that night's episodes (with stages
    if HealthKit supplied them, attributed to the source), its origin line,
    an estimated energy curve for that day, and edit/add/delete. The app
@@ -337,9 +338,9 @@ change the active detector.
 
 Sections in order: **Tracking** (Motion & Fitness and Health status, with a
 way to fix each), **Going to sleep**, **You** (target, time to fall asleep,
-Personalize sleep), **Reminders**, **Your data** (Sleep history, Sleep log,
-Export or delete data) and **How it works**. Each section has one short
-footer at most.
+Personalize sleep), **Reminders** with the choice of cat, **Your data** (Sleep
+history, Sleep log, Export or delete data) and **How it works**. Each section has
+one short footer at most.
 
 **Sleep log** lists hand entries and every day as stored, with add, edit and
 "No sleep last night". It is for checking records. Sleep history is for
@@ -355,9 +356,10 @@ Deleting everything needs a second,
 differently worded button. It also resets settings, the plan and reminders,
 and says that past nights stay empty and Health is untouched.
 
-**Reminders** opens from Settings. Every event starts off.
-Only saving an enabled event can open the notification prompt. The three
-less common events sit under Other predicted events. Optional extra quiet
+**Reminders** opens from Settings. Every event starts off. Check-in prompts start on,
+three a day, but nothing is sent until iOS allows notifications.
+Only saving an enabled event, or Allow notifications, can open the system's
+prompt. The three less common events sit under Other predicted events. Optional extra quiet
 hours use the same local time controls as the weekly plan. Show the saved
 schedule for the next 48 hours, including the weekday. Explain when
 reminders are paused, blocked by iOS, missing data or awaiting a refresh.

@@ -1,10 +1,10 @@
 # Naps, Day log, planned rest and repeated short nights: status
 
-Updated December 24, 2026 · on `m2-data-layer` and pushed · the iPhone has the
-December 22 build, without the December 23 fixes below or the December 24 redesign
-and its second round ([ROADMAP.md](ROADMAP.md), "Status and handoff")
+Updated December 24, 2026 · on `m2-data-layer` · the iPhone has the December 22
+build, without the December 23 fixes below or the December 24 redesign
 
-Resume here. [Plan](IMPLEMENTATION_PLAN.md) · [features](FEATURES.md) ·
+For the current handoff and the next step, start from "Status and handoff" in
+[ROADMAP.md](ROADMAP.md). This page is the detail behind it. [Plan](IMPLEMENTATION_PLAN.md) · [features](FEATURES.md) ·
 [engineering](TECHNICAL_PLAN.md) · [design as built](DESIGN.md#naps-and-day-log)
 
 ## Phases
@@ -27,7 +27,8 @@ Resume here. [Plan](IMPLEMENTATION_PLAN.md) · [features](FEATURES.md) ·
   save, rolled back whole, refused during deletion.
 - `RestSession.swift`: the one stored rest and `RestKeeper`, which starts, ends
   and reconciles it. `RestAlarm.swift`: AlarmKit behind `AlarmSource`.
-- `DayLogModel`, `DayLog`, `NapEditor`, `RestEditor` in `Features/Today`.
+- `DayLogModel`, `DayLog`, `NapEditor`, `RestEditor` in `Features/Today`. Since
+  December 24 `QuickRow` there holds the Nap, Log and Day log buttons and the receipts.
 - `WorkoutLog.swift`: opt-in, held in memory while Day log is open.
 - `DayIntents.swift`: Log activity, Start a nap, End nap.
 - Tests: `DayJournalTests`, `JournalSafetyTests`, `RestSessionTests`,
@@ -45,12 +46,12 @@ Codex stopped on December 18 with a script and no conclusion. Finished on Decemb
   parameters is their rounding, confirmed on 48 readings not used to find it.
   [Results](RESEARCH.md#mccauley-results).
 - The model doesn't replace the energy curve, for the reasons given there.
-- It has one use, a card in Insights that says how much short nights are
+- It has one use, a block in Patterns that says how much short nights are
   predicted to add up beside eight hours a night
   ([SCIENCE.md section 4.2](SCIENCE.md#42-repeated-short-nights-mccauley-2013)).
-  Energy, debt, events and reminders are unchanged.
+  The energy curve, debt, events and reminders are unchanged.
 - Code: `McCauleyModel`, `ShortNightTrend`, `sleep-curve --lapses` and
-  `check_mccauley.py` in the package, `ShortNightCard` in the app.
+  `check_mccauley.py` in the package, `ShortNightBlock` in the app.
 
 ## Accuracy run and check-ins (December 22 evening, Claude)
 
@@ -151,6 +152,8 @@ Xcode 26.6, iOS 26.5 simulators (iPhone 17 Pro Max and iPhone 17e), December 21 
 - After the evening's accuracy run: **208 science tests and 216 app unit
   tests**, with the reminder and debt UI tests run individually. Screens looked
   at in the simulator with detected nights, HealthKit nights and no data.
+- After the redesign and its second round, December 24: 218 science, 220 app and 40
+  UI tests in one full run. [ROADMAP.md](ROADMAP.md) says what was looked at.
 - Installed on the owner's iPhone on December 22 (`7bb0504`). The database was
   copied before, after, and after the first launch: 11 sleep entries with
   identical start and end times each time.

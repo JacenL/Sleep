@@ -4,8 +4,9 @@ The December 16 review includes tracking and SAFTE updates from December 18.
 The [December 21 review](#timing-and-the-limits-of-a-nap-timer) covers naps,
 [activities](#activities-and-alertness), [other apps](#product-comparison) and
 [iPhone capabilities](#iphone-capabilities). [SCIENCE.md](SCIENCE.md) describes
-the calculations. The [audit](SCIENTIFIC_AUDIT.md) distinguishes the working
-app from the uncommitted journal draft and the proposed changes.
+the calculations. The [scientific audit](SCIENTIFIC_AUDIT.md) was written before the
+journal was built. The [accuracy audit](#accuracy-audit--december-22-2026) of
+December 22 ranks what is still wrong with the numbers.
 
 ## What the checks establish
 
@@ -338,8 +339,10 @@ time-of-day baseline. Do not interpret a percentage as test performance.
 
 ### Optional alertness check-ins
 
-Use **Insights → Alertness check-in** before looking at Energy. The optional
-**Open on Insights** preference changes the landing tab on a fresh launch.
+Use **Patterns → Alertness check-in** before looking at Today. The optional
+**Open on Patterns** preference changes the landing tab on a fresh launch. Since
+December 22 the app can also ask, a few times a day, and a tapped prompt opens the
+form ([SCIENCE.md 7.1](SCIENCE.md#71-check-in-prompts-asking-where-the-answer-matters)).
 No rating is required to use any other feature. A check-in describes the
 last five minutes. The app saves the local time and zone, response, and,
 if available, the original prediction with its model version, target,
@@ -378,14 +381,15 @@ the impact of sleep loss across days or fitness for a safety-critical task.
 This optional plan has not been run. Its purpose is to learn whether
 collecting independent comparisons is practical. Four weeks is a convenient
 way to include each weekday four times. It carries no claim of statistical
-power. No prompts, tracking settings or personal files have been created.
+power. The app's own check-in prompts came later and don't follow this plan: they
+choose their times to tell two body clocks apart.
 
 1. Before starting, record the build, time zone, nightly target, allowance,
    start date and three feasible local rating times spread across the
    usual waking day. Use 28 consecutive wake dates. Keep ordinary routines
    and include naturally occurring interruptions, short nights and days
    off. Do not replace missed dates with extra observations.
-2. Note bed and rise times before looking at Sleep. For the first displayed
+2. Note bed and rise times before looking at Nights. For the first displayed
    estimate, record the observation time, source and unedited interval,
    zero or missing status. A manual, automation or Health entry is not a
    phone motion estimate. Count these separately. Use a separate series
@@ -1097,7 +1101,7 @@ as in Fig. 6, hardly depends on the usual wake time:
 | 07:30 | 0.45 | 2.38 | 3.60 | 1.36 | 0.65 |
 | 12:00 | 0.68 | 2.74 | 3.96 | 1.59 | 0.65 |
 
-That difference is the card in Insights ([SCIENCE.md section 4.2](SCIENCE.md#42-repeated-short-nights-mccauley-2013)).
+That difference is the block in Patterns ([SCIENCE.md section 4.2](SCIENCE.md#42-repeated-short-nights-mccauley-2013)).
 Nothing here tests it on the owner or on phone estimates of time in bed.
 
 ### Rajdev 2013
@@ -1241,7 +1245,7 @@ Ranked by what each is worth. The owner's own figures are in
 
 | # | What is wrong | What it is worth | State |
 | --- | --- | --- | --- |
-| 1 | The body clock comes from a four-option question and ignores the recorded sleep timing | On a real 11-night history, the two routes put the daily peak **4 h 30 min** apart | Found, measured, **not changed**: no data can settle it yet |
+| 1 | The body clock comes from a four-option question and ignores the recorded sleep timing | On a real 11-night history, the two routes put the daily peak **4 h 30 min** apart | Found, measured, **not changed**: no data can settle it yet. Check-in prompts were built that evening to collect it |
 | 2 | Time in bed is counted as time asleep, against a need that means sleep | About **a seventh of the time in bed, every night**; on a real history the debt more than doubles | [SCIENCE.md 3.2](SCIENCE.md#32-estimated-time-asleep-2026-12-22). **Fixed**: the owner switched it on |
 | 3 | A night with no data: the model assumes a night at target, the ledger assumes nothing | The whole gap between target and usual night, on every day the phone misses | [SCIENCE.md 3.3](SCIENCE.md#33-a-night-nobody-knows-2026-12-22). **Fixed**: the owner switched it on |
 | 4 | Detection misses wakings in the night and can end a night late | One missed waking and one late wake in the four newest nights | Found. Needs a motion export to diagnose |

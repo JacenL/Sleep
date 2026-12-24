@@ -984,8 +984,8 @@ justify a personal hormone window. The 90-minute reminder is a convention.
 
 A second published model, used for one thing: how much short nights are
 predicted to add up. v1 stops changing after a few of them (section 4, "Known
-limitation"). It feeds nothing else. Energy, debt, events and reminders don't
-use it.
+limitation"). It feeds nothing else. The energy curve, debt, events and
+reminders don't use it.
 
 Output p is the expected number of lapses, reactions over 500 ms, on a
 10-minute psychomotor vigilance test. More is worse. Input is time in bed.
@@ -1026,7 +1026,7 @@ Conventions of this app, not from the paper:
 
 - Every stored day up to 64 is used. Before the first known night the routine is
   eight hours. A missing night also counts as eight hours, ending at the usual
-  wake time, which makes the figure too low if it was short. The card counts them.
+  wake time, which makes the figure too low if it was short. The caption counts them.
 - The trend ends at the last known night, and appears once 7 of the days shown
   are known.
 - Time in bed runs from the start to the end of a main sleep or nap, before the
@@ -1193,8 +1193,10 @@ today% = clamp( (peak A today  − 1) / (A_ref − 1), 0, 1.05 )
 
 `1` is the bottom of the model's scale. `today%` is "the most you are
 likely to reach today compared with a well-rested you"; `now%` is the
-current point on the curve. Show `today%` as the headline capacity figure
-and `now%` as the live value. Copy: "of your rested peak", never "of your
+current point on the curve. Today shows `now%`, or the same figure for the time
+under the ball while it is dragged. `today%` is the predicted peak in day details
+and in the sleep plan's trial night. Today stopped printing it with the redesign
+of 2026-12-24. Copy: "of your rested peak", never "of your
 maximum potential" or anything implying measurement.
 
 **The cat on Today** (`DisplayConventions.catRest`) is a drawing of the same
@@ -1370,9 +1372,9 @@ left out. Yarn changes at 5, 6, 7 and 8 hours for everyone. The steps are a
 drawing choice (`DisplayConventions.blanketHourSteps`). They are not
 thresholds for good or bad sleep and do not depend on the target.
 
-**Moon phase.** Scenery only, and not shown since the redesign of 2026-12-23. The phase is the fraction of the way
-between successive mean new moons in Meeus, *Astronomical Algorithms*
-(2nd ed., 1998), equation 49.1, without the periodic corrections. The mean
+**Moon phase.** Scenery only, and not shown since the redesign of 2026-12-24.
+The phase is the fraction of the way between successive mean new moons in
+Meeus, *Astronomical Algorithms* (2nd ed., 1998), equation 49.1, without the periodic corrections. The mean
 phase can differ from the true phase by up to about 14 hours, which is not
 visible at this size. It enters no calculation, and the app makes no claim
 about the moon and sleep.
@@ -1426,7 +1428,7 @@ in the same time zone. Save raw A, the reference-relative fraction, the
 waking date and the fixed-phase C component (Ingre eq. 1.7, p = 16.8 h).
 The latter is a clock-only comparator. Preserve limited-history flags.
 The limited-history flag follows the whole forecast input list on
-Energy. It includes any filled night or a default schedule even after
+Today. It includes any filled night or a default schedule even after
 the latest sample regains normal confidence. The report describes five
 minutes and the prediction describes a point in time. The snapshot must
 have been created during those five minutes.

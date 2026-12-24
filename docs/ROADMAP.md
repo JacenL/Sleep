@@ -2,35 +2,82 @@
 
 ## Status and handoff (2026-12-24)
 
-**Where things stand.** `main` and `m2-data-layer` hold the same code, the working
-app: automatic tracking, the Today, Nights and Patterns screens, reminders, export
-and settings. New work goes on `m2-data-layer`, and `main` moves only with the
-owner's yes.
+**Start here.** Any agent can pick this up from the table and the numbered list below.
 
-**Redesigned on December 24, not on the iPhone yet.** The owner asked for a
-complete overhaul of the interface that keeps every feature. Every screen, the
-shared components and the app icon are new: recorded sleep is drawn as knitting and
-the predicted day as yarn. [DESIGN.md](DESIGN.md) is rewritten and is the source of
-truth. No calculation, stored model or permission changed.
+| | |
+| --- | --- |
+| Code | `m2-data-layer` is the working app and has the newest commits. `main` and both branches on `origin` stop at `b6d9470`. The commits after it are not pushed: three wording fixes, a tap fix on Nights, and these docs. Pushing, and moving `main`, need the owner's yes |
+| Tests | All pass on that code: 218 science, 220 app and 40 UI tests, December 24, on iPhone 17e and iPhone 17 Pro Max simulators with iOS 26.5. The app builds. Nothing is known to fail |
+| iPhone | Runs `7bb0504` from December 22. Everything under "Not on the iPhone yet" is missing there |
+| Next step | Ask the owner for an install, item 1 under "What comes next" |
+| Dates | **About December 26**: iOS drops the motion history for the nights of December 19 and 20. **December 29, about 5:20 PM Eastern**: the free signing runs out |
+| Other folders | `sleep-claude` is clean and at `b6d9470`, so merge `m2-data-layer` into it first. `sleep-codex` holds uncommitted first drafts of the nap and McCauley work. Newer versions of both are here, so don't merge them. Don't delete them without the owner's yes |
 
-- Energy, Sleep and Insights are now **Today**, **Nights** and **Patterns**. Notes
-  below from before that day use the old names, and so do the code and `-tab`.
-- New files: `DesignSystem/YarnDay.swift` and `Features/Today/QuickRow.swift`.
+### What comes next
+
+1. **Install the current build,** with the owner's yes. Ratings collected on the old
+   build can't be compared with later ones, and the signing is running out. No stored
+   model, permission or `project.yml` setting has changed since `7bb0504`, so the
+   database doesn't need trying in the simulator first. Back it up all the same.
+   Steps: CLAUDE.md, "On the owner's iPhone".
+2. **Ask for a motion export on the same occasion.** It needs a temporary build on
+   the phone, so it needs their yes too. Findings 4 and 5 in the
+   [accuracy audit](RESEARCH.md#4-and-5-what-the-newest-nights-showed), wakings the
+   phone misses and a night that stored nothing, can't be diagnosed without one.
+3. **Check that check-in prompts arrive on the phone.** The owner said on December 22
+   that notifications are allowed. No prompt has been seen to arrive there.
+4. **Build the comparison the ratings need.** `AlertnessComparison` scores them
+   against one curve. [SCIENCE.md 4.4](SCIENCE.md#44-which-body-clock-is-theirs-open-2026-12-22),
+   the largest open question, needs them scored against both candidates over the same
+   times. This needs no phone and can start now. Reading the result needs about a
+   fortnight of ratings.
+5. **M7 item 1, falling asleep and not lying down.** Compare new nights with what the
+   owner remembers, asked before they look at the app. Add them to
+   `private-sleep/analysis/nights.txt` and run `check.sh` there. Collect nights before
+   changing the rule: they are the acceptance test for M2 and the measuring stick for
+   every later change. Results go in `NOTES.md` beside it.
+
+"M7 — Accuracy first" at the end of this file is the full backlog, in order.
+[SCIENCE.md 1.1](SCIENCE.md#11-how-a-number-is-chosen-accuracy-first) says how a
+number is chosen.
+
+### Waiting on the owner
+
+Don't act on these without an answer.
+
+- One past night still starts too early, because the phone lay still beside a
+  laptop. Only the owner can correct it, in the app. NOTES.md says which. A second
+  one was already corrected by December 22.
+- Accepting M2. Three good nights in a row, each within about 30 minutes,
+  was suggested as the bar. They have not agreed to it.
+- Whether Today should show the predicted peak as a percentage again. The redesign
+  dropped it. Dragging the ball to the peak still shows it.
+- Removing `MoonPhase.swift`, its tests and its paragraph in SCIENCE.md. Nothing has
+  used them since the redesign.
+- A small Mac helper that would tell the phone when the Mac was last used,
+  through iCloud. It would break the rule that everything stays on the phone.
+  It was offered and not answered, so it is not built.
+- Which alertness model to use in the long run (M2b below).
+
+### Not on the iPhone yet
+
+**Fixes to the accuracy run, December 23.** The December 22 build adds a night's debt
+at midnight for a night still to come, counts a filled night differently in the
+forecast and the debt, and saves check-in predictions that leave the estimates out.
+[PROGRESS.md](PROGRESS.md), "Fixes to the accuracy run", lists them.
+
+**The redesign, December 24.** The owner asked for a complete overhaul of the
+interface that keeps every feature. Every screen, the shared components and the app
+icon are new: recorded sleep is drawn as knitting and the predicted day as yarn.
+[DESIGN.md](DESIGN.md) is the source of truth. No calculation changed.
+
+- Energy, Sleep and Insights are now **Today**, **Nights** and **Patterns**. Older
+  notes below use the old names, and so do the folders in the code and `-tab`.
+- `DesignSystem/YarnDay.swift` and `Features/Today/QuickRow.swift` are new.
   `Sky.swift` and `EnergyCurve.swift` are gone, and the `…Card` files are `…Block`.
-- Today no longer prints the predicted peak as a percentage. Dragging the ball to the
-  peak shows it. The owner has been told and may want it back.
-- `MoonPhase.swift` in the science package, its tests and its paragraph in
-  SCIENCE.md have no user now. Remove them if the owner agrees.
-- Checked: 213 science, 220 app and 36 of 37 UI tests passed in one full run. The
-  other, the check-in schedule test, looked for a row without scrolling to it. It is
-  fixed and passed 8 times in a row on three simulators. Every screen was looked at on
-  an iPhone 17 simulator in light or dark, the tabs in both, with and without data.
-  Large text was looked at on Today and Nights only, and motion on recordings. **Not checked:** a real iPhone,
-  VoiceOver by hand, Reduce Motion by eye, and iOS 26.0, where the quick row can't be
-  hidden on pages under a tab.
 
-**A second round on the look, December 24, not on the iPhone yet.** The owner liked the
-redesign, said it was "not completely there", and asked for a cozy feel.
+**A second round on the look, the same day.** The owner liked the redesign, said it
+was "not completely there", and asked for a cozy feel.
 
 - Wool, yarn and needles have light and shade (`Wool.swift`). Pages stay flat.
 - A cat on Today shows the predicted level as a posture (`Cat.swift`, `TodayCat.swift`).
@@ -42,96 +89,37 @@ redesign, said it was "not completely there", and asked for a cozy feel.
 - Left out on purpose: Metal shaders, because every agent's build would need Xcode's
   Metal toolchain, and zoom transitions, which lose their source view after a swipe
   back on iOS 26.
-- Checked: all 218 science, 220 app and 40 UI tests passed in one full run on the
-  final code. By eye: Today at four times of day with all four coats, the empty
-  state, the plan in light, dark and very large text, and recordings of the ball and
-  the blanket slide. **Not checked:** a real iPhone, so not the purr, the taps or
-  battery use. The cat costs about 3% of a processor core in the simulator while it is
-  on screen.
 
-**New on December 22, and on the iPhone.** Naps logged by length, Day log,
-Start a nap with an optional wake alarm, and the Repeated short nights card in
-Insights. [PROGRESS.md](PROGRESS.md) says what exists, how it was checked, what
-wasn't and why.
+**Two faults of the redesign, fixed the same day.** How this is calculated still used
+the old tab names. On Nights, a tap on a blank part of Sleep history did nothing.
 
-**On the iPhone.** `7bb0504` was installed on December 22, over the top of
-`c47dd32`, with the whole accuracy run and the check-ins in it. No stored model
-changed, so no private copy was needed first. The database was copied before and
-after: 11 sleep entries and 60 app-use rows, byte for byte the same start and end
-times, with the backups in `private-sleep/phone/pre-checkins-1222` and
-`post-checkins-1222`.
+**Looked at in the simulator:** every screen in light or dark, the three tabs in both,
+with and without data. Today at four times of day with all four coats. The plan in
+light, dark and very large text. Motion on recordings. Otherwise large text was looked
+at on Today and Nights only.
 
-Two things to know about that build. Check-ins switch themselves on at first
-launch, three a day, but nothing is sent until iOS allows notifications, which
-the "Allow notifications" button in Settings, Reminders asks for. The owner said
-on December 22 that this is now allowed. It has not been checked on the phone, and
-no prompt has been seen to arrive there. And the sleep debt now reads well over
-twice what it did, because time asleep is estimated from time in bed and a gap
-between recorded nights is filled from the usual night
-([SCIENCE.md 3.2](SCIENCE.md#32-estimated-time-asleep-2026-12-22) and
-[3.3](SCIENCE.md#33-a-night-nobody-knows-2026-12-22)); they chose both.
+**Not checked:** a real iPhone, so not the purr, the taps or battery use. The cat
+costs about 3% of a processor core in the simulator while it is on screen. Also
+VoiceOver by hand, Reduce Motion by eye, and iOS 26.0, where the quick row can't be
+hidden on pages under a tab.
 
-**`main` is level with `m2-data-layer`** as of December 24. The owner asked for
-that push on December 22, one failing accessibility audit held it back, and on
-December 24, with the audit fixed, they asked for git to be brought up to date.
-[PROGRESS.md](PROGRESS.md), "Closed: the accessibility audit that failed", has the
-cause.
+### On the iPhone now
 
-**Fixed on December 23, not on the iPhone yet.** The December 22 build adds a
-night's debt at midnight for a night still to come, counts a filled night
-differently in the forecast and the debt, and saves check-in predictions that
-leave the estimates out. [PROGRESS.md](PROGRESS.md), "Fixes to the accuracy run",
-lists them. Install soon, with the owner's yes: ratings collected on the old
-build can't be compared with later ones.
+`7bb0504`, installed on December 22. It has naps logged by length, Day log, Start a nap
+with an optional wake alarm, Repeated short nights, the accuracy run and the
+check-ins. [PROGRESS.md](PROGRESS.md) says what each is and how it was checked. The
+database was copied before and after: the same 11 sleep entries and 60 app-use rows.
+The newest backup is `private-sleep/phone/post-checkins-1222`.
 
-**What comes next.** Let the check-ins accumulate, then read them: nothing else
-can settle [SCIENCE.md 4.4](SCIENCE.md#44-which-body-clock-is-theirs-open-2026-12-22),
-the largest open question. Before the ratings can be read, the comparison has to
-be built: `AlertnessComparison` scores ratings against one curve, and 4.4 needs
-them scored against both candidates over the same times.
-
-After that, the detection half of findings 4 and 5 in the audit, which needs a
-fresh motion export. iOS keeps about seven days, so the nights of December 19
-and 20 stop being readable around December 26. An export needs a temporary build
-on the owner's phone, so it needs their yes.
-
-The free signing was renewed that day and lasts until about 5:20 PM Eastern on
-**December 29**. If it runs out, the app stops opening until it is installed again.
-The data stays, and nights from the last seven days are filled in from the
-phone's own motion history. To renew it: CLAUDE.md, "On the owner's iPhone".
-
-**The rule changed on December 22.** "Published science only" is replaced by
-**accuracy first**: the most accurate number available for the owner — their own
-data, then a published model, then a best estimate from study results — left out
-only where it would be a random guess, and always labelled with its range.
-[SCIENCE.md section 1.1](SCIENCE.md#11-how-a-number-is-chosen-accuracy-first)
-is the method; "M7 — Accuracy first" below is the backlog it creates, in order.
-CLAUDE.md, DESIGN.md and FEATURES.md were brought into line the same day.
-
-**Alongside that,** M7 item 1, which starts with the nights themselves. Copy the
-phone's database, compare the detected start and end with what the owner
-remembers, and write the result in `private-sleep/analysis/NOTES.md`. The first
-night that can benefit from the app-use rule ends on December 19. Ask for their
-times before they look at the app, add them to
-`private-sleep/analysis/nights.txt` and run `check.sh` there. Those nights are
-both the acceptance test for M2 and the measuring stick for every later change
-to detection, so collect them before changing the rule.
-
-**Codex's last job is finished.** The McCauley check, its job 6, was completed
-here on December 22 ([results](RESEARCH.md#mccauley-results)). `sleep-codex` still
-holds uncommitted first drafts of that and of the nap work. Newer versions of
-both are here, so don't merge them.
-
-**Waiting on the owner.** Don't act on these without an answer.
-
-- Two past nights start too early, because the phone lay still beside a
-  laptop. Only the owner can correct them, in the app. NOTES.md says which.
-- Accepting M2. Three good nights in a row, each within about 30 minutes,
-  was suggested as the bar. They have not agreed to it.
-- A small Mac helper that would tell the phone when the Mac was last used,
-  through iCloud. It would break the rule that everything stays on the phone.
-  It was offered and not answered, so it is not built.
-- Which alertness model to use in the long run (M2b below).
+- Check-ins switched themselves on at first launch, three a day. Nothing is sent until
+  iOS allows notifications, which "Allow notifications" in Settings, Reminders asks for.
+- The sleep debt reads well over twice what it did before that build, because time
+  asleep is estimated from time in bed and a gap between recorded nights is filled from
+  the usual night ([SCIENCE.md 3.2](SCIENCE.md#32-estimated-time-asleep-2026-12-22) and
+  [3.3](SCIENCE.md#33-a-night-nobody-knows-2026-12-22)). The owner chose both.
+- If the signing runs out, the app stops opening until it is installed again. The data
+  stays, and nights from the last seven days are filled in from the phone's own motion
+  history.
 
 ### What changed on December 18
 
@@ -156,7 +144,7 @@ both are here, so don't merge them.
 - **Health allowed later** is read from the start again, so earlier nights are not
   missed. Tested with a scripted Health only.
 - **Redesign** of Energy, Sleep, Insights and Settings, with a new app icon.
-  DESIGN.md describes the result.
+  Replaced by the one of December 24.
 - **Model research.** SAFTE and Rajdev stay on hold, and every parameter in use
   was checked against its primary source (RESEARCH.md). No number changed.
 - **Export** defaults to eight plain spreadsheet columns, with a preview and
@@ -170,7 +158,7 @@ both are here, so don't merge them.
 | M1 · Calculations | Three-process forecast, debt ledger, event times, regularity, sensitivity report, diary comparison | Accuracy for one person, especially after repeated short nights |
 | M2 · Tracking | Automatic nights from motion, steps and app use, running on the owner's iPhone. Automatic zeros, corrections, merging, denied access, Shortcuts actions, reading Health | Accuracy on new nights, running the Shortcuts actions on a phone, live Health data and its background delivery. Writing hand entries to Health is allowed but not built |
 | M2b · Model choice | 40 three-process scenarios compared. The morning or evening question selects a published variant. SAFTE and the unified model of performance are implemented and reproduced, and feed nothing on screen. McCauley 2013 is reproduced and used only for repeated short nights | A full comparison and the owner's choice |
-| M3 · Energy | Predicted curve to drag along, the model's own events with explanations, rested comparison, forecast inputs, a seven-day sleep plan | Time ranges, only if justified |
+| M3 · Energy | Predicted curve to drag along, the model's own events with explanations, rested comparison, forecast inputs, a seven-day sleep plan with a trial night | Time ranges, only if justified |
 | M4 · Sleep | Last night, timeline, month, blanket, history up to any range, export, debt contributions, day details with editing and past curves | Health stages, if a wearable is added |
 | Naps and Day log | Naps by length or time, activities, planned rest with a wake alarm, optional workouts, three shortcuts | All of it on the phone: the alarm, Siri, a real workout |
 | M5 · Notifications | Optional local reminders, quiet hours, a 48-hour schedule, delivery in the simulator | Delivery on the phone, renewal over several days, Focus and travel |
@@ -178,7 +166,7 @@ both are here, so don't merge them.
 
 ### How it was checked
 
-- The combined code passes 149 science tests, 209 app tests and 33 UI tests.
+- The code of December 24 passes 218 science tests, 220 app tests and 40 UI tests.
   Real data is never used in a test.
 - Random sleep logs and detections are played with fixed seeds, over travel and
   clock changes (`SleepLogStressTests`, `RandomizedTrackingTests`).
@@ -200,16 +188,20 @@ VoiceOver, and reminders on the phone.
 
 ### Things that have caught us out
 
-- **The accessibility audit depends on the sky,** which follows the clock. It
-  now always checks one day sky and one night sky. At 7:30 it still flags
-  "Rested peak", which meets 4.5:1 in `PaletteTests`.
+- **The accessibility audit sees two times of day,** 10:30 in light and 21:00 in
+  dark. The yarn is laid out differently at each, and the evening adds Good night.
+  Other times aren't audited, so look at them.
 - **The contrast audit on the iPhone 17 Pro Max** flags text that is clearly above
-  4.5:1, and did before the redesign. Run `testAccessibilityAudit` on another size.
+  4.5:1, and did before the December 18 redesign. Run `testAccessibilityAudit` on another size.
 - **A simulator can be set to dark.** Until December 22 that turned the light
   audits dark. `-previewDark NO` now forces light, whatever the setting.
+- **A link without a filled background is only tappable on its text and drawings.**
+  Blocks have no fill, so give the label `.contentShape(Rectangle())`. Sleep history
+  on Nights lacked it. The tests missed it on narrow phones, where the middle of the
+  block isn't blank, and caught it on the iPhone 17 Pro Max.
 - **A lazy grid guesses its height.** When weeks differed, the month calendar drew
   its last week over the caption, but only when the app opened on that view.
-- **A short evening entry is that date's latest wake time,** so Energy counts the day
+- **A short evening entry is that date's latest wake time,** so Today counts the day
   from it until midnight. That follows from rule 6 and is not a new fault.
 - **The clipping audit** enlarges text, the page moves, and it then compares
   old positions with new ones. The test lets the page settle with one pass and
@@ -225,8 +217,9 @@ VoiceOver, and reminders on the phone.
 
 ### Remaining work in priority order
 
-These are the checks that finish M2 and feed every accuracy change; the
-features they judge are "M7 — Accuracy first" below.
+The immediate steps are under "What comes next" above. These are the longer checks
+that finish M2 and feed every accuracy change. The features they judge are "M7 —
+Accuracy first" below.
 
 1. **Check new nights on the iPhone.** Compare several with independent notes
    and note the first-load time. Two or three nights are a smoke test. Longer

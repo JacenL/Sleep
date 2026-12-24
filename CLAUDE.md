@@ -123,9 +123,13 @@ xcrun simctl launch --terminate-running-process booted com.jasonliang.sleep \
 | --- | --- |
 | `-fixture regular\|short\|irregular\|sparse\|empty` | an invented history, kept in memory |
 | `-fakeMotion YES`, `-completedMotionWeek YES` | runs detection on an invented week, up to now or with every night decided |
-| `-tab sleep`, `-nightsView Month` | opens on a tab or a view of Your nights (`Timeline`, `Month`, `Blanket`) |
+| `-tab sleep`, `-nightsView Month` | opens on a tab (`energy` is Today, `sleep` is Nights, `insights` is Patterns) or a view of Nights (`Timeline`, `Month`, `Blanket`) |
 | `-previewHour 14.5`, `-previewDark YES` | a time of day, or dark mode. `NO` forces light |
 | `-setupOffered YES` | skips the first-launch setup |
+| `-cat ginger` | the cat's coat: `grey`, `ginger`, `black`, `cream`, or `none` |
+| `-sampleCheckIns YES` | with `-fixture`, adds invented check-ins to a regular history |
+| `-motionChoice grant` | with `-fixture`, how the Motion & Fitness question gets answered. Any other value denies it |
+| `-reminderDeliveryTest YES` | with `-fixture`, sends real notifications in the simulator |
 
 ### On the owner's iPhone
 
@@ -151,6 +155,10 @@ Copy the database again afterwards and check that the rows of `ZSLEEPENTRY` in
 `default.store` are unchanged. If a change adds or alters a stored model, first
 open a private copy of the backup in the simulator with the new build, then
 uninstall it there.
+
+Don't launch the app on the phone from here to check it. In the evening each launch
+counts as the owner still being up, which can move that night's start. Look at
+screens in the simulator.
 
 The free developer account's signing lasts 7 days. After that the app won't
 open until it is built and installed again, and its data stays. A rebuild
