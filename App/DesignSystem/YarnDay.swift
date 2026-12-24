@@ -81,13 +81,14 @@ struct Yarn: View, Animatable {
         set { cursor = newValue.first; lift = newValue.second }
     }
 
-    static func radius(_ line: DayLine, _ cursor: Double) -> CGFloat { 21 - 8 * CGFloat(cursor / line.length) }
+    static func radius(_ line: DayLine, _ cursor: Double) -> CGFloat { 25 - 9 * CGFloat(cursor / line.length) }
 
     var body: some View {
         Canvas { context, _ in
             guides(context)
             let start = entry.map { Self.lead(from: CGPoint(x: $0, y: 0), to: line.point(0), heading: line.heading(0)) } ?? []
-            if cursor > 0 { ply(start + line.points(from: 0, to: cursor), context) }
+            let dye = Wool.Dye(Palette.thread, in: context.environment)
+            if cursor > 0 { Wool.yarn(start + line.points(from: 0, to: cursor), dye: dye, in: context) }
             if cursor < line.length || exit != nil {
                 var ahead = Path()
                 let rest = line.points(from: cursor, to: line.length)
@@ -98,7 +99,7 @@ struct Yarn: View, Animatable {
                     ahead.addCurve(to: exit, control1: CGPoint(x: last.x + line.heading(line.length) * drop, y: last.y + drop),
                                    control2: CGPoint(x: exit.x, y: exit.y - drop))
                 }
-                context.stroke(ahead, with: .color(Palette.thread), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round, dash: [8, 7]))
+                Wool.running(ahead, dye: dye, in: context)
             }
             if showsBall { ball(context) }
         }
@@ -116,65 +117,14 @@ struct Yarn: View, Animatable {
 
     /// A slack curve from the edge of the knitting to the first moment awake.
     private static func lead(from start: CGPoint, to end: CGPoint, heading: CGFloat) -> [CGPoint] {
-        (0..<14).map { step in
-            let t = CGFloat(step) / 14, s = 1 - t, drop = end.y - start.y
-            let (c1, c2) = (CGPoint(x: start.x, y: start.y + drop * 0.5), CGPoint(x: end.x - heading * drop * 0.5, y: end.y - drop * 0.5))
-            return CGPoint(x: s*s*s*start.x + 3*s*s*t*c1.x + 3*s*t*t*c2.x + t*t*t*end.x,
-                           y: s*s*s*start.y + 3*s*s*t*c1.y + 3*s*t*t*c2.y + t*t*t*end.y)
-        }
-    }
-
-    /// Two strands twisted together: a flat line, then a short slanting mark every few points along it.
-    private func ply(_ points: [CGPoint], _ context: GraphicsContext) {
-        guard points.count > 1 else { return }
-        var path = Path()
-        path.addLines(points)
-        context.stroke(path, with: .color(Palette.thread), style: StrokeStyle(lineWidth: 5.5, lineCap: .round, lineJoin: .round))
-        var twists = Path()
-        var carried: CGFloat = 0
-        for (a, b) in zip(points, points.dropFirst()) {
-            let (dx, dy) = (b.x - a.x, b.y - a.y)
-            let length = hypot(dx, dy)
-            guard length > 0 else { continue }
-            let (ux, uy) = (dx / length, dy / length)
-            var along = 5 - carried
-            while along <= length {
-                let c = CGPoint(x: a.x + ux * along, y: a.y + uy * along)
-                twists.move(to: CGPoint(x: c.x - uy * 2.4 - ux * 1.8, y: c.y + ux * 2.4 - uy * 1.8))
-                twists.addLine(to: CGPoint(x: c.x + uy * 2.4 + ux * 1.8, y: c.y - ux * 2.4 + uy * 1.8))
-                along += 5
-            }
-            carried = (carried + length).truncatingRemainder(dividingBy: 5)
-        }
-        context.stroke(twists, with: .color(Palette.thread.mix(with: .black, by: 0.35)), style: StrokeStyle(lineWidth: 1.1, lineCap: .round))
+        let drop = end.y - start.y
+        return Wool.curve(from: start, CGPoint(x: start.x, y: start.y + drop * 0.5), CGPoint(x: end.x - heading * drop * 0.5, y: end.y - drop * 0.5), to: end, steps: 14).dropLast()
     }
 
     private func ball(_ context: GraphicsContext) {
-        let center = line.point(cursor)
-        let radius = Self.radius(line, cursor) * (1 + 0.16 * lift)
-        var context = context
-        context.translateBy(x: center.x, y: center.y)
-        let disc = Path(ellipseIn: CGRect(x: -radius, y: -radius, width: radius * 2, height: radius * 2))
-        context.fill(Path(ellipseIn: CGRect(x: -radius - 3, y: -radius - 3, width: radius * 2 + 6, height: radius * 2 + 6)), with: .color(Palette.background))
-        context.fill(disc, with: .color(Palette.thread))
-        context.clip(to: disc)
         // It rolls without slipping, so the turn is the distance over the radius.
-        context.rotate(by: .radians(-Double(line.y(cursor) / 20)))
-        let dark = Palette.thread.mix(with: .black, by: 0.35), light = Palette.thread.mix(with: .white, by: 0.35)
-        for (turn, color) in [(0.0, dark), (62.0, light), (121.0, dark)] {
-            var layer = context
-            layer.rotate(by: .degrees(turn))
-            if turn > 0 {
-                // Each wrap covers part of the one before it.
-                layer.fill(Path(ellipseIn: CGRect(x: -radius * 1.25, y: -radius * 0.46, width: radius * 2.5, height: radius * 0.92)), with: .color(Palette.thread))
-            }
-            var wraps = Path()
-            for offset in [-0.36, -0.12, 0.12, 0.36] {
-                wraps.move(to: CGPoint(x: -radius * 1.1, y: radius * offset))
-                wraps.addQuadCurve(to: CGPoint(x: radius * 1.1, y: radius * offset), control: CGPoint(x: 0, y: radius * offset * 1.9))
-            }
-            layer.stroke(wraps, with: .color(color), lineWidth: 1.2)
-        }
+        Wool.ball(at: line.point(cursor), radius: Self.radius(line, cursor) * (1 + 0.1 * lift), turn: .radians(-Double(line.y(cursor) / 22)),
+                  dye: Wool.Dye(Palette.thread, in: context.environment), lift: lift, in: context)
     }
 }
 
@@ -241,7 +191,7 @@ struct YarnDay<EventLabel: View>: View {
         let sample = line.sample(cursor)
         let percent = sample.map { RestedPeak.percent($0.alertness, referencePeak: forecast.referencePeak).formatted(.percent.precision(.fractionLength(0))) } ?? ""
         return Color.clear
-            .frame(width: 64, height: 64)
+            .frame(width: 72, height: 72)
             .contentShape(Circle())
             .highPriorityGesture(
                 DragGesture(minimumDistance: 0, coordinateSpace: .named("day"))

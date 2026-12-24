@@ -24,7 +24,7 @@ struct TodayView: View {
                 }
                 .padding(.top, Spacing.block)
             } else if dashboard.snapshot != nil || dashboard.error != nil {
-                EmptyHistory()
+                EmptyHistory(hasCat: true)
                 if let data = dashboard.snapshot { SleepPlanLink(data: data) }
             }
         }
@@ -41,7 +41,15 @@ struct TodayView: View {
         // The yarn only runs into tonight when that is the night this day ends in.
         let leadsOn = next.map { abs($0.bed.timeIntervalSince(forecast.bedtime)) < 8 * 3600 } ?? false
         return VStack(alignment: .leading, spacing: 0) {
-            if let last { LastNight(day: last, axis: axis).padding(.top, Spacing.xl) }
+            if let last {
+                LastNight(day: last, axis: axis)
+                    .padding(.top, Spacing.xl)
+                    .overlay(alignment: .bottomTrailing) {
+                        // Feet on the knitting, tail hanging down over it.
+                        if !size.isAccessibilitySize { cat(forecast, now: data.createdAt).offset(x: 6, y: TodayCat.hang - NightBand.course * 2 + 2) }
+                    }
+                    .zIndex(1)
+            }
             if size.isAccessibilitySize {
                 YarnStrip(forecast: forecast).padding(.vertical, Spacing.xl)
                 ForEach(events, id: \.self) { event in
@@ -57,6 +65,18 @@ struct TodayView: View {
             }
             SleepPlanLink(data: data, band: tonight)
         }
+    }
+
+    /// It lives through the moment being read: under a finger, or now.
+    private func cat(_ forecast: DayForecast, now: Date) -> some View {
+        let isUp = now >= forecast.wake && now <= forecast.bedtime && dashboard.openBedtime == nil
+        let shown = reading ?? (isUp ? forecast.curve.min { abs($0.time.timeIntervalSince(now)) < abs($1.time.timeIntervalSince(now)) } : nil)
+        let rest = shown.map { DisplayConventions.catRest(alertness: $0.alertness, referencePeak: forecast.referencePeak, isAsleep: $0.isAsleep) } ?? 1
+        let watching = reading.map { sample in
+            let passed = sample.time.timeIntervalSince(forecast.wake) / max(1, forecast.bedtime.timeIntervalSince(forecast.wake))
+            return CGPoint(x: 0.9 - rest * 2.2, y: 0.35 + 0.65 * passed)
+        }
+        return TodayCat(rest: rest, watching: watching, hop: 0.62)
     }
 
     private func link(_ event: EnergyEvent, _ events: [EnergyEvent], _ planned: SleepPlan.Night?, _ now: Date) -> some View {
@@ -91,7 +111,7 @@ private struct Statement: View {
                 .accessibilityAddTraits(.isHeader)
             Text(detail).font(.title3).monospacedDigit().contentTransition(.opacity)
             if let live = forecast.nowPercent {
-                Text("Now predicted at " + percent(live) + " of your rested peak")
+                Text("Predicted now: " + percent(live) + " of rested peak")
                     .font(.subheadline).foregroundStyle(Palette.secondaryText)
                     .opacity(reading == nil ? 1 : 0)
             }
@@ -165,6 +185,8 @@ private struct LastNight: View {
     @Environment(\.dynamicTypeSize) private var size
     let day: SleepDay
     let axis: NightAxis
+    /// The newest night already shown here, so each is made once.
+    @AppStorage("knittedThrough") private var seen = 0.0
 
     var body: some View {
         let night = NightSummary(day: day)
@@ -174,18 +196,26 @@ private struct LastNight: View {
                 let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
                 layout {
                     Text("Last night").font(Typography.rowNumeral)
-                    if let bed = night.firstBed, let wake = night.lastWake {
-                        Text(Formatting.time(bed) + " to " + Formatting.time(wake)).font(.subheadline.monospacedDigit()).foregroundStyle(Palette.secondaryText)
-                    }
-                    if !size.isAccessibilitySize { Spacer(minLength: 0) }
                     if known, let duration = night.duration { Text(Formatting.duration(duration)).font(Typography.rowNumeral) }
+                }
+                if let bed = night.firstBed, let wake = night.lastWake {
+                    Text(Formatting.time(bed) + " to " + Formatting.time(wake)).font(.subheadline.monospacedDigit()).foregroundStyle(Palette.secondaryText)
+                        .padding(.top, -Spacing.xs)
                 }
                 if !known {
                     Text(day.hasNightData ? day.nightStatus : "Not recorded yet. A night at your usual times is assumed.")
                         .font(.subheadline).foregroundStyle(Palette.secondaryText)
+                        .padding(.trailing, size.isAccessibilitySize ? 0 : TodayCat.width)
                 }
                 NightBand(span: day.mainSleep.flatMap(\.fragments).map { axis.span($0, on: day.day, calendar: .current) },
-                          shade: known ? DisplayConventions.blanketShade(hours: night.duration! / 3600) : nil)
+                          shade: known ? DisplayConventions.blanketShade(hours: night.duration! / 3600) : nil,
+                          isNew: known && day.day.timeIntervalSinceReferenceDate > seen)
+                    .task(id: day.day) {
+                        try? await Task.sleep(for: .seconds(2.5))
+                        if known, !Task.isCancelled { seen = max(seen, day.day.timeIntervalSinceReferenceDate) }
+                    }
+                    // A night found while the app is open is knitted too.
+                    .id([day.day.timeIntervalSinceReferenceDate, known ? 1 : 0])
                     .padding(.horizontal, -Spacing.screenMargin)
             }
             .multilineTextAlignment(.leading).foregroundStyle(Color.primary).contentShape(Rectangle())

@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The app's only colours. Each is an asset colour with light and dark variants (Assets.xcassets). Primary text uses the
 /// system label colour. The ground is lichen by day and loden at night, sleep is wool dyed blue, and there is one bright
-/// thread. Everything is flat: depth comes from the knitting, not from gradients or glow (DESIGN.md, "Visual language").
+/// thread. The page is flat: only things made of wool or wood have light and shade on them (DESIGN.md, "Visual language").
 enum Palette {
     static let background = Color("Background")
     static let surface = Color("Surface")

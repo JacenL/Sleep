@@ -23,14 +23,6 @@ enum Knit {
 
     static let stitch: CGFloat = 4.4
 
-    private static func color(_ hex: UInt32, toward other: UInt32 = 0, by amount: Double = 0) -> CGColor {
-        func channel(_ shift: UInt32) -> CGFloat {
-            let (a, b) = (Double(hex >> shift & 255) / 255, Double(other >> shift & 255) / 255)
-            return a + (b - a) * amount
-        }
-        return CGColor(srgbRed: channel(16), green: channel(8), blue: channel(0), alpha: 1)
-    }
-
     /// Safe off the main thread. A year is about 30,000 stitches, so it is drawn once and kept as a picture.
     static func image(_ rows: [Row], width: CGFloat, rowHeight: CGFloat, scale: CGFloat, stitch: CGFloat = stitch) -> UIImage {
         let size = CGSize(width: width, height: max(1, rowHeight * CGFloat(rows.count)))
@@ -41,30 +33,16 @@ enum Knit {
         let w = width / CGFloat(columns)
         return UIGraphicsImageRenderer(size: size, format: format).image { renderer in
             let context = renderer.cgContext
-            context.setFillColor(color(Yarn.ground, by: 0.45))
+            let ground = Wool.Dye(Yarn.ground)
+            context.setFillColor(ground.darker(0.45).cg)
             context.fill(CGRect(origin: .zero, size: size))
             for (index, row) in rows.enumerated() {
-                let y = CGFloat(index) * rowHeight
-                // One path per strand and yarn keeps this to a few fills a row.
-                var strands: [UInt32: (left: CGMutablePath, right: CGMutablePath)] = [:]
-                for column in 0..<columns {
+                let dyes = (0..<columns).map { column -> Wool.Dye? in
                     let middle = (Double(column) + 0.5) / Double(columns)
-                    let dyed = row.spans.contains { $0.contains(middle) }
-                    let yarn = if dyed, let shade = row.shade { Yarn.shades[shade] } else { row.isMissing ? Yarn.missing : Yarn.ground }
-                    let paths = strands[yarn] ?? (CGMutablePath(), CGMutablePath())
-                    let center = (CGFloat(column) + 0.5) * w
-                    strand(paths.left, center, y, w, rowHeight, -1)
-                    strand(paths.right, center, y, w, rowHeight, 1)
-                    strands[yarn] = paths
+                    if let shade = row.shade, row.spans.contains(where: { $0.contains(middle) }) { return Wool.Dye(Yarn.shades[shade]) }
+                    return row.isMissing ? Wool.Dye(Yarn.missing) : ground
                 }
-                for (yarn, paths) in strands {
-                    context.addPath(paths.left)
-                    context.setFillColor(color(yarn, toward: 0xFFFFFF, by: 0.08))
-                    context.fillPath()
-                    context.addPath(paths.right)
-                    context.setFillColor(color(yarn, by: 0.08))
-                    context.fillPath()
-                }
+                Wool.course(dyes, y: CGFloat(index) * rowHeight, height: rowHeight, stitch: w, seed: index, in: context)
             }
         }
     }
@@ -93,24 +71,16 @@ struct SleepBar: View {
             let courses = max(1, Int((size.height / (stitch * 0.95)).rounded()))
             let columns = max(1, Int((size.width / stitch).rounded()))
             let (w, h) = (size.width / CGFloat(columns), size.height / CGFloat(courses))
-            let left = CGMutablePath(), right = CGMutablePath(), flecks = CGMutablePath()
-            for course in 0..<courses {
-                for column in 0..<columns {
-                    let x = (CGFloat(column) + 0.5) * w, y = CGFloat(course) * h
-                    if striped, (column + course * 2) % 4 == 0 {
-                        Knit.strand(flecks, x, y, w, h, -1)
-                        Knit.strand(flecks, x, y, w, h, 1)
-                    } else {
-                        Knit.strand(left, x, y, w, h, -1)
-                        Knit.strand(right, x, y, w, h, 1)
-                    }
+            let dye = Wool.Dye(color, in: context.environment), fleck = Wool.Dye(Palette.background, in: context.environment)
+            context.withCGContext { cg in
+                cg.clip(to: CGRect(origin: .zero, size: size))
+                cg.setFillColor(dye.darker(0.42).cg)
+                cg.fill(CGRect(origin: .zero, size: size))
+                for course in 0..<courses {
+                    let dyes = (0..<columns).map { column -> Wool.Dye? in striped && (column + course * 2) % 4 == 0 ? fleck : dye }
+                    Wool.course(dyes, y: CGFloat(course) * h, height: h, stitch: w, seed: course, in: cg)
                 }
             }
-            context.clip(to: Path(CGRect(origin: .zero, size: size)))
-            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(color.mix(with: .black, by: 0.42)))
-            context.fill(Path(left), with: .color(color.mix(with: .white, by: 0.08)))
-            context.fill(Path(right), with: .color(color.mix(with: .black, by: 0.08)))
-            context.fill(Path(flecks), with: .color(Palette.background))
         }
     }
 }
@@ -123,8 +93,12 @@ struct NightBand: View {
     let span: [Range<Double>]
     let shade: Int?
     var courses = 2
+    /// The first time this night is seen it is knitted slowly, and the stitches can be felt.
+    var isNew = false
+    private var seconds: Double { isNew ? 1.9 : 0.9 }
     @State private var width: CGFloat = 0
     @State private var knitted = 0.0
+    @State private var finished = false
 
     static let stitch: CGFloat = 12
     static let course: CGFloat = 13
@@ -138,9 +112,25 @@ struct NightBand: View {
                     let row = Knit.Row(spans: span, shade: shade, isMissing: shade == nil)
                     Image(uiImage: Knit.image(Array(repeating: row, count: courses), width: width, rowHeight: Self.course, scale: scale, stitch: Self.stitch))
                         .mask(alignment: .leading) { Rectangle().frame(width: width * (reduceMotion ? 1 : knitted)) }
+                        .overlay(alignment: .leading) {
+                            if !reduceMotion { NeedlePair().offset(x: width * knitted - 34, y: 2).opacity(finished ? 0 : 1) }
+                        }
                 }
             }
-            .onAppear { withAnimation(.easeInOut(duration: 0.8)) { knitted = 1 } }
+            .onAppear {
+                withAnimation(.easeInOut(duration: seconds)) { knitted = 1 }
+                withAnimation(.easeOut(duration: 0.35).delay(seconds)) { finished = true }
+            }
+            .task {
+                guard isNew, !reduceMotion else { return }
+                let tap = UIImpactFeedbackGenerator(style: .soft)
+                // No two quite the same, as with real needles.
+                for _ in 0..<16 {
+                    tap.impactOccurred(intensity: .random(in: 0.25...0.5))
+                    try? await Task.sleep(for: .seconds(seconds / 17 * .random(in: 0.8...1.2)))
+                    if Task.isCancelled { return }
+                }
+            }
             .accessibilityHidden(true)
     }
 }
@@ -170,6 +160,24 @@ struct PlannedBand: View {
             context.stroke(planned, with: .color(Palette.sleep), style: line)
         }
         .frame(height: CGFloat(courses) * NightBand.course)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Two needle tips crossing at the stitch being made.
+private struct NeedlePair: View {
+    var body: some View {
+        ZStack {
+            ForEach([-24.0, 28.0], id: \.self) { lean in
+                Capsule()
+                    .fill(LinearGradient(colors: [Color(hex: 0xE2BA82), Color(hex: 0xA97B48)], startPoint: .leading, endPoint: .trailing))
+                    .frame(width: 5, height: 74)
+                    .offset(y: -30)
+                    .rotationEffect(.degrees(lean), anchor: UnitPoint(x: 0.5, y: 1))
+            }
+        }
+        .frame(width: 68, height: 26, alignment: .bottom)
+        .shadow(color: .black.opacity(0.25), radius: 2, y: 2)
         .accessibilityHidden(true)
     }
 }

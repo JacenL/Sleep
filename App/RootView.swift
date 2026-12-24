@@ -46,6 +46,12 @@ final class Dashboard {
         /// Time allowed for falling asleep, already off the episodes. Carried so reminders rest
         /// on the same assumptions as the dashboard.
         let allowance: TimeInterval
+        private let history: SleepHistoryView
+        private let energy: EnergyForecaster
+        /// Tomorrow, had tonight been spent in bed at these times. Runs the whole forecast, so call it off the main thread.
+        func forecast(trying night: DateInterval) -> DayForecast {
+            energy.forecast(trying: night, episodes: history.episodes, noSleepDays: history.noSleepDays, detectedNoSleepDays: history.detectedNoSleepDays)
+        }
         var recent: [SleepDay] { Array(days.suffix(DisplayConventions.debtWindowDays)) }
         var recorded: [SleepDay] { recent.filter(\.hasNightData) }
 
@@ -70,12 +76,14 @@ final class Dashboard {
             let yesterday = calendar.date(byAdding: .day, value: -1, to: now)!
             regularity = SleepRegularity.index(days: days, through: yesterday, calendar: calendar)
             shortNights = ShortNightTrend.compute(days: history.bedDays, now: now, calendar: calendar)
+            let model = EnergyForecaster(circadianType: circadianType, sleepNeedHours: need, calendar: calendar,
+                                         estimates: .live, fallAsleepAllowance: allowance)
+            self.history = history
+            energy = model
             guard days.suffix(DisplayConventions.debtWindowDays).contains(where: \.hasNightData) else {
                 forecast = nil
                 return
             }
-            let model = EnergyForecaster(circadianType: circadianType, sleepNeedHours: need, calendar: calendar,
-                                         estimates: .live, fallAsleepAllowance: allowance)
             func predict(_ day: Date) -> DayForecast {
                 model.forecast(episodes: history.episodes, noSleepDays: history.noSleepDays,
                                detectedNoSleepDays: history.detectedNoSleepDays, for: day, now: now)
@@ -272,6 +280,8 @@ struct SettingsLink: View {
 
 struct EmptyHistory: View {
     @Environment(Dashboard.self) private var dashboard
+    @Environment(\.dynamicTypeSize) private var size
+    var hasCat = false
 
     var body: some View {
         if let error = dashboard.error {
@@ -286,6 +296,13 @@ struct EmptyHistory: View {
                 Text("Your phone can work out when you were in bed from when it lay still. You can also connect Health or add nights yourself. Everything stays on this iPhone.")
                     .foregroundStyle(Palette.secondaryText)
                 SetupButton().buttonStyle(PrimaryButtonStyle())
+                    .padding(.top, hasCat && !size.isAccessibilitySize ? 88 : 0)
+                    .overlay(alignment: .bottomTrailing) {
+                        // Waiting on the button for the first night.
+                        if hasCat && !size.isAccessibilitySize {
+                            TodayCat(rest: 0.12, watching: nil, hop: 0.9).offset(x: -8, y: TodayCat.hang - 48)
+                        }
+                    }
             }.padding(.bottom, Spacing.block)
         }
     }
@@ -299,20 +316,20 @@ private struct CastOn: View {
     var body: some View {
         ZStack(alignment: .top) {
             Canvas { context, size in
-                let step: CGFloat = 15
+                let step: CGFloat = 15, wool = Wool.Dye(Palette.sleep, in: context.environment)
                 var loops = Path()
                 for x in stride(from: 26, to: size.width - 30, by: step) {
                     loops.addEllipse(in: CGRect(x: x - 5.5, y: 6, width: 11, height: 24))
                     loops.move(to: CGPoint(x: x + 5, y: 26))
                     loops.addQuadCurve(to: CGPoint(x: x + step - 5, y: 26), control: CGPoint(x: x + step / 2, y: 33))
                 }
-                context.stroke(loops, with: .color(Palette.sleep), style: StrokeStyle(lineWidth: 3.4, lineCap: .round))
+                context.stroke(loops, with: .color(wool.darker(0.4).color), style: StrokeStyle(lineWidth: 4.6, lineCap: .round))
+                context.stroke(loops, with: .color(wool.color), style: StrokeStyle(lineWidth: 3.6, lineCap: .round))
+                context.stroke(loops.offsetBy(dx: -0.6, dy: -0.5), with: .color(wool.lighter(0.45).color.opacity(0.7)), style: StrokeStyle(lineWidth: 0.9, lineCap: .round))
                 // The working yarn, still loose.
-                var tail = Path()
-                tail.move(to: CGPoint(x: size.width - 36, y: 27))
-                tail.addCurve(to: CGPoint(x: size.width * 0.52, y: 92), control1: CGPoint(x: size.width + 6, y: 84), control2: CGPoint(x: size.width * 0.72, y: 112))
-                tail.addCurve(to: CGPoint(x: -4, y: 86), control1: CGPoint(x: size.width * 0.34, y: 72), control2: CGPoint(x: size.width * 0.2, y: 112))
-                context.stroke(tail, with: .color(Palette.thread), style: StrokeStyle(lineWidth: 4.5, lineCap: .round))
+                let first = Wool.curve(from: CGPoint(x: size.width - 36, y: 27), CGPoint(x: size.width + 6, y: 84), CGPoint(x: size.width * 0.72, y: 112), to: CGPoint(x: size.width * 0.52, y: 92))
+                let second = Wool.curve(from: CGPoint(x: size.width * 0.52, y: 92), CGPoint(x: size.width * 0.34, y: 72), CGPoint(x: size.width * 0.2, y: 112), to: CGPoint(x: -4, y: 86))
+                Wool.yarn(first + second.dropFirst(), dye: Wool.Dye(Palette.thread, in: context.environment), in: context)
             }
             .mask(alignment: .leading) { Rectangle().scaleEffect(x: cast || reduceMotion ? 1 : 0, anchor: .leading) }
             KnittingNeedle().padding(.leading, -10).padding(.trailing, 14).offset(y: 6)

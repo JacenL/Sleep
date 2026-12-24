@@ -5,6 +5,7 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(Dashboard.self) private var dashboard
     @State var model: SleepDataViewModel
+    @AppStorage(CatCoat.key) private var cat = CatCoat.grey.rawValue
 
     var body: some View {
         CozyList {
@@ -42,6 +43,14 @@ struct SettingsView: View {
             } }
             Section {
                 ReminderLink(environment: model.env)
+                Picker(selection: $cat) {
+                    ForEach(CatCoat.allCases) { Text($0.title).tag($0.rawValue) }
+                    Divider()
+                    Text("No cat").tag("none")
+                } label: {
+                    Label { Text("Cat on Today") } icon: { Image(systemName: "cat").foregroundStyle(Palette.accent) }
+                }
+                .accessibilityIdentifier("cat-picker")
             }
             Section(titled: "Your data") {
                 HistoryLink()

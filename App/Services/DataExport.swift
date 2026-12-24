@@ -159,7 +159,7 @@ extension AppEnvironment {
         rests.load()
         NotificationCenter.default.post(name: .sleepDataChanged, object: nil)
         if reminders.usesSystemCenter {
-            for key in ["openOnInsights", "nightsView", "exportEveryColumn", "checkInsConfigured", Self.setupOfferedKey] { UserDefaults.standard.removeObject(forKey: key) }
+            for key in ["openOnInsights", "nightsView", "exportEveryColumn", "checkInsConfigured", "knittedThrough", CatCoat.key, Self.setupOfferedKey] { UserDefaults.standard.removeObject(forKey: key) }
         }
         workouts.disable()
         try await reminders.save(.init())
