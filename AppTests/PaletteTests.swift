@@ -45,19 +45,22 @@ struct PaletteTests {
 
     @Test(arguments: [UIUserInterfaceStyle.light, .dark])
     func chartMarksAreVisible(_ style: UIUserInterfaceStyle) {
-        for mark in [Palette.sleep, Palette.energyHigh, Palette.energyLow] {
-            #expect(contrast(mark, on: Palette.surface, style) >= 3)
+        for mark in [Palette.sleep, Palette.thread] {
+            for ground in [Palette.background, Palette.surface, Palette.inset] { #expect(contrast(mark, on: ground, style) >= 3) }
         }
     }
 
-    /// The sky changes all day, so white text is checked on it every half hour: captions over the upper sky,
-    /// headlines at the horizon, and figures on the hill.
-    @Test(arguments: Array(stride(from: 0.0, to: 24, by: 0.5)))
-    func skyTextIsReadable(_ hour: Double) {
-        let sky = Sky(at: Calendar.current.startOfDay(for: .now).addingTimeInterval(hour * 3600))
-        let middle = sky.top.mix(with: sky.horizon, by: 0.5)
-        #expect(contrast(.white.opacity(0.8), on: middle, .dark) >= 4.5)
-        #expect(contrast(.white.opacity(0.9), on: sky.horizon, .dark) >= 4.5)
-        #expect(contrast(.white.opacity(0.75), on: sky.hill, .dark) >= 4.5)
+    /// The countdown beside the next event is written in the colour of the yarn.
+    @Test(arguments: [UIUserInterfaceStyle.light, .dark])
+    func threadIsReadableAsText(_ style: UIUserInterfaceStyle) {
+        for ground in [Palette.background, Palette.surface] { #expect(contrast(Palette.thread, on: ground, style) >= 4.5) }
     }
+
+    /// The blanket keeps its own colours in both appearances, so every yarn has to stand out from its undyed ground.
+    @Test func yarnStandsOutFromTheGround() {
+        for shade in Knit.Yarn.shades { #expect(contrast(Color(hex: shade), on: Color(hex: Knit.Yarn.ground), .light) >= 3) }
+    }
+
+    /// A misspelt or missing face falls back to the system font without a word.
+    @Test func theLabelFaceIsInstalled() { #expect(UIFont(name: "Rockwell-Bold", size: 12) != nil) }
 }

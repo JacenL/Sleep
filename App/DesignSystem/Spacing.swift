@@ -8,10 +8,8 @@ enum Spacing {
     static let l: CGFloat = 16
     static let xl: CGFloat = 24
 
-    static let screenMargin: CGFloat = 16
-    static let cardGap: CGFloat = 12
-    static let card: CGFloat = 18
-    static let cardCornerRadius: CGFloat = 24
-    static let heroCornerRadius: CGFloat = 34
-    static let tabBarClearance: CGFloat = 0
+    static let screenMargin: CGFloat = 20
+    /// Above and below a running stitch.
+    static let block: CGFloat = 28
+    static let patchCornerRadius: CGFloat = 10
 }

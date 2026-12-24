@@ -47,10 +47,10 @@ import Testing
     }
 
     @Test func wording() {
-        #expect(ShortNightCard.headline(0) == "About the same")
-        #expect(ShortNightCard.headline(3) == "3 more")
-        #expect(ShortNightCard.headline(-1) == "1 fewer")
-        #expect(ShortNightCard.explanation(-1).hasPrefix("slow reaction on"))
-        #expect(ShortNightCard.explanation(2).hasPrefix("slow reactions on"))
+        #expect(ShortNightBlock.headline(0) == "About the same")
+        #expect(ShortNightBlock.headline(3) == "3 more")
+        #expect(ShortNightBlock.headline(-1) == "1 fewer")
+        #expect(ShortNightBlock.explanation(-1).hasPrefix("slow reaction on"))
+        #expect(ShortNightBlock.explanation(2).hasPrefix("slow reactions on"))
     }
 }

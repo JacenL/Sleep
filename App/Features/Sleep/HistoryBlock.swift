@@ -13,7 +13,7 @@ struct HistoryLink: View {
 }
 
 /// How much you have slept lately, and the way to every night and the spreadsheet.
-struct HistoryCard: View {
+struct HistoryBlock: View {
     @Environment(Dashboard.self) private var dashboard
     let data: Dashboard.Snapshot
 
@@ -21,10 +21,10 @@ struct HistoryCard: View {
         NavigationLink {
             NightlyHistoryView(model: NightlyHistory(environment: dashboard.environment))
         } label: {
-            Card {
+            Block {
                 VStack(alignment: .leading, spacing: Spacing.s) {
                     HStack {
-                        CardTitle("Sleep history")
+                        BlockTitle("Sleep history")
                         Spacer()
                         Chevron()
                     }
@@ -41,14 +41,7 @@ struct HistoryCard: View {
                         Spacer(minLength: 0)
                         WeekBars(nights: nights, targetHours: data.ledger.sleepNeedHours, allowance: data.allowance)
                     }
-                    HStack(spacing: 6) {
-                        Image(systemName: "tablecells")
-                            .font(.caption.weight(.semibold))
-                        Text("See every night or export a spreadsheet")
-                            .font(.subheadline.weight(.medium))
-                    }
-                    .foregroundStyle(Palette.accent)
-                    .padding(.top, 2)
+                    Text("See every night or export a spreadsheet").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.accent).padding(.top, Spacing.xs)
                 }
                 .multilineTextAlignment(.leading).foregroundStyle(Color.primary)
             }
@@ -79,15 +72,14 @@ private struct WeekBars: View {
                     ForEach(Array(nights.enumerated()), id: \.element.id) { index, night in
                         Group {
                             if let duration = night.asleep(allowance: allowance) {
-                                RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                    .fill(LinearGradient(colors: [Palette.sleep, Palette.sleep.opacity(0.76)], startPoint: .top, endPoint: .bottom))
-                                    .frame(width: 11, height: max(4, maxBarHeight * duration / most))
-                                    .scaleEffect(y: grown || reduceMotion ? 1 : 0.08, anchor: .bottom)
-                                    .animation(.smooth(duration: 0.5).delay(Double(index) * 0.03), value: grown)
+                                SleepBar(stitch: 6.5)
+                                    .frame(width: 13, height: max(6, maxBarHeight * duration / most))
+                                    .mask(alignment: .bottom) { Rectangle().scaleEffect(y: grown || reduceMotion ? 1 : 0, anchor: .bottom) }
+                                    .animation(.easeInOut(duration: 0.45).delay(Double(index) * 0.04), value: grown)
                             } else {
                                 Capsule().fill(Palette.secondaryText.opacity(0.35)).frame(width: 8, height: 2.5)
                             }
-                        }.frame(width: 13)
+                        }.frame(width: 15)
                     }
                 }
                 .frame(height: maxBarHeight, alignment: .bottom)
@@ -102,7 +94,7 @@ private struct WeekBars: View {
                         Text(night.id, format: .dateTime.weekday(.narrow))
                             .font(.caption2.weight(isLatest ? .bold : .regular))
                             .foregroundStyle(isLatest ? Color.primary : Palette.secondaryText)
-                            .fixedSize().frame(width: 13)
+                            .fixedSize().frame(width: 15)
                     }
                 }
             }

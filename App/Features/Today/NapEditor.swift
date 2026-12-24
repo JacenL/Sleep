@@ -25,9 +25,9 @@ struct NapEditor: View {
                     if let rest = draft.rest {
                         LabeledContent("Planned rest", value: Formatting.moment(rest.start) + " – " + Formatting.moment(rest.end))
                     }
-                } header: { Text("About how long did you sleep?") } footer: {
+                } header: { ListCaption { Text("About how long did you sleep?") } } footer: { ListCaption {
                     if draft.rest != nil { Text("The plan is only a reminder. Your sleep may have been shorter or longer.") }
-                }
+                } }
                 when
                 if draft.minutes > 0, let problem { trouble(problem) }
                 if let id = draft.noteID {
@@ -63,7 +63,7 @@ struct NapEditor: View {
 
     private var when: some View {
         Section {
-            SegmentedPillPicker(title: "Wake time", options: draft.timings(), selection: $draft.timing)
+            WordPicker(title: "Wake time", options: draft.timings(), selection: $draft.timing)
             switch draft.timing {
             case .unknown:
                 DatePicker("Day", selection: Binding(get: { draft.day.date(in: .current) ?? draft.openedAt },
@@ -78,11 +78,11 @@ struct NapEditor: View {
                     LabeledContent("Moves to", value: Formatting.day(span.end) + ", from " + Formatting.day(old))
                 }
             }
-        } header: { Text("When did you wake up?") } footer: {
+        } header: { ListCaption { Text("When did you wake up?") } } footer: { ListCaption {
             Text(draft.timing == .unknown
                  ? "Saved in Day log. Add a wake time to include this in your sleep log and the prediction."
                  : "This assumes you slept straight through until the time shown. The prediction leaves out grogginess after waking.")
-        }
+        } }
     }
 
     /// Somewhere for the picker to open. The nap isn't placed until a time is picked.
@@ -100,7 +100,7 @@ struct NapEditor: View {
                 Button("Keep length only") { draft.timing = .unknown }
             }
             if problem.needsReview, let end = draft.interval?.end {
-                NavigationLink("Review this day in Sleep") {
+                NavigationLink("Review this day in Nights") {
                     DayDetailView(model: DayDetailModel(record: SleepDay(day: Calendar.current.startOfDay(for: end)), environment: dashboard.environment))
                 }
             }
@@ -138,7 +138,7 @@ struct MinuteChoice: View {
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(minutes == value ? Palette.onInk : Color.primary)
                         .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(minutes == value ? Palette.ink : Palette.inset, in: Capsule())
+                        .background(minutes == value ? Palette.ink : Palette.inset, in: .rect(cornerRadius: Spacing.patchCornerRadius))
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(minutes == value ? .isSelected : [])

@@ -21,7 +21,6 @@ func sleepinessLabel(_ rating: Int) -> String {
 struct AlertnessCheckView: View {
     @Environment(Dashboard.self) private var dashboard
     @Environment(\.scenePhase) private var phase
-    @Environment(\.colorScheme) private var scheme
     @AppStorage("openOnInsights") private var openOnInsights = false
     @State var model: AlertnessChecks
     @State private var selection: Int?
@@ -33,7 +32,7 @@ struct AlertnessCheckView: View {
             if saved {
                 Section {
                     HStack(spacing: Spacing.m) {
-                        IconBadge(systemName: "checkmark.circle.fill", tint: Palette.accent, size: 38, symbolSize: 18)
+                        RowSymbol("checkmark.circle.fill", tint: Palette.accent)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Check-in saved").font(.headline)
                             Text("Your rating stays separate from your sleep log and energy forecast.")
@@ -53,19 +52,15 @@ struct AlertnessCheckView: View {
                             HStack(spacing: 14) {
                                 // One colour for every level, so the form doesn't favour an answer.
                                 Text("\(level)")
-                                    .font(.subheadline.weight(.bold).monospacedDigit())
-                                    .foregroundStyle(isSelected ? Palette.onInk : Palette.sleep)
-                                    .frame(width: 28, height: 28)
-                                    .background(
-                                        isSelected ? Palette.ink : Palette.sleep.opacity(scheme == .dark ? 0.16 : 0.11),
-                                        in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    )
+                                    .font(Typography.rowNumeral)
+                                    .foregroundStyle(isSelected ? Color.primary : Palette.secondaryText)
+                                    .frame(minWidth: 24, alignment: .leading)
                                 Text(sleepinessLabel(level))
                                     .fontWeight(isSelected ? .semibold : .regular)
                                     .foregroundStyle(.primary)
                                 Spacer()
                                 if isSelected {
-                                    Image(systemName: "checkmark.circle.fill")
+                                    Image(systemName: "checkmark").fontWeight(.semibold)
                                         .foregroundStyle(Palette.accent)
                                         .transition(.scale.combined(with: .opacity))
                                 }
@@ -78,14 +73,14 @@ struct AlertnessCheckView: View {
                         .accessibilityIdentifier("sleepiness-\(level)")
                         .accessibilityAddTraits(isSelected ? .isSelected : [])
                     }
-                } header: {
+                } header: { ListCaption {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("How sleepy did you feel?").font(.title2.bold()).foregroundStyle(.primary)
+                        Text("How sleepy did you feel?").font(Typography.heading).foregroundStyle(Color.primary)
                         Text("Think about the last five minutes.").font(.subheadline)
                     }.textCase(nil).padding(.bottom, 6)
-                } footer: {
-                    Text("Optional. Save how you feel before looking at Energy. Your rating and any available forecast stay on this iPhone.")
-                }
+                } } footer: { ListCaption {
+                    Text("Optional. Save how you feel before looking at Today. Your rating and any available forecast stay on this iPhone.")
+                } }
                 .sensoryFeedback(.selection, trigger: selection)
             }
             Section {
@@ -94,11 +89,11 @@ struct AlertnessCheckView: View {
                 } label: {
                     Label("Check-in history", systemImage: "clock.arrow.circlepath")
                 }
-                Toggle("Open on Insights", isOn: $openOnInsights)
-            } footer: {
+                Toggle("Open on Patterns", isOn: $openOnInsights)
+            } footer: { ListCaption {
                 Text("Start here on the next launch so you can check in before seeing your forecast.")
-            }
-            Section("About this scale") {
+            } }
+            Section(titled: "About this scale") {
                 Text("Shortened labels adapted from the Karolinska Sleepiness Scale. Your rating describes how you feel. It can’t determine whether it’s safe to drive.")
                 Link("Miley, Kecklund & Åkerstedt (2016)", destination: URL(string: "https://doi.org/10.1007/s41105-016-0048-8")!)
                 Link("Creative Commons Attribution 4.0", destination: URL(string: "https://creativecommons.org/licenses/by/4.0/")!)
@@ -146,10 +141,10 @@ struct AlertnessHistoryView: View {
                                 Button("Delete", systemImage: "trash", role: .destructive) { removing = entry }
                             }
                     }
-                } header: { Text("Saved check-ins · \(model.entries.count)") }
-                footer: {
+                } header: { ListCaption { Text("Saved check-ins · \(model.entries.count)") } }
+                footer: { ListCaption {
                     Text("Each estimate stays as it was when you saved the rating. Swipe to delete an entry.")
-                }
+                } }
             }
         }
         .navigationTitle("Check-in history")
@@ -171,7 +166,6 @@ struct AlertnessHistoryView: View {
 }
 
 private struct CheckInRow: View {
-    @Environment(\.colorScheme) private var scheme
     let entry: AlertnessCheck
 
     var body: some View {
@@ -179,11 +173,8 @@ private struct CheckInRow: View {
         let format = Date.FormatStyle(date: .abbreviated, time: .shortened, timeZone: zone)
         HStack(alignment: .top, spacing: Spacing.m) {
             Text("\(entry.rating)")
-                .font(.subheadline.weight(.bold).monospacedDigit())
-                .foregroundStyle(Palette.sleep)
-                .frame(width: 28, height: 28)
-                .background(Palette.sleep.opacity(scheme == .dark ? 0.16 : 0.11), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .padding(.top, 2)
+                .font(Typography.statNumeral)
+                .frame(minWidth: 24, alignment: .leading)
             VStack(alignment: .leading, spacing: 4) {
                 Text(entry.recordedAt.formatted(format) + (zone == .current ? "" : " · " + entry.zone))
                     .font(.caption).foregroundStyle(Palette.secondaryText)
@@ -227,7 +218,7 @@ private struct ComparisonSection: View {
                 Text("A tie means the prediction was identical at both times. A small change can count even when rounded percentages look the same.")
                 Text("The same check-in can appear in two pairs. Which times you choose and seeing a forecast first can influence the results. These counts can’t prove personal accuracy.")
             }
-        } header: { Text("Changes in alertness") }
+        } header: { ListCaption { Text("Changes in alertness") } }
     }
 
     private func outcome(_ title: String, _ counts: AlertnessComparison.Counts) -> some View {

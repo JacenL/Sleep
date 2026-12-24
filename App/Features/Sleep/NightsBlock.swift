@@ -2,7 +2,7 @@ import SleepScience
 import SwiftUI
 
 /// The same nights three ways: each one in detail, the month at a glance, or the whole year as a blanket.
-struct NightsCard: View {
+struct NightsBlock: View {
     enum Mode: String, CaseIterable { case timeline = "Timeline", month = "Month", blanket = "Blanket" }
     @Environment(Dashboard.self) private var dashboard
     /// Remembered, so the view you like is the one you find.
@@ -10,9 +10,9 @@ struct NightsCard: View {
     let data: Dashboard.Snapshot
 
     var body: some View {
-        Card(padding: 14) {
-            VStack(spacing: 14) {
-                SegmentedPillPicker(title: "View", options: Mode.allCases, selection: $mode)
+        Block {
+            VStack(spacing: Spacing.l) {
+                WordPicker(title: "View", options: Mode.allCases, selection: $mode)
                 Group {
                     switch mode {
                     case .timeline: Timeline(data: data)
@@ -29,8 +29,8 @@ struct NightsCard: View {
 
 private struct Timeline: View {
     private enum Metrics {
-        static let label: CGFloat = 34
-        static let value: CGFloat = 84
+        static let label: CGFloat = 36
+        static let value: CGFloat = 82
     }
 
     @Environment(\.dynamicTypeSize) private var size
@@ -73,14 +73,15 @@ private struct Timeline: View {
 
     private func caption(usual: Bool, mixed: Bool, allEstimated: Bool) -> String {
         [usual ? "The shaded band is your usual night." : nil,
-         mixed ? "Striped bars are estimates." : allEstimated ? "All of these are estimates of time in bed." : nil]
+         mixed ? "Flecked rows are estimates." : allEstimated ? "All of these are estimates of time in bed." : nil]
             .compactMap(\.self).joined(separator: " ")
     }
 
     private func row(_ day: SleepDay, _ axis: NightAxis, _ usual: HabitualSchedule?, _ mixed: Bool, _ calendar: Calendar, delay: Double) -> some View {
         let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: Spacing.m))
         return layout {
-            VStack(alignment: .leading, spacing: 0) {
+            // Rockwell's figures fill their line, so without a gap they reach into the weekday above.
+            VStack(alignment: .leading, spacing: 3) {
                 Text(day.day, format: .dateTime.weekday(.abbreviated)).font(.caption2).foregroundStyle(Palette.secondaryText)
                 Text(day.day, format: .dateTime.day()).font(Typography.rowNumeral)
             }.frame(width: size.isAccessibilitySize ? nil : Metrics.label, alignment: .leading)
@@ -101,19 +102,20 @@ private struct Timeline: View {
                             .stroke(Palette.secondaryText.opacity(0.14), style: StrokeStyle(lineWidth: 0.75, dash: [2, 3]))
                         }
                         if let band = usual.flatMap({ axis.span(from: $0.onset, to: $0.wake, on: day.day, calendar: calendar) }) {
-                            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .fill(Palette.sleep.opacity(0.10))
-                                .frame(width: geo.size.width * (band.upperBound - band.lowerBound), height: 28)
+                            Rectangle()
+                                .fill(Palette.inset)
+                                .frame(width: geo.size.width * (band.upperBound - band.lowerBound), height: 44)
                                 .offset(x: geo.size.width * band.lowerBound)
                         }
                         ForEach(day.episodes, id: \.start) { episode in
                             ForEach(episode.fragments, id: \.start) { fragment in
                                 let span = axis.span(fragment, on: day.day, calendar: calendar)
                                 SleepBar(striped: mixed && episode.quality == .estimated)
-                                    .frame(width: max(6, geo.size.width * (span.upperBound - span.lowerBound)), height: 13)
-                                    .scaleEffect(x: grown || reduceMotion ? 1 : 0.02, anchor: .leading)
+                                    .frame(width: max(8, geo.size.width * (span.upperBound - span.lowerBound)), height: 23)
+                                    // Knitted from bedtime on, never stretched.
+                                    .mask(alignment: .leading) { Rectangle().scaleEffect(x: grown || reduceMotion ? 1 : 0, anchor: .leading) }
                                     .offset(x: geo.size.width * span.lowerBound)
-                                    .animation(.smooth(duration: 0.55).delay(delay), value: grown)
+                                    .animation(.easeInOut(duration: 0.5).delay(delay), value: grown)
                             }
                         }
                     }.frame(height: geo.size.height)

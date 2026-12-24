@@ -18,6 +18,7 @@ extension Date {
 @MainActor @Observable
 final class Dashboard {
     let environment: AppEnvironment
+    let journal: Journal
     var showSetup = false
     private(set) var snapshot: Snapshot?
     private(set) var error: String?
@@ -90,7 +91,10 @@ final class Dashboard {
         }
     }
 
-    init(environment: AppEnvironment = .shared) { self.environment = environment }
+    init(environment: AppEnvironment = .shared) {
+        self.environment = environment
+        journal = Journal(environment: environment)
+    }
 
     /// Ask the setup questions once, the first time the app has something to show. Never on invented data.
     func offerSetup() {
@@ -172,16 +176,18 @@ struct RootView: View {
 
     var body: some View {
         TabView(selection: $selection) {
-            Tab("Energy", systemImage: "sun.max", value: .energy) {
-                NavigationStack { TodayView() }
+            Tab("Today", systemImage: "sun.max", value: .energy) {
+                page { TodayView() }
             }
-            Tab("Sleep", systemImage: "bed.double", value: .sleep) {
-                NavigationStack { SleepView() }
+            Tab("Nights", systemImage: "bed.double", value: .sleep) {
+                page { SleepView() }
             }
-            Tab("Insights", systemImage: "chart.line.uptrend.xyaxis", value: .insights) {
-                NavigationStack { InsightsView() }
+            Tab("Patterns", systemImage: "square.grid.3x3", value: .insights) {
+                page { InsightsView() }
             }
         }
+        .modifier(QuickRowPlacement())
+        .modifier(JournalSheets(journal: dashboard.journal, dashboard: dashboard))
         .sheet(isPresented: Bindable(dashboard).showSetup, onDismiss: {
             Task { await dashboard.refresh() }
         }) {
@@ -231,6 +237,29 @@ struct RootView: View {
     }
 }
 
+/// What was just saved, or a rest in progress, stays in sight when a page is opened from a tab.
+@MainActor private func page(@ViewBuilder _ root: () -> some View) -> some View {
+    NavigationStack(root: root).safeAreaInset(edge: .bottom, spacing: 0) { JournalNotice() }
+}
+
+/// The quick row sits above the tab bar on the three tabs. On the pages under them it would only cover what is being
+/// read or set. At the largest text sizes `TabScreen` puts it on the page instead.
+private struct QuickRowPlacement: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var size
+    @Environment(Dashboard.self) private var dashboard
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if size.isAccessibilitySize {
+            content
+        } else if #available(iOS 26.1, *) {
+            content.tabViewBottomAccessory(isEnabled: dashboard.journal.isOnTab) { QuickRow() }
+        } else {
+            // 26.0 can only take it away by rebuilding the tabs, which would lose the open page.
+            content.tabViewBottomAccessory { QuickRow() }
+        }
+    }
+}
+
 struct SettingsLink: View {
     @Environment(Dashboard.self) private var dashboard
     var body: some View {
@@ -243,89 +272,53 @@ struct SettingsLink: View {
 
 struct EmptyHistory: View {
     @Environment(Dashboard.self) private var dashboard
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         if let error = dashboard.error {
             ContentUnavailableView("Couldn’t load sleep", systemImage: "exclamationmark.circle", description: Text(error))
-            Button("Try again") { Task { await dashboard.refresh() } }
+            Button("Try again") { Task { await dashboard.refresh() } }.frame(maxWidth: .infinity, minHeight: 44)
         } else if dashboard.snapshot == nil {
-            ProgressView().padding(.top, 120)
+            ProgressView().frame(maxWidth: .infinity).padding(.top, 120)
         } else {
-            let sky = Sky(.night)
             VStack(alignment: .leading, spacing: Spacing.l) {
-                ZStack {
-                    SkyBackground(sky: sky, starDepth: 0.95)
-                    // Gentle rolling horizon hill matching the app's signature silhouette.
-                    EmptyHorizon()
-                        .fill(LinearGradient(colors: [sky.hill.opacity(0.65), sky.hill], startPoint: .top, endPoint: .bottom))
-                        .overlay {
-                            EmptyHorizonStroke()
-                                .stroke(
-                                    LinearGradient(colors: [Color(hex: 0xFFD99D), Color(hex: 0x9BB2F0)], startPoint: .leading, endPoint: .trailing),
-                                    style: StrokeStyle(lineWidth: 2, lineCap: .round)
-                                )
-                                .opacity(0.45)
-                        }
-                    Moon(date: .now, size: 68)
-                        .offset(y: -14)
-                }
-                .frame(height: 204)
-                .clipShape(.rect(cornerRadius: Spacing.cardCornerRadius, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: Spacing.cardCornerRadius, style: .continuous)
-                        .strokeBorder(.white.opacity(scheme == .dark ? 0.10 : 0.15), lineWidth: 1)
-                }
-                .shadow(color: Color(hex: 0x090C15).opacity(scheme == .dark ? 0.35 : 0.12), radius: 16, y: 8)
-
-                VStack(alignment: .leading, spacing: Spacing.s) {
-                    Text("Start with last night").font(.title2.weight(.semibold))
-                    Text("Your phone can work out when you were in bed from when it lay still. You can also connect Health or add nights yourself. Everything stays on this iPhone.")
-                        .foregroundStyle(Palette.secondaryText)
-                }.padding(.horizontal, Spacing.xs)
+                CastOn().padding(.horizontal, -Spacing.screenMargin).padding(.bottom, Spacing.s)
+                Text("Start with last night").font(Typography.statement).accessibilityAddTraits(.isHeader)
+                Text("Your phone can work out when you were in bed from when it lay still. You can also connect Health or add nights yourself. Everything stays on this iPhone.")
+                    .foregroundStyle(Palette.secondaryText)
                 SetupButton().buttonStyle(PrimaryButtonStyle())
-            }.padding(.bottom, Spacing.s)
+            }.padding(.bottom, Spacing.block)
         }
     }
 }
 
-private struct EmptyHorizon: Shape {
-    func path(in rect: CGRect) -> Path {
-        Path { path in
-            path.move(to: CGPoint(x: 0, y: rect.height * 0.78))
-            path.addCurve(
-                to: CGPoint(x: rect.width * 0.62, y: rect.height * 0.64),
-                control1: CGPoint(x: rect.width * 0.22, y: rect.height * 0.76),
-                control2: CGPoint(x: rect.width * 0.42, y: rect.height * 0.64)
-            )
-            path.addCurve(
-                to: CGPoint(x: rect.width, y: rect.height * 0.86),
-                control1: CGPoint(x: rect.width * 0.80, y: rect.height * 0.64),
-                control2: CGPoint(x: rect.width * 0.90, y: rect.height * 0.76)
-            )
-            path.addLine(to: CGPoint(x: rect.width, y: rect.height))
-            path.addLine(to: CGPoint(x: 0, y: rect.height))
-            path.closeSubpath()
+/// A needle with its first stitches cast on and nothing knitted yet.
+private struct CastOn: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var cast = false
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            Canvas { context, size in
+                let step: CGFloat = 15
+                var loops = Path()
+                for x in stride(from: 26, to: size.width - 30, by: step) {
+                    loops.addEllipse(in: CGRect(x: x - 5.5, y: 6, width: 11, height: 24))
+                    loops.move(to: CGPoint(x: x + 5, y: 26))
+                    loops.addQuadCurve(to: CGPoint(x: x + step - 5, y: 26), control: CGPoint(x: x + step / 2, y: 33))
+                }
+                context.stroke(loops, with: .color(Palette.sleep), style: StrokeStyle(lineWidth: 3.4, lineCap: .round))
+                // The working yarn, still loose.
+                var tail = Path()
+                tail.move(to: CGPoint(x: size.width - 36, y: 27))
+                tail.addCurve(to: CGPoint(x: size.width * 0.52, y: 92), control1: CGPoint(x: size.width + 6, y: 84), control2: CGPoint(x: size.width * 0.72, y: 112))
+                tail.addCurve(to: CGPoint(x: -4, y: 86), control1: CGPoint(x: size.width * 0.34, y: 72), control2: CGPoint(x: size.width * 0.2, y: 112))
+                context.stroke(tail, with: .color(Palette.thread), style: StrokeStyle(lineWidth: 4.5, lineCap: .round))
+            }
+            .mask(alignment: .leading) { Rectangle().scaleEffect(x: cast || reduceMotion ? 1 : 0, anchor: .leading) }
+            KnittingNeedle().padding(.leading, -10).padding(.trailing, 14).offset(y: 6)
         }
+        .frame(height: 112)
+        .onAppear { withAnimation(.easeInOut(duration: 1.1)) { cast = true } }
+        .accessibilityHidden(true)
     }
 }
-
-private struct EmptyHorizonStroke: Shape {
-    func path(in rect: CGRect) -> Path {
-        Path { path in
-            path.move(to: CGPoint(x: 0, y: rect.height * 0.78))
-            path.addCurve(
-                to: CGPoint(x: rect.width * 0.62, y: rect.height * 0.64),
-                control1: CGPoint(x: rect.width * 0.22, y: rect.height * 0.76),
-                control2: CGPoint(x: rect.width * 0.42, y: rect.height * 0.64)
-            )
-            path.addCurve(
-                to: CGPoint(x: rect.width, y: rect.height * 0.86),
-                control1: CGPoint(x: rect.width * 0.80, y: rect.height * 0.64),
-                control2: CGPoint(x: rect.width * 0.90, y: rect.height * 0.76)
-            )
-        }
-    }
-}
-
-#Preview("Energy") { RootView().preferredColorScheme(.dark) }

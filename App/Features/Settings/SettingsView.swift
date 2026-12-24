@@ -10,16 +10,15 @@ struct SettingsView: View {
         CozyList {
             Section {
                 SleepSourceControls(model: model)
-            } header: { Text("Tracking") } footer: {
+            } header: { ListCaption { Text("Tracking") } } footer: { ListCaption {
                 Text("Nights are estimated time in bed, from when your phone lay still. In the evening, having Sleep open counts as being up.")
-            }
+            } }
             Section {
                 Button {
                     Task { await model.toggleTracking() }
                 } label: {
                     HStack(spacing: Spacing.m) {
-                        IconBadge(systemName: model.openBedtime == nil ? "moon.zzz.fill" : "sun.horizon.fill",
-                                  tint: model.openBedtime == nil ? Palette.sleep : Palette.energyHigh)
+                        RowSymbol(model.openBedtime == nil ? "moon.zzz.fill" : "sun.horizon.fill", tint: model.openBedtime == nil ? Palette.sleep : Palette.secondaryText)
                         Text(model.openBedtime == nil ? "Going to sleep" : "I'm awake")
                             .foregroundStyle(.primary)
                     }
@@ -27,9 +26,9 @@ struct SettingsView: View {
                 if let bedtime = model.openBedtime {
                     Text("Bedtime logged at \(Formatting.time(bedtime))").foregroundStyle(Palette.secondaryText)
                 }
-            } footer: {
+            } footer: { ListCaption {
                 Text("Optional. It tells Sleep you were still up until then, for nights when your phone lies still first. You don’t need to tap again when you wake up.")
-            }
+            } }
             Section {
                 Stepper(value: $model.sleepNeed, in: DisplayConventions.sleepNeedRangeHours, step: 0.25) {
                     LabeledContent("Nightly target", value: Formatting.duration(model.sleepNeed * 3600))
@@ -38,13 +37,13 @@ struct SettingsView: View {
                     LabeledContent("Time to fall asleep", value: model.fallAsleepMinutes == 0 ? "None" : "\(model.fallAsleepMinutes) min")
                 }
                 SetupButton()
-            } header: { Text("You") } footer: {
+            } header: { ListCaption { Text("You") } } footer: { ListCaption {
                 Text("Your target changes the debt and the energy forecast. The app can’t measure how much sleep you need. Time to fall asleep comes off the start of each detected or logged night.")
-            }
+            } }
             Section {
                 ReminderLink(environment: model.env)
             }
-            Section("Your data") {
+            Section(titled: "Your data") {
                 HistoryLink()
                 NavigationLink { SleepDataView(model: SleepDataViewModel(env: model.env)) } label: {
                     Label { Text("Sleep log") } icon: {
@@ -66,9 +65,9 @@ struct SettingsView: View {
                     }
                 }
                 MethodLink()
-            } header: { Text("How it works") } footer: {
+            } header: { ListCaption { Text("How it works") } } footer: { ListCaption {
                 Text("Everything stays on this iPhone. No account, no ads, no analytics.")
-            }
+            } }
         }
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)

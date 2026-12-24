@@ -15,15 +15,6 @@ struct SetupButton: View {
 struct SleepSetupView: View {
     private enum Step: Int, CaseIterable {
         case morning, rhythm, target, tracking
-
-        var sky: SkyMoment {
-            switch self {
-            case .morning: .dawn
-            case .rhythm: .dusk
-            case .target: .night
-            case .tracking: .day
-            }
-        }
     }
 
     @Environment(Dashboard.self) private var dashboard
@@ -101,7 +92,7 @@ struct SleepSetupView: View {
 
     @ViewBuilder private func morning(_ plan: SleepPlan) -> some View {
         Section {
-            intro("sunrise.fill", "When do you wake up?",
+            intro("When do you wake up?",
                   "Start with your usual routine or choose a wake time you need to keep. Sleep uses this to plan bedtime. Energy predictions use your sleep history.")
             Toggle("Follow my routine", isOn: Binding(
                 get: { preferences.fixedWake == nil },
@@ -123,7 +114,7 @@ struct SleepSetupView: View {
                     get: { preferences.usualWake ?? plan.routine.wake }, set: { preferences.usualWake = $0 }
                 ))
             }
-        } footer: {
+        } footer: { ListCaption {
             if preferences.fixedWake != nil {
                 Text("This time stays fixed even if your recent wake times change.")
             } else if plan.routine.isDefault {
@@ -131,13 +122,13 @@ struct SleepSetupView: View {
             } else {
                 Text("Your median wake time is \(plan.routine.wake.description) across \(plan.nightsUsed) recent nights. It updates as you log sleep.")
             }
-        }
+        } }
         WeekdayWakeSection(preferences: $preferences, plan: plan)
     }
 
     @ViewBuilder private func nightlyTarget(_ plan: SleepPlan) -> some View {
         Section {
-            intro("moon.stars.fill", "How much sleep do you want?",
+            intro("How much sleep do you want?",
                   "Think of a stretch of free nights with no alarm. How long do you sleep once you’ve caught up? Your debt and predicted energy both use this.")
             Stepper(value: $answers.targetHours, in: DisplayConventions.sleepNeedRangeHours, step: 0.25) {
                 LabeledContent("Nightly target", value: Formatting.duration(answers.targetHours * 3600))
@@ -145,28 +136,28 @@ struct SleepSetupView: View {
             Stepper(value: $answers.fallAsleepMinutes, in: 0...60, step: 5) {
                 LabeledContent("Time to fall asleep", value: answers.fallAsleepMinutes == 0 ? "None" : "\(answers.fallAsleepMinutes) min")
             }
-        } footer: {
+        } footer: { ListCaption {
             Text("Not sure? Keep 8 hours. At least seven is the general advice for ages 18 to 60, and needs vary. Time to fall asleep comes off the start of nights your phone detects or you log at bedtime.")
-        }
+        } }
         if let night = plan.week(preferences, previewTargetHours: answers.targetHours).first {
             Section {
                 PlanTimes(night: night)
                 LabeledContent("Wind down", value: Formatting.moment(night.windDown))
-            } header: { Text("Next planned night") }
-            footer: {
+            } header: { ListCaption { Text("Next planned night") } }
+            footer: { ListCaption {
                 if night.bed < Date.now {
                     Text("This bedtime has passed. Less than the planned time remains before waking.")
                 } else {
                     Text("We count back from wake time to leave room for your target. Saving this plan won’t set an alarm or add sleep to your log.")
                 }
-            }
+            } }
         }
     }
 
     @ViewBuilder private var tracking: some View {
         Section {
-            intro("checkmark.circle.fill", "Your plan is saved",
-                  "Choose how to track nights. You can skip this step and add sleep by hand in the Sleep tab.")
+            intro("Your plan is saved",
+                  "Choose how to track nights. You can skip this step and add sleep by hand in the Nights tab.")
         }
         Section {
             if model.hasLoaded {
@@ -174,31 +165,30 @@ struct SleepSetupView: View {
             } else if model.errorMessage == nil {
                 ProgressView("Checking available sources")
             }
-        } header: { Text("Optional sources") }
-        footer: { Text("You can change these choices later in Settings. Sleep keeps your history on this iPhone.") }
+        } header: { ListCaption { Text("Optional sources") } }
+        footer: { ListCaption { Text("You can change these choices later in Settings. Sleep keeps your history on this iPhone.") } }
         .task { await model.load() }
     }
 
     private var rhythm: some View {
         Section {
-            intro("sun.horizon.fill", "Are you a morning or evening person?",
+            intro("Are you a morning or evening person?",
                   "Picture a week with nothing planned. When would you naturally go to bed and get up?")
             ForEach(IngreCircadianType.allCases, id: \.self) { type in
-                let tint: Color = (type == .morning || type == .intermediate) ? Palette.energyHigh : Palette.sleep
-                choice(type.title, type.symbol, tint: tint, selected: rhythmAnswered && answers.circadianType == type) {
+                choice(type.title, selected: rhythmAnswered && answers.circadianType == type) {
                     answers.circadianType = type
                 }
             }
-            choice("Not sure", "questionmark", tint: Palette.secondaryText, selected: rhythmAnswered && answers.circadianType == nil) {
+            choice("Not sure", selected: rhythmAnswered && answers.circadianType == nil) {
                 answers.circadianType = nil
             }
-        } footer: {
+        } footer: { ListCaption {
             Text("This moves your predicted peak earlier or later. In the study behind the energy model, asking this made predictions a little more accurate. If you’re not sure, we’ll use your sleep times instead.")
-        }
+        } }
         .sensoryFeedback(.selection, trigger: answers.circadianType)
     }
 
-    private func choice(_ title: String, _ symbol: String, tint: Color, selected: Bool, action: @escaping () -> Void) -> some View {
+    private func choice(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button {
             withAnimation(reduceMotion ? nil : .snappy(duration: 0.22)) {
                 action()
@@ -206,11 +196,10 @@ struct SleepSetupView: View {
             }
         } label: {
             HStack(spacing: Spacing.m) {
-                IconBadge(systemName: symbol, tint: selected ? Palette.accent : tint, size: 34, symbolSize: 15)
                 Text(title).foregroundStyle(Color.primary).fontWeight(selected ? .semibold : .regular)
                 Spacer()
                 if selected {
-                    Image(systemName: "checkmark.circle.fill")
+                    Image(systemName: "checkmark").fontWeight(.semibold)
                         .foregroundStyle(Palette.accent)
                         .transition(.scale.combined(with: .opacity))
                         .accessibilityHidden(true)
@@ -220,41 +209,26 @@ struct SleepSetupView: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    private func intro(_ symbol: String, _ title: String, _ text: String) -> some View {
-        let sky = Sky(step.sky)
-        return VStack(alignment: .leading, spacing: Spacing.m) {
-            HStack(spacing: 6) {
+    private func intro(_ title: String, _ text: String) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.m) {
+            // One knitted square for each question answered so far, and the empty stitches of those to come.
+            HStack(spacing: Spacing.xs) {
                 ForEach(Step.allCases, id: \.self) { item in
-                    Capsule()
-                        .fill(item.rawValue <= step.rawValue ? sky.glow : .white.opacity(0.24))
-                        .frame(height: 5)
+                    ZStack {
+                        Rectangle().fill(Palette.inset)
+                        if item.rawValue <= step.rawValue { SleepBar(stitch: 8) }
+                    }
+                    .frame(height: 15)
                 }
             }
             .accessibilityElement()
             .accessibilityLabel("Step \(step.rawValue + 1) of \(Step.allCases.count)")
-
-            Image(systemName: symbol)
-                .font(.system(size: 24, weight: .semibold))
-                .foregroundStyle(sky.glow)
-                .frame(width: 52, height: 52)
-                .background(.white.opacity(0.12), in: Circle())
-                .overlay(Circle().strokeBorder(.white.opacity(0.22), lineWidth: 0.75))
-                .padding(.top, Spacing.xs)
-                .accessibilityHidden(true)
-
-            VStack(alignment: .leading, spacing: 6) {
-                Text(title)
-                    .font(.title2.weight(.semibold))
-                    .foregroundStyle(.white)
-                    .accessibilityAddTraits(.isHeader)
-                Text(text)
-                    .foregroundStyle(.white.opacity(0.88))
+            VStack(alignment: .leading, spacing: Spacing.s) {
+                Text(title).font(Typography.statNumeral).accessibilityAddTraits(.isHeader)
+                Text(text).foregroundStyle(Palette.secondaryText)
             }
         }
-        .padding(Spacing.card)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(SkyBackground(sky: sky, starDepth: 0.85))
-        .listRowInsets(EdgeInsets())
+        .padding(.vertical, Spacing.s)
     }
 
     private func save() {

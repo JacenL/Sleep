@@ -1,23 +1,29 @@
 import SwiftUI
 
-/// The app's only colours. Each is an asset colour with light and dark variants (Assets.xcassets). Primary text
-/// uses the system label colour. Night navy, undyed wool, indigo dye and lamplight.
+/// The app's only colours. Each is an asset colour with light and dark variants (Assets.xcassets). Primary text uses the
+/// system label colour. The ground is lichen by day and loden at night, sleep is wool dyed blue, and there is one bright
+/// thread. Everything is flat: depth comes from the knitting, not from gradients or glow (DESIGN.md, "Visual language").
 enum Palette {
     static let background = Color("Background")
     static let surface = Color("Surface")
-    /// A quiet fill inside a card.
+    /// A quiet fill inside a surface.
     static let inset = Color("Inset")
     /// Links and selected controls.
     static let accent = Color("AccentColor")
-    /// Primary buttons: ink on paper by day, wool on navy at night.
+    /// Primary buttons.
     static let ink = Color("Ink")
     static let onInk = Color("OnInk")
     /// Reaches 4.5:1 on every surface. The system secondary label measures about 3.4:1 on white.
     static let secondaryText = Color("SecondaryText")
 
-    /// Sleep data hue.
+    /// Sleep that was recorded.
     static let sleep = Color("SleepHue")
+    /// The day's prediction, and nothing else.
+    static let thread = Color("Thread")
+}
 
-    static let energyHigh = Color("EnergyHigh")
-    static let energyLow = Color("EnergyLow")
+extension Color {
+    init(hex: UInt32) {
+        self.init(.sRGB, red: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255)
+    }
 }

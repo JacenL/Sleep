@@ -66,15 +66,16 @@ final class JournalUITests: XCTestCase {
 
         // The same nap again is refused, with the reason and a way on.
         app.navigationBars["Day log"].buttons["Add"].tap()
-        tap(app.buttons["Nap"], app)
+        // The quick row has a Nap of its own behind this sheet.
+        tap(app.collectionViews.buttons["Nap"].firstMatch, app)
         tap(app.buttons["30 min"], app)
         tap(app.buttons["Just woke"], app)
         app.buttons["Save sleep"].tap()
         XCTAssertTrue(containing("already recorded", app).waitForExistence(timeout: 5))
         shot(app, "nap-conflict")
-        tap(app.buttons["Review this day in Sleep"], app)
+        tap(app.buttons["Review this day in Nights"], app)
         XCTAssertTrue(app.buttons["day-entry"].firstMatch.waitForExistence(timeout: 8))
-        app.navigationBars.buttons.firstMatch.tap()
+        app.navigationBars.buttons["BackButton"].firstMatch.tap()
         tap(app.buttons["Keep length only"], app)
         XCTAssertTrue(app.buttons["Save note"].isEnabled)
         app.buttons["Cancel"].tap()
@@ -85,7 +86,7 @@ final class JournalUITests: XCTestCase {
         tap(app.buttons["Delete entry"], app)
         app.buttons["Delete"].firstMatch.tap()
         XCTAssertTrue(app.buttons["day-entry"].firstMatch.waitForNonExistence(timeout: 8))
-        app.navigationBars.buttons.firstMatch.tap()
+        app.navigationBars.buttons["BackButton"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Day log"].waitForExistence(timeout: 5))
         XCTAssertTrue(nap.waitForNonExistence(timeout: 8))
     }
@@ -106,7 +107,8 @@ final class JournalUITests: XCTestCase {
         XCTAssertTrue(meal.waitForExistence(timeout: 5))
         XCTAssertFalse(containing("Caffeine", app).exists)
         app.navigationBars["Day log"].buttons["Add"].tap()
-        tap(app.buttons["Nap"], app)
+        // The quick row has a Nap of its own behind this sheet.
+        tap(app.collectionViews.buttons["Nap"].firstMatch, app)
         tap(app.buttons["30 min"], app)
         tap(app.buttons["Just woke"], app)
         app.buttons["Save sleep"].tap()
@@ -134,6 +136,28 @@ final class JournalUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Check in now"].waitForExistence(timeout: 5))
     }
 
+    /// The quick row is on the tabs only. On a page like Settings it would cover the rows, but what it just saved
+    /// stays in sight there with its Undo.
+    @MainActor
+    func testTheQuickRowStaysOffOtherPages() {
+        let app = launch("regular")
+        tap(app.buttons["Log activity"], app)
+        tap(app.buttons["Caffeine"], app)
+        XCTAssertTrue(containing("Caffeine saved in Day log", app).waitForExistence(timeout: 5))
+        app.navigationBars.buttons["Settings"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Log activity"].waitForNonExistence(timeout: 5))
+        shot(app, "settings-without-quick-row")
+        app.buttons["Undo"].tap()
+        XCTAssertTrue(containing("Removed.", app).waitForExistence(timeout: 5))
+        app.navigationBars.buttons["BackButton"].firstMatch.tap()
+        for screen in ["Nights", "Patterns", "Today"] {
+            app.tabBars.buttons[screen].tap()
+            XCTAssertTrue(app.buttons["Log activity"].waitForExistence(timeout: 5), screen)
+            XCTAssertTrue(app.buttons["Log activity"].isHittable, screen)
+        }
+    }
+
     @MainActor
     func testACheckInLeadsToItsHistory() {
         let app = launch("regular", ["-sampleCheckIns", "YES"])
@@ -159,14 +183,15 @@ final class JournalUITests: XCTestCase {
         app.buttons["Save sleep"].tap()
         XCTAssertTrue(containing("Debt skips this date", app).waitForExistence(timeout: 8))
         shot(app, "sleep-receipt-large")
-        // A placed nap opens on its own day in Sleep.
+        // A placed nap opens on its own day.
         tap(app.buttons["View this nap"], app)
         XCTAssertTrue(app.buttons["day-entry"].firstMatch.waitForExistence(timeout: 8))
-        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["Done"].firstMatch.tap()
         tap(app.buttons["Day log"], app)
         XCTAssertTrue(containing("Nap · 30 min", app).waitForExistence(timeout: 8))
         shot(app, "day-log-large")
-        app.tabBars.buttons["Sleep"].tap()
+        app.buttons["Done"].firstMatch.tap()
+        app.tabBars.buttons["Nights"].tap()
         XCTAssertTrue(app.buttons["Nap"].firstMatch.waitForExistence(timeout: 5))
         shot(app, "sleep-nap-only-large")
     }

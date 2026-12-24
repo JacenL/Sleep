@@ -7,37 +7,20 @@ struct EventDetailView: View {
     let planned: Bool
 
     var body: some View {
-        let sky = Sky(at: event.time)
         CozyList {
             Section {
-                VStack(alignment: .leading, spacing: Spacing.m) {
-                    HStack(alignment: .center, spacing: Spacing.m) {
-                        SkyMarker(sky: sky, date: event.time, isEmphasized: true)
-                            .frame(width: 40, height: 40)
-                        Text(event.kind == .windDown ? "Planning prompt" : "Model estimate")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.white.opacity(0.9))
-                            .padding(.horizontal, 10).padding(.vertical, 4)
-                            .background(.white.opacity(0.14), in: Capsule())
-                    }
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text((event.kind == .windDown ? "" : "About ") + Formatting.moment(event.time))
-                            .font(Typography.largeNumeral)
-                        Text(event.kind.meaning)
-                            .foregroundStyle(.white.opacity(0.9))
-                    }
+                VStack(alignment: .leading, spacing: Spacing.xs) {
+                    Text((event.kind == .windDown ? "" : "About ") + Formatting.moment(event.time)).font(Typography.statement)
+                    Text(event.kind.meaning)
+                    Text(event.kind == .windDown ? "Planning prompt" : "Model estimate").font(.subheadline).foregroundStyle(Palette.secondaryText)
                 }
-                .foregroundStyle(.white)
-                .padding(Spacing.card)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(SkyBackground(sky: sky, starDepth: 0.9))
+                .padding(.vertical, Spacing.s)
                 .accessibilityElement(children: .combine)
-                .listRowInsets(EdgeInsets())
             }
-            Section("How it’s worked out") { Text(event.kind.method(planned: planned)) }
+            Section(titled: "How it’s worked out") { Text(event.kind.method(planned: planned)) }
             Section {
                 Text(event.kind.limits)
-            } header: { Text("Keep in mind") } footer: { Text(event.kind.source) }
+            } header: { ListCaption { Text("Keep in mind") } } footer: { ListCaption { Text(event.kind.source) } }
             if event.kind != .windDown {
                 Link("Ingre et al. · Alertness modeling", destination: URL(string: "https://doi.org/10.1371/journal.pone.0108679")!)
             }

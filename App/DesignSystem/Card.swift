@@ -1,56 +1,60 @@
 import SwiftUI
 
-/// Surface card. Elevated softly in light mode and rim-lit along its top edge in dark mode.
-struct Card<Content: View>: View {
-    @Environment(\.colorScheme) private var scheme
-    var padding: CGFloat = Spacing.card
-    var tint: Color? = nil
+/// One subject on a page: a running stitch, then the content on the page's own ground. Nothing floats in a box, so the
+/// order and the size of the type say what matters.
+struct Block<Content: View>: View {
+    var stitched = true
     @ViewBuilder var content: Content
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Spacing.cardCornerRadius, style: .continuous)
+        VStack(alignment: .leading, spacing: 0) {
+            if stitched { RunningStitch().padding(.bottom, Spacing.block) }
+            content.labeledContentStyle(BlockValueStyle())
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.bottom, Spacing.block)
+    }
+}
+
+/// A piece sewn on: the only filled shape on a page, kept for something you can act on.
+struct Patch<Content: View>: View {
+    var padding: CGFloat = Spacing.l
+    @ViewBuilder var content: Content
+
+    var body: some View {
         content
-            .labeledContentStyle(CardValueStyle())
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(padding)
-            .background {
-                ZStack {
-                    shape.fill(Palette.surface)
-                        .shadow(
-                            color: scheme == .dark ? .clear : Color(hex: 0x171E34).opacity(0.045),
-                            radius: 12,
-                            y: 5
-                        )
-                    if let tint {
-                        shape.fill(
-                            LinearGradient(
-                                colors: [tint.opacity(scheme == .dark ? 0.14 : 0.06), .clear],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                    }
-                }
-            }
+            .background(Palette.surface, in: .rect(cornerRadius: Spacing.patchCornerRadius))
             .overlay {
-                if scheme == .dark {
-                    shape.strokeBorder(
-                        LinearGradient(
-                            colors: [.white.opacity(0.11), .white.opacity(0.045), .white.opacity(0.015)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        lineWidth: 1
-                    )
-                } else {
-                    shape.strokeBorder(Color(hex: 0x171E34).opacity(0.055), lineWidth: 0.5)
-                }
+                RoundedRectangle(cornerRadius: Spacing.patchCornerRadius)
+                    .inset(by: 4)
+                    .stroke(Palette.secondaryText.opacity(0.45), style: StrokeStyle(lineWidth: 1, lineCap: .round, dash: [5, 4]))
+                    .accessibilityHidden(true)
             }
     }
 }
 
+/// The seam between two subjects.
+struct RunningStitch: View {
+    var color = Palette.secondaryText.opacity(0.5)
+
+    var body: some View {
+        SeamLine()
+            .stroke(color, style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [7, 6]))
+            .frame(height: 1.5)
+            .accessibilityHidden(true)
+    }
+
+    private struct SeamLine: Shape {
+        func path(in rect: CGRect) -> Path {
+            Path { $0.move(to: CGPoint(x: 1, y: rect.midY)); $0.addLine(to: CGPoint(x: rect.maxX, y: rect.midY)) }
+        }
+    }
+}
+
 /// The system style draws values in the faint secondary label colour and truncates at the largest text sizes.
-private struct CardValueStyle: LabeledContentStyle {
+private struct BlockValueStyle: LabeledContentStyle {
     @Environment(\.dynamicTypeSize) private var size
     func makeBody(configuration: Configuration) -> some View {
         let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.xs))
@@ -80,68 +84,50 @@ struct CozyList<Content: View>: View {
             content.listRowBackground(Palette.surface)
         }
         .scrollContentBackground(.hidden)
+        .scrollEdgeEffectStyle(.hard, for: .bottom)
         .contentMargins(.top, Spacing.s, for: .scrollContent)
-        .contentMargins(.bottom, Spacing.tabBarClearance, for: .scrollContent)
         .background(Palette.background)
     }
 }
 
-/// Where a hero is relative to the bar above it.
-private enum HeroPosition {
-    /// Below the bar, sliding up behind it, or gone.
-    case resting, sliding, past
+/// The words above and below a group of rows. The system draws them too faintly to read on this ground.
+struct ListCaption<Content: View>: View {
+    @ViewBuilder var content: Content
+    var body: some View { Group { content }.foregroundStyle(Palette.secondaryText) }
+}
 
-    nonisolated init(_ frame: CGRect) {
-        // Roughly the middle of the inline title, from the top of the screen.
-        let titleLine: CGFloat = 96
-        self = frame.maxY < titleLine ? .past : frame.minY < titleLine ? .sliding : .resting
+extension Section where Parent == ListCaption<Text>, Content: View, Footer == EmptyView {
+    init(titled title: String, @ViewBuilder content: () -> Content) {
+        self.init(content: content, header: { ListCaption { Text(title) } })
     }
 }
 
-/// Shared chrome for the three tabs. A hero, if there is one, runs edge to edge and up behind the bar.
-struct TabScreen<Hero: View, Content: View>: View {
+/// Shared chrome for the three tabs.
+struct TabScreen<Content: View>: View {
+    @Environment(\.dynamicTypeSize) private var size
+    @Environment(Dashboard.self) private var dashboard
     let title: String
-    /// The colour behind the bar. It also shows when the page is pulled down.
-    var ceiling: Color?
-    @ViewBuilder let hero: Hero
     @ViewBuilder let content: Content
-    @State private var position = HeroPosition.resting
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 0) {
-                hero
-                    .background(alignment: .top) {
-                        if let ceiling { ceiling.frame(height: 900).offset(y: -899) }
-                    }
-                    // The bar turns back to the page's own colours once the sky has slid out from behind its title.
-                    .onGeometryChange(for: HeroPosition.self) { HeroPosition($0.frame(in: .global)) } action: { now in
-                        withAnimation(.easeOut(duration: 0.2)) { position = now }
-                    }
-                VStack(spacing: Spacing.cardGap) { content }
-                    .padding(.horizontal, Spacing.screenMargin)
-                    .padding(.top, ceiling == nil ? Spacing.s : Spacing.l)
-                    .padding(.bottom, Spacing.xl + Spacing.tabBarClearance)
+            VStack(alignment: .leading, spacing: 0) {
+                // At the largest sizes the row above the tabs has no room for its words, so it joins the page.
+                if size.isAccessibilitySize { QuickRow(stacked: true).padding(.bottom, Spacing.xl) }
+                content
             }
+            // Before the first data arrives there is no content, and the page would shrink to its margins.
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Spacing.screenMargin)
+            .padding(.top, Spacing.s)
+            .padding(.bottom, Spacing.xl)
         }
         .background(Palette.background.ignoresSafeArea())
+        .scrollEdgeEffectStyle(.hard, for: .bottom)
+        .onAppear { dashboard.journal.tab(title, isShowing: true) }
+        .onDisappear { dashboard.journal.tab(title, isShowing: false) }
         .navigationTitle(title)
-        .toolbarTitleDisplayMode(ceiling == nil ? .inlineLarge : .inline)
-        .toolbarColorScheme(ceiling != nil && position != .past ? .dark : nil, for: .navigationBar)
-        .toolbar {
-            if ceiling != nil {
-                ToolbarItem(placement: .principal) {
-                    Text(title).font(.headline).foregroundStyle(position == .past ? Color.primary : .white)
-                        // Out of the way while large figures pass behind it.
-                        .opacity(position == .sliding ? 0 : 1)
-                }
-            }
-        }
-    }
-}
-
-extension TabScreen where Hero == EmptyView {
-    init(title: String, @ViewBuilder content: () -> Content) {
-        self.init(title: title, ceiling: nil, hero: { EmptyView() }, content: content)
+        .toolbarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { SettingsLink() } }
     }
 }

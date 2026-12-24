@@ -60,17 +60,12 @@ struct BlanketView: View {
         VStack(alignment: .leading, spacing: Spacing.m) {
             if let pattern, let picture {
                 HStack(alignment: .center) {
-                    Text("^[\(pattern.recorded) night](inflect: true) knitted").font(.headline)
+                    Text("^[\(pattern.recorded) night](inflect: true) knitted").font(Typography.heading)
                     Spacer()
                     ShareLink(item: BlanketPicture(pattern: pattern), preview: SharePreview("Sleep blanket", image: Image(uiImage: picture))) {
                         Label("Share blanket", systemImage: "square.and.arrow.up")
                             .labelStyle(.iconOnly)
-                            .font(.subheadline.weight(.semibold))
-                            .frame(width: 34, height: 34)
-                            .background(Palette.inset, in: Circle())
-                            .overlay {
-                                Circle().strokeBorder(scheme == .dark ? Color.white.opacity(0.08) : Color(hex: 0x171E34).opacity(0.05), lineWidth: 0.5)
-                            }
+                            .font(.body.weight(.semibold))
                             .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
                             .contentShape(Rectangle())
                     }
@@ -125,22 +120,15 @@ struct BlanketView: View {
         return Image(uiImage: picture)
             .resizable()
             .frame(height: height)
-            .clipShape(.rect(cornerRadius: 10, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(.white.opacity(0.08), lineWidth: 0.75)
-            }
             .mask(alignment: .bottom) { Rectangle().frame(height: height * knitted) }
             .overlay(alignment: .top) {
                 if let selected {
-                    RoundedRectangle(cornerRadius: 4, style: .continuous)
-                        .fill(.white.opacity(0.10))
-                        .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(Color(hex: 0xFFE9C4).opacity(0.95), lineWidth: 1.5))
+                    Rectangle().strokeBorder(Color(hex: 0xF2A63C), lineWidth: 2)
                         .frame(height: max(8, pattern.rowHeight + 4))
                         .offset(y: CGFloat(selected) * pattern.rowHeight - 2)
                 }
             }
-            .overlay(alignment: .top) { KnittingNeedle().padding(.horizontal, -9).offset(y: height * (1 - knitted) - 6) }
+            .overlay(alignment: .top) { KnittingNeedle().padding(.horizontal, -10).offset(y: height * (1 - knitted) - 6) }
             .contentShape(Rectangle())
             .onTapGesture { point in
                 let row = min(pattern.rows.count - 1, max(0, Int(point.y / pattern.rowHeight)))
@@ -165,7 +153,6 @@ struct BlanketView: View {
     private func detail(_ night: NightSummary) -> some View {
         DayLink(day: night.day) {
             HStack(spacing: Spacing.m) {
-                IconBadge(systemName: "moon.zzz.fill", tint: Palette.sleep, size: 32, symbolSize: 14)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(Formatting.day(night.id)).font(.subheadline.weight(.semibold))
                     if let bed = night.firstBed, let wake = night.lastWake {
@@ -178,11 +165,7 @@ struct BlanketView: View {
                 Text(night.duration.map(Formatting.duration) ?? "—").font(Typography.rowNumeral)
                 Chevron()
             }
-            .padding(Spacing.m).frame(minHeight: 48).background(Palette.inset, in: .rect(cornerRadius: 16, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(scheme == .dark ? Color.white.opacity(0.07) : Color(hex: 0x171E34).opacity(0.05), lineWidth: 0.5)
-            }
+            .padding(Spacing.m).frame(minHeight: 48).background(Palette.surface, in: .rect(cornerRadius: Spacing.patchCornerRadius))
             .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())
@@ -198,9 +181,7 @@ private struct YarnKey: View {
         HStack(spacing: Spacing.xs) {
             ForEach(Array(zip(Knit.Yarn.shades, labels).enumerated()), id: \.offset) { _, pair in
                 VStack(spacing: Spacing.xs) {
-                    Image(uiImage: Self.swatch(pair.0)).resizable(resizingMode: .tile).frame(height: 15)
-                        .clipShape(.rect(cornerRadius: 5, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(.white.opacity(0.12), lineWidth: 0.5))
+                    Image(uiImage: Self.swatch(pair.0)).resizable(resizingMode: .tile).frame(height: 15).clipped()
                     Text(pair.1).font(.caption2.monospacedDigit()).foregroundStyle(Palette.secondaryText)
                 }
             }
@@ -228,18 +209,17 @@ struct BlanketPicture: Transferable, Sendable {
         let first = pattern.nights.last?.id, last = pattern.nights.first?.id
         let card = VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Sleep blanket").font(.title2.weight(.semibold))
+                Text("Sleep blanket").font(Typography.statNumeral)
                 if let first, let last {
                     Text(Formatting.longDay(first) + " – " + Formatting.longDay(last)).font(.footnote).opacity(0.75)
                 }
             }
             Image(uiImage: picture)
-                .clipShape(.rect(cornerRadius: 10, style: .continuous))
-                .overlay(alignment: .top) { KnittingNeedle().padding(.horizontal, -9).offset(y: -6) }
+                .overlay(alignment: .top) { KnittingNeedle().padding(.horizontal, -10).offset(y: -6) }
             YarnKey().environment(\.colorScheme, .dark)
             Text("One row per night, newest at the top").font(.caption).opacity(0.75)
         }
-        .foregroundStyle(.white).frame(width: 340).padding(28).background(Sky(.night).top)
+        .foregroundStyle(.white).frame(width: 340).padding(28).background(Color(hex: 0x141D18))
         let renderer = ImageRenderer(content: card)
         renderer.scale = 3
         return renderer.uiImage?.pngData() ?? Data()
@@ -247,6 +227,6 @@ struct BlanketPicture: Transferable, Sendable {
 }
 
 #Preview("Blanket") {
-    ScrollView { Card { BlanketView(environment: .preview(.irregular), recent: []) }.padding() }
+    ScrollView { BlanketView(environment: .preview(.irregular), recent: []).padding() }
         .background(Palette.background).environment(Dashboard(environment: .preview(.irregular)))
 }

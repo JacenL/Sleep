@@ -117,16 +117,13 @@ struct DayDetailView: View {
         Section {
             VStack(alignment: .leading, spacing: Spacing.l) {
                 let night = NightSummary(day: model.record)
-                HStack(alignment: .top, spacing: Spacing.m) {
-                    IconBadge(systemName: "moon.zzz.fill", tint: Palette.sleep, size: 40, symbolSize: 18)
-                    VStack(alignment: .leading, spacing: 2) {
-                        if let duration = night.duration, duration > 0 {
-                            DurationText(duration, size: 42)
-                            Text(model.record.mainSleep.count > 1 ? "overnight, in \(model.record.mainSleep.count) parts" : "overnight")
-                                .font(.subheadline).foregroundStyle(Palette.secondaryText)
-                        } else {
-                            Text(model.record.nightStatus).font(.title3.weight(.semibold))
-                        }
+                VStack(alignment: .leading, spacing: 2) {
+                    if let duration = night.duration, duration > 0 {
+                        DurationText(duration, size: 48)
+                        Text(model.record.mainSleep.count > 1 ? "overnight, in \(model.record.mainSleep.count) parts" : "overnight")
+                            .font(.subheadline).foregroundStyle(Palette.secondaryText)
+                    } else {
+                        Text(model.record.nightStatus).font(Typography.heading)
                     }
                 }.accessibilityElement(children: .combine)
                 if !model.record.episodes.isEmpty { NightStrip(day: model.record) }
@@ -135,8 +132,6 @@ struct DayDetailView: View {
             ForEach(model.record.episodes, id: \.start) { episode in
                 let isNap = model.record.naps.contains(episode)
                 HStack(alignment: .top, spacing: Spacing.m) {
-                    IconBadge(systemName: isNap ? "powersleep" : "bed.double.fill",
-                              tint: isNap ? Palette.energyHigh : Palette.sleep, size: 30, symbolSize: 13)
                     VStack(alignment: .leading, spacing: 2) {
                         LabeledContent {
                             Text(Formatting.duration(episode.asleepDuration)).monospacedDigit()
@@ -147,19 +142,18 @@ struct DayDetailView: View {
                     }
                 }.accessibilityElement(children: .combine)
             }
-        } footer: {
+        } footer: { ListCaption {
             if model.includesHealth {
                 Text("Change Health records in the Health app. An entry you add here replaces Health for the time it covers.")
             }
-        }
+        } }
     }
 
     private var stored: some View {
-        Section("Your entries") {
+        Section(titled: "Your entries") {
             ForEach(model.entries) { entry in
                 Button { editing = .entry(entry) } label: {
                     HStack {
-                        IconBadge(systemName: "square.and.pencil", tint: Palette.accent, size: 28, symbolSize: 13)
                         Text("\(Formatting.time(entry.start)) – \(Formatting.time(entry.end ?? entry.start))")
                             .monospacedDigit()
                         Spacer()
@@ -190,11 +184,7 @@ struct DayDetailView: View {
     private var energy: some View {
         Section {
             if let forecast = model.forecast {
-                VStack(spacing: 0) {
-                    EnergyCurve(forecast: forecast, sky: Sky(.dusk), events: forecast.events).frame(height: 200)
-                    CurveTimes(forecast: forecast).padding([.horizontal, .bottom], Spacing.l).background(Sky(.dusk).hill)
-                }
-                .background(SkyBackground(sky: Sky(.dusk))).listRowInsets(EdgeInsets())
+                YarnStrip(forecast: forecast).padding(.vertical, Spacing.s)
                 LabeledContent("Predicted peak", value: forecast.todayPercent.formatted(.percent.precision(.fractionLength(0))))
                 // Wind-down is a planning prompt, and the plan in force on a past day isn't stored.
                 ForEach(forecast.events.filter { $0.kind != .windDown }, id: \.self) { event in
@@ -209,11 +199,11 @@ struct DayDetailView: View {
             } else if model.hasLoaded {
                 Text("There isn’t enough recorded sleep before this day for an estimate.").foregroundStyle(Palette.secondaryText)
             } else { ProgressView() }
-        } header: { Text("Estimated energy") } footer: {
+        } header: { ListCaption { Text("Estimated energy") } } footer: { ListCaption {
             if model.forecast != nil {
-                Text("Worked out now from your current log and target, using sleep up to this day. It can differ from what Energy showed at the time.")
+                Text("Worked out now from your current log and target, using sleep up to this day. It can differ from what Today showed at the time.")
             }
-        }
+        } }
     }
 }
 
@@ -227,22 +217,22 @@ private struct NightStrip: View {
         let mixed = day.episodes.contains { $0.quality == .estimated } && day.episodes.contains { $0.quality != .estimated }
         GeometryReader { geo in
             ZStack(alignment: .topLeading) {
-                Capsule().fill(Palette.inset).frame(height: 14)
+                Rectangle().fill(Palette.inset).frame(height: 23)
                 ForEach(day.episodes, id: \.start) { episode in
                     ForEach(episode.fragments, id: \.start) { fragment in
                         let span = axis.span(fragment, on: day.day, calendar: calendar)
                         SleepBar(striped: mixed && episode.quality == .estimated)
-                            .frame(width: max(5, geo.size.width * (span.upperBound - span.lowerBound)), height: 14)
+                            .frame(width: max(5, geo.size.width * (span.upperBound - span.lowerBound)), height: 23)
                             .offset(x: geo.size.width * span.lowerBound)
                     }
                 }
                 ForEach(axis.ticks, id: \.self) { tick in
                     Text(NightAxis.label(tick)).font(.caption2.weight(.medium)).foregroundStyle(Palette.secondaryText).fixedSize()
-                        .position(x: geo.size.width * axis.position(hours: Double(tick)), y: 28)
+                        .position(x: geo.size.width * axis.position(hours: Double(tick)), y: 38)
                 }
             }
         }
-        .frame(height: 36).accessibilityHidden(true)
+        .frame(height: 46).accessibilityHidden(true)
     }
 }
 

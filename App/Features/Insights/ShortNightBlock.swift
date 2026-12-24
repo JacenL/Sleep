@@ -4,16 +4,16 @@ import SwiftUI
 
 /// How short nights are predicted to add up. Only the difference from a steady eight hours is shown, in whole
 /// reactions, because the model isn't meant as an absolute level and misses by more than one (SCIENCE.md section 4.2).
-struct ShortNightCard: View {
+struct ShortNightBlock: View {
     @Environment(\.dynamicTypeSize) private var size
     let trend: ShortNightTrend
 
     var body: some View {
         if let last = trend.entries.last {
             let extra = Int(last.extraLapses.rounded())
-            Card {
+            Block {
                 VStack(alignment: .leading, spacing: 6) {
-                    CardTitle("Repeated short nights")
+                    BlockTitle("Repeated short nights")
                     VStack(alignment: .leading, spacing: 3) {
                         Text(Self.headline(extra)).font(Typography.largeNumeral)
                         Text(Self.explanation(extra)).font(.subheadline).foregroundStyle(Palette.secondaryText)
@@ -61,11 +61,11 @@ struct ShortNightCard: View {
                 LineMark(x: .value("Day", entry.day), y: .value("Extra slow reactions", entry.extraLapses))
                     .interpolationMethod(.monotone)
                     .foregroundStyle(Palette.sleep)
-                    .lineStyle(.init(lineWidth: 2.5, lineCap: .round))
+                    .lineStyle(.init(lineWidth: 3, lineCap: .round))
             }
             PointMark(x: .value("Day", last.day), y: .value("Extra slow reactions", last.extraLapses))
                 .symbol {
-                    Circle().fill(Palette.sleep).overlay(Circle().stroke(Palette.surface, lineWidth: 2.5)).frame(width: 10, height: 10)
+                    Circle().fill(Palette.sleep).frame(width: 10, height: 10)
                 }
         }
         .chartYScale(domain: min(-top * 0.3, (values.min() ?? 0) - 0.5)...top)

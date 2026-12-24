@@ -13,9 +13,9 @@ struct SleepDataView: View {
                 Toggle("No sleep last night", isOn: Binding(
                     get: { model.lastNightMarkedNoSleep },
                     set: { marked in Task { await model.setNoSleep(marked, nightEndingOn: model.lastNight) } }))
-            } footer: {
+            } footer: { ListCaption {
                 Text("The forecast fills in a night with nothing recorded or detected at your usual times.")
-            }
+            } }
             daysSection
         }
         .navigationTitle("Sleep log")
@@ -33,7 +33,7 @@ struct SleepDataView: View {
     }
 
     private var entriesSection: some View {
-        Section("Your entries · \(model.entries.count)") {
+        Section(titled: "Your entries · \(model.entries.count)") {
             if model.entries.isEmpty {
                 Text("Nothing logged or detected yet.").foregroundStyle(Palette.secondaryText)
             }
@@ -48,7 +48,7 @@ struct SleepDataView: View {
     }
 
     private var daysSection: some View {
-        Section("All sources, by day") {
+        Section(titled: "All sources, by day") {
             ForEach(model.days) { day in
                 DayRowView(day: day)
             }
@@ -183,7 +183,7 @@ struct SleepSourceControls: View {
             switch model.motionAuthorization {
             case .denied, .restricted:
                 HStack(alignment: .top, spacing: Spacing.m) {
-                    IconBadge(systemName: "figure.walk.motion", tint: Palette.secondaryText, size: 32, symbolSize: 15)
+                    RowSymbol("figure.walk.motion", tint: Palette.secondaryText)
                     Text("Motion & Fitness is off for Sleep, so nights are not detected. Turn it on in Settings › Privacy & Security › Motion & Fitness.")
                         .foregroundStyle(Palette.secondaryText)
                 }
@@ -193,7 +193,7 @@ struct SleepSourceControls: View {
                 }
             case .authorized:
                 HStack(spacing: Spacing.m) {
-                    IconBadge(systemName: "checkmark.circle.fill", tint: Palette.accent, size: 32, symbolSize: 15)
+                    RowSymbol("checkmark.circle.fill", tint: Palette.accent)
                     Text("Automatic tracking is on")
                 }
                 if let run = model.lastDetectionRun {

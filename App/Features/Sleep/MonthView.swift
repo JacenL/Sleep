@@ -78,7 +78,7 @@ struct MonthView: View {
                 Button { model.move(by: -1) } label: { arrow("Previous month", "chevron.left") }
                 Spacer()
                 Text(model.first, format: .dateTime.month(.wide).year())
-                    .font(.headline)
+                    .font(Typography.heading)
                     .contentTransition(.numericText())
                 Spacer()
                 Button { model.move(by: 1) } label: { arrow("Next month", "chevron.right") }
@@ -109,7 +109,7 @@ struct MonthView: View {
             } else if model.hasLoaded, !model.days.contains(where: \.hasData) {
                 Text("No sleep recorded this month.").font(.footnote).foregroundStyle(Palette.secondaryText)
             }
-            Text("A full ring meets your target, by estimated time asleep.").font(.caption).foregroundStyle(Palette.secondaryText)
+            Text("A full square meets your target, by estimated time asleep.").font(.caption).foregroundStyle(Palette.secondaryText)
         }
         .task(id: Key(month: model.first, revision: revision)) { await model.load() }
     }
@@ -117,12 +117,7 @@ struct MonthView: View {
     private func arrow(_ title: String, _ symbol: String) -> some View {
         Label(title, systemImage: symbol)
             .labelStyle(.iconOnly)
-            .font(.subheadline.weight(.semibold))
-            .frame(width: 32, height: 32)
-            .background(Palette.inset, in: Circle())
-            .overlay {
-                Circle().strokeBorder(scheme == .dark ? Color.white.opacity(0.08) : Color(hex: 0x171E34).opacity(0.05), lineWidth: 0.5)
-            }
+            .font(.body.weight(.semibold))
             .frame(minWidth: 44, minHeight: 44)
             .contentShape(Rectangle())
     }
@@ -134,24 +129,18 @@ struct MonthView: View {
             let fraction = need > 0 ? min(1, asleep / (need * 3600)) : 0
             let metTarget = asleep >= need * 3600 && day.hasData
             DayLink(day: day) {
-                VStack(spacing: 2) {
-                    ZStack {
-                        Circle()
-                            .fill(Palette.sleep.opacity(metTarget ? (scheme == .dark ? 0.22 : 0.14) : day.hasData ? 0.08 : 0))
-                        Circle()
-                            .stroke(Palette.secondaryText.opacity(0.16), lineWidth: 3.5)
-                        Circle()
-                            .trim(from: 0, to: fraction)
-                            .stroke(
-                                Palette.sleep,
-                                style: .init(lineWidth: 3.5, lineCap: .round)
-                            )
-                            .rotationEffect(.degrees(-90))
-                            .animation(reduceMotion ? nil : .smooth(duration: 0.6), value: fraction)
-                        Text(date, format: .dateTime.day())
-                            .font(.footnote.weight(metTarget ? .bold : .semibold))
-                            .foregroundStyle(Color.primary)
-                    }.frame(width: 34, height: 34)
+                VStack(spacing: 3) {
+                    Text(date, format: .dateTime.day()).font(.subheadline.weight(metTarget ? .bold : .medium)).foregroundStyle(Color.primary)
+                    ZStack(alignment: .bottom) {
+                        if day.hasData {
+                            Rectangle().fill(Palette.inset)
+                            SleepBar(stitch: 9.5)
+                                .mask(alignment: .bottom) { Rectangle().scaleEffect(y: fraction, anchor: .bottom) }
+                                .animation(reduceMotion ? nil : .smooth(duration: 0.6), value: fraction)
+                        } else {
+                            Rectangle().strokeBorder(Palette.secondaryText.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                        }
+                    }.frame(height: 28)
                     Text(day.hasData ? Formatting.compactDuration(day.totalSleep) : "–")
                         .font(.caption2.monospacedDigit())
                         .foregroundStyle(Palette.secondaryText)

@@ -91,7 +91,7 @@ enum RestError: LocalizedError, Equatable {
         case .busy: "Another rest is still starting."
         case .changed: "Your data changed while this was starting. Nothing was started."
         case .stillRunning: "This rest is still running."
-        case .openBedtime(let start): "A bedtime you logged at \(Formatting.moment(start)) is still open. End it in Sleep first."
+        case .openBedtime(let start): "A bedtime you logged at \(Formatting.moment(start)) is still open. End it in Nights first."
         case .alarmsOff: "Alarms are off for Sleep in Settings, so no rest was started. Turn them on, or rest without an alarm."
         case .alarmsUndecided: "Start one nap with a wake alarm in the app first, so iOS can ask you about alarms."
         case .alarmLimit: "iOS has no room for another alarm from Sleep, so no rest was started. Try again, or rest without an alarm."

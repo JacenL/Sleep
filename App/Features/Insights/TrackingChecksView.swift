@@ -21,21 +21,21 @@ struct TrackingChecksView: View {
                 } label: {
                     Label("Compare interruptions", systemImage: "timeline.selection")
                 }.accessibilityIdentifier("compare-interruptions")
-            } footer: {
+            } footer: { ListCaption {
                 Text("Compare your notes with recent phone motion. Each new comparison saves the usual estimate and one that allows longer interruptions. Both stay on this iPhone and never change your sleep log or forecast.")
-            }
+            } }
             if model.checks.isEmpty {
-                Section("Before you start") {
+                Section(titled: "Before you start") {
                     HStack(alignment: .top, spacing: Spacing.m) {
-                        IconBadge(systemName: "note.text", tint: Palette.accent, size: 30, symbolSize: 13)
+                        RowSymbol("note.text", tint: Palette.accent)
                         Text("Note when you got into bed and got up before looking at the phone estimate.")
                     }
                     HStack(alignment: .top, spacing: Spacing.m) {
-                        IconBadge(systemName: "clock", tint: Palette.sleep, size: 30, symbolSize: 13)
+                        RowSymbol("clock", tint: Palette.sleep)
                         Text("Choose a date after its 2 PM detection cutoff. Only recent nights have motion history.")
                     }
                     HStack(alignment: .top, spacing: Spacing.m) {
-                        IconBadge(systemName: "calendar", tint: Palette.energyHigh, size: 30, symbolSize: 13)
+                        RowSymbol("calendar", tint: Palette.secondaryText)
                         Text("Include ordinary nights and nights when your phone missed sleep.")
                     }
                 }
@@ -52,8 +52,8 @@ struct TrackingChecksView: View {
                             Button("Delete", systemImage: "trash", role: .destructive) { removing = check }
                         }
                     }
-                } header: { Text("Saved comparisons") }
-                footer: { Text("Tap to change your diary times. Swipe to delete. The phone estimate stays fixed when you edit.") }
+                } header: { ListCaption { Text("Saved comparisons") } }
+                footer: { ListCaption { Text("Tap to change your diary times. Swipe to delete. The phone estimate stays fixed when you edit.") } }
             }
         }
         .navigationTitle("Phone estimates")
@@ -101,8 +101,8 @@ private struct InterruptionReport: View {
                         ReplayValues("False zeros", report.standard.falseZeros, report.longerGap.falseZeros)
                         ReplayValues("Missed all-nighters", report.standard.falseIntervals, report.longerGap.falseIntervals)
                     }
-                } header: { Text("Both rules") }
-                footer: { Text("A false zero means the phone found no sleep when you recorded time in bed. A missed all-nighter means it found an interval when you reported no sleep.") }
+                } header: { ListCaption { Text("Both rules") } }
+                footer: { ListCaption { Text("A false zero means the phone found no sleep when you recorded time in bed. A missed all-nighter means it found an interval when you reported no sleep.") } }
                 Section {
                     let usual = report.matchedStandard
                     let longer = report.matchedLongerGap
@@ -115,17 +115,17 @@ private struct InterruptionReport: View {
                     } else {
                         Text("Timing differences need a diary interval and times from both rules on the same night.")
                     }
-                } header: { Text("Mean absolute difference · \(report.pairs) matched") }
-                footer: { Text("Smaller differences mean closer agreement with your notes. Only the same matched nights count for both rules. This cannot verify time asleep.") }
+                } header: { ListCaption { Text("Mean absolute difference · \(report.pairs) matched") } }
+                footer: { ListCaption { Text("Smaller differences mean closer agreement with your notes. Only the same matched nights count for both rules. This cannot verify time asleep.") } }
             }
             if report.singleReplays > 0 {
                 Section {
                     LabeledContent("Earlier comparisons", value: "\(report.singleReplays)")
-                } footer: { Text("Earlier comparisons only used the usual rule. They remain in the main report.") }
+                } footer: { ListCaption { Text("Earlier comparisons only used the usual rule. They remain in the main report.") } }
             }
             Section {
                 Link("van Hees et al. · Wrist movement study", destination: URL(string: "https://doi.org/10.1038/s41598-018-31266-z")!)
-            } footer: { Text("The 60-minute rule comes from a wrist study. Its accuracy on a phone is unknown.") }
+            } footer: { ListCaption { Text("The 60-minute rule comes from a wrist study. Its accuracy on a phone is unknown.") } }
         }
         .navigationTitle("Interruptions")
         .navigationBarTitleDisplayMode(.inline)
@@ -196,7 +196,7 @@ private struct ComparisonSummary: View {
     let report: NightComparison
 
     var body: some View {
-        Section("Tracking coverage") {
+        Section(titled: "Tracking coverage") {
             LabeledContent("Phone results", value: "\(report.nights - report.missing) of \(report.nights)")
             LabeledContent("Missing estimates", value: "\(report.missing)")
             LabeledContent("False no-sleep estimates", value: "\(report.falseZeros)")
@@ -213,11 +213,11 @@ private struct ComparisonSummary: View {
             } else {
                 Text("Timing differences need at least one night with times from both sources.")
             }
-        } header: {
+        } header: { ListCaption {
             Text("Timing differences · \(report.pairs) matched").accessibilityIdentifier("comparison-pairs")
-        } footer: {
+        } } footer: { ListCaption {
             Text("Only nights with both intervals count here. Absolute differences ignore direction. Offsets show the average direction. These results describe your selected nights and can’t verify actual time asleep.")
-        }
+        } }
     }
 }
 
@@ -327,11 +327,11 @@ private struct DiaryEditor: View {
                         DatePicker("Got up", selection: $rise, in: day...min(end, Date.now))
                         if !valid { Text("Rise time must follow bedtime on the selected morning.").foregroundStyle(Palette.secondaryText) }
                     }
-                } footer: {
+                } footer: { ListCaption {
                     Text(target.check == nil
                          ? "Replace the starting times with your own notes. We’ll save two estimates using different interruption lengths. Both exclude naps and the fall-asleep allowance."
                          : "Editing changes only your diary. Saved phone estimates stay the same.")
-                }
+                } }
                 if let problem { Text(problem).foregroundStyle(.red) }
                 if saving { ProgressView("Comparing motion history…") }
             }

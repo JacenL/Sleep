@@ -59,7 +59,7 @@ struct RestEditor: View {
         let window = plan.flatMap { try? $0.window(from: now) }
         return CozyList {
             Section {
-                SegmentedPillPicker(title: "How to say it", options: Mode.allCases, selection: $mode)
+                WordPicker(title: "How to say it", options: Mode.allCases, selection: $mode)
                 switch mode {
                 case .length: MinuteChoice(minutes: $minutes)
                 case .finish:
@@ -70,20 +70,20 @@ struct RestEditor: View {
                     LabeledContent("Rest", value: Formatting.moment(window.start, relativeTo: now) + " – " + Formatting.moment(window.end, relativeTo: now))
                         .accessibilityIdentifier("rest-window")
                 }
-            } header: { Text("How much time do you have?") } footer: {
+            } header: { ListCaption { Text("How much time do you have?") } } footer: { ListCaption {
                 VStack(alignment: .leading, spacing: Spacing.xs) {
                     if plan != nil, window == nil { Text(RestError.length.localizedDescription) }
                     if let window { ForEach(notes(on: window), id: \.self, content: Text.init) }
                     Text("This plans time to rest and records no sleep. You can log how long you slept afterwards. Only the latest rest is kept.")
                 }
-            }
+            } }
             Section {
                 Toggle("Wake alarm", isOn: $wantsAlarm)
-            } footer: {
+            } footer: { ListCaption {
                 Text(wantsAlarm
                      ? "Rings when the time is up, even in Silent mode or a Focus. It may not ring if you’ve hidden or locked the Sleep app. For anything you can’t miss, set an alarm in Clock too."
                      : "No alarm. Nothing will tell you when the time is up.")
-            }
+            } }
             if let problem {
                 Section {
                     Label(problem.localizedDescription, systemImage: "exclamationmark.circle").foregroundStyle(.primary)
@@ -110,7 +110,7 @@ struct RestEditor: View {
         }
         let rest = SleepEpisode(fragments: [window], quality: .manual, origins: [.typed])
         if !DayAssigner.isNap(rest, in: .current) {
-            notes.append("Sleep that ends then counts as part of a night, so log it in Sleep instead.")
+            notes.append("Sleep that ends then counts as part of a night, so log it in Nights instead.")
         }
         return notes
     }

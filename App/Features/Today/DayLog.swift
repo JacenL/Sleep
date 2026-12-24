@@ -1,130 +1,7 @@
 import SleepScience
 import SwiftUI
 
-/// Quick entry on Energy and Sleep. It works with no history and no permissions.
-struct JournalBar: View {
-    @Environment(Dashboard.self) private var dashboard
-    @Environment(\.dynamicTypeSize) private var type
-    @State private var draft: NapDraft?
-    @State private var receipt: Receipt?
-    @State private var problem: String?
-    @State private var startsRest = false
-
-    private struct Receipt: Equatable {
-        let id = UUID()
-        var text: String
-        /// The activity an Undo removes. An edited one has a new id, so Undo can't reach it.
-        var activity: UUID?
-        /// The nap to open from here.
-        var nap: NapReceipt?
-    }
-
-    var body: some View {
-        Card(padding: Spacing.s) {
-            VStack(alignment: .leading, spacing: 0) {
-                let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
-                layout {
-                    Menu {
-                        Button("Log a nap", systemImage: "square.and.pencil") { draft = NapDraft(now: .shownNow) }
-                        Button("Start a nap", systemImage: "play") { startsRest = true }.disabled(isResting)
-                    } label: { label("Nap", "powersleep") }
-                    Menu {
-                        ForEach(DayEventKind.allCases, id: \.self) { kind in
-                            Button(kind.title, systemImage: kind.symbol) { log(kind) }
-                        }
-                    } label: { label("Log", "plus.circle") }
-                        .accessibilityLabel("Log activity")
-                    NavigationLink { DayLog(environment: dashboard.environment) } label: { label("Day log", "list.bullet") }
-                }
-                .font(.subheadline.weight(.medium))
-                if let rest = rests.current {
-                    RestStatus(rests: rests, rest: rest) { draft = NapDraft(after: $0, now: .shownNow) }
-                }
-                if let receipt { confirmation(receipt) }
-            }
-        }
-        .sheet(item: $draft) { draft in
-            NapEditor(draft: draft) { saved in show(Receipt(text: describe(saved), nap: saved)) }
-        }
-        .sheet(isPresented: $startsRest) { RestEditor() }
-        .alert("Couldn’t save", isPresented: .constant(problem != nil)) {
-            Button("OK") { problem = nil }
-        } message: { Text(problem ?? "") }
-    }
-
-    private var rests: RestKeeper { dashboard.environment.rests }
-    private var isResting: Bool { rests.isStarting || rests.current?.isRunning(at: .shownNow) == true }
-
-    private func label(_ title: String, _ symbol: String) -> some View {
-        Label(title, systemImage: symbol).frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
-    }
-
-    private func confirmation(_ receipt: Receipt) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(receipt.text).foregroundStyle(Palette.secondaryText).accessibilityIdentifier("journal-receipt")
-            Spacer(minLength: Spacing.s)
-            if let id = receipt.activity {
-                Button("Undo") { undo(id) }.frame(minWidth: 44, minHeight: 44).fontWeight(.medium)
-            }
-            if let nap = receipt.nap {
-                NavigationLink { destination(nap) } label: {
-                    Text("View").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-                }
-                .fontWeight(.medium).accessibilityLabel("View this nap")
-            }
-        }
-        .font(.footnote)
-        .padding(.horizontal, Spacing.m).padding(.bottom, Spacing.xs)
-        .task(id: receipt.id) {
-            do { try await Task.sleep(for: .seconds(12)); self.receipt = nil } catch {}
-        }
-    }
-
-    /// A note is in Day log on its own date. A nap with a time is ordinary sleep, on the day it ended.
-    @ViewBuilder private func destination(_ nap: NapReceipt) -> some View {
-        switch nap {
-        case .note(let day): DayLog(environment: dashboard.environment, day: day.date(in: .current) ?? .shownNow)
-        case .sleep(let span):
-            DayDetailView(model: DayDetailModel(record: SleepDay(day: Calendar.current.startOfDay(for: span.end)), environment: dashboard.environment))
-        }
-    }
-
-    private func log(_ kind: DayEventKind) {
-        do {
-            let id = try dashboard.environment.logEvent(kind, at: .shownNow, now: .shownNow)
-            show(Receipt(text: kind.title + " saved in Day log.", activity: id))
-        } catch { problem = error.localizedDescription }
-    }
-
-    private func undo(_ id: UUID) {
-        do {
-            try dashboard.environment.deleteNote(id)
-            show(Receipt(text: "Removed."))
-        } catch {
-            receipt = nil
-            problem = error.localizedDescription
-        }
-    }
-
-    private func show(_ next: Receipt) {
-        receipt = next
-        UIAccessibility.post(notification: .announcement, argument: next.text)
-    }
-
-    private func describe(_ saved: NapReceipt) -> String {
-        switch saved {
-        case .note: return "Nap saved in Day log. Add a wake time there to include it in your sleep log."
-        case .sleep(let span):
-            let day = Calendar.current.startOfDay(for: span.end)
-            let known = dashboard.snapshot?.days.first { $0.day == day }?.hasNightData == true
-            let filled = dashboard.snapshot?.ledger.entries.first { $0.day == day }?.filledFromUsualNight == true
-            return "Nap added to your sleep log."
-                + (known ? "" : filled ? " Its night is unknown, so debt assumes your usual one."
-                    : " Debt skips this date until its night is known.")
-        }
-    }
-}
-
+/// One date at a time: naps, activities, check-ins and, if turned on, workouts.
 struct DayLog: View {
     @Environment(\.scenePhase) private var phase
     @State private var model: DayLogModel
@@ -204,9 +81,9 @@ struct DayLog: View {
                 if model.incomplete {
                     Button("Some sleep couldn’t be read. Try again") { reads += 1 }
                 }
-            } footer: {
+            } footer: { ListCaption {
                 if !rows.isEmpty { Text("Activities don’t change the prediction. Things logged close together may be unrelated.") }
-            }
+            } }
         }
     }
 
@@ -228,14 +105,14 @@ struct DayLog: View {
     }
 
     private var untimed: some View {
-        Section("Time unknown") {
+        Section(titled: "Time unknown") {
             ForEach(model.notes) { note in
                 Button {
                     if let minutes = note.minutes { draft = NapDraft(editing: note.id, minutes: minutes, day: note.day, now: .shownNow) }
                     else { removing = note }
                 } label: {
                     HStack(spacing: Spacing.m) {
-                        IconBadge(systemName: note.minutes == nil ? "questionmark" : "powersleep")
+                        RowSymbol(note.minutes == nil ? "questionmark" : "powersleep")
                         VStack(alignment: .leading, spacing: 2) {
                             Text(note.minutes.map { "Nap · " + Formatting.duration(Double($0) * 60) } ?? "Unreadable entry")
                             Text(note.minutes == nil ? "Remove" : "Add wake time").font(.footnote).foregroundStyle(Palette.accent)
@@ -286,7 +163,7 @@ private struct DayRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: Spacing.m) {
-            IconBadge(systemName: row.symbol, tint: row.kind == .nap ? Palette.sleep : Palette.accent)
+            RowSymbol(row.symbol, tint: row.kind == .nap ? Palette.sleep : Palette.secondaryText)
             let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
                 : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
             layout {
@@ -315,7 +192,7 @@ private struct WorkoutToggle: View {
                 Toggle("Show workouts from Health", isOn: Binding(get: { workouts.enabled }, set: { on in
                     if on { Task { await workouts.enable() } } else { workouts.disable() }
                 })).disabled(workouts.requesting)
-            } footer: {
+            } footer: { ListCaption {
                 if let problem = workouts.problem {
                     Text(problem)
                 } else if workouts.foundNothing {
@@ -323,7 +200,7 @@ private struct WorkoutToggle: View {
                 } else {
                     Text("Shows finished workouts while this page is open. They aren’t copied into Day log or its export.")
                 }
-            }
+            } }
         }
     }
 }
@@ -370,9 +247,9 @@ private struct ActivityEditor: View {
                         }
                     }
                     ChosenTimePicker(title: "When", choice: $draft.time, suggestion: draft.suggestion)
-                } footer: {
+                } footer: { ListCaption {
                     Text(draft.time == nil ? "Choose the time to save this." : "Meal size is relative to your usual meal. Choose Meal to skip the size.")
-                }
+                } }
                 if let id = draft.record {
                     Button("Delete activity", role: .destructive) { deleting = true }
                         .confirmationDialog("Delete this activity?", isPresented: $deleting, titleVisibility: .visible) {

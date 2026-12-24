@@ -2,6 +2,7 @@ import SwiftUI
 import UIKit
 
 /// Draws rows of stocking stitch. Each stitch is two leaning strands, and each row tucks under the one above it.
+/// Knitting always means sleep that was recorded. What is only predicted is loose thread (`YarnDay`).
 enum Knit {
     struct Row: Sendable {
         /// Where the coloured yarn runs, as fractions of the width.
@@ -14,10 +15,10 @@ enum Knit {
 
     /// The blanket keeps its own colours in light and dark mode, like the object it is.
     enum Yarn {
-        static let ground: UInt32 = 0x232B43
-        static let missing: UInt32 = 0x343C55
+        static let ground: UInt32 = 0x26332B
+        static let missing: UInt32 = 0x3D4B42
         /// Undyed wool for the shortest nights, then more dips in the indigo.
-        static let shades: [UInt32] = [0xEBDFC8, 0xC3CFDF, 0x98B1E0, 0x7090DD, 0x5271D2]
+        static let shades: [UInt32] = [0xEADFC9, 0xC8D3D3, 0x9DBBCB, 0x6F9DC4, 0x4B7FBC]
     }
 
     static let stitch: CGFloat = 4.4
@@ -31,7 +32,7 @@ enum Knit {
     }
 
     /// Safe off the main thread. A year is about 30,000 stitches, so it is drawn once and kept as a picture.
-    static func image(_ rows: [Row], width: CGFloat, rowHeight: CGFloat, scale: CGFloat) -> UIImage {
+    static func image(_ rows: [Row], width: CGFloat, rowHeight: CGFloat, scale: CGFloat, stitch: CGFloat = stitch) -> UIImage {
         let size = CGSize(width: width, height: max(1, rowHeight * CGFloat(rows.count)))
         let format = UIGraphicsImageRendererFormat()
         format.scale = scale
@@ -40,7 +41,7 @@ enum Knit {
         let w = width / CGFloat(columns)
         return UIGraphicsImageRenderer(size: size, format: format).image { renderer in
             let context = renderer.cgContext
-            context.setFillColor(color(Yarn.ground, by: 0.4))
+            context.setFillColor(color(Yarn.ground, by: 0.45))
             context.fill(CGRect(origin: .zero, size: size))
             for (index, row) in rows.enumerated() {
                 let y = CGFloat(index) * rowHeight
@@ -68,7 +69,7 @@ enum Knit {
         }
     }
 
-    private static func strand(_ path: CGMutablePath, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ side: CGFloat) {
+    static func strand(_ path: CGMutablePath, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ side: CGFloat) {
         let outer = x + side * w * 0.49
         path.move(to: CGPoint(x: outer, y: y - h * 0.26))
         path.addCurve(to: CGPoint(x: x + side * w * 0.03, y: y + h * 1.02),
@@ -79,18 +80,107 @@ enum Knit {
     }
 }
 
+/// A length of knitting in one colour, on the page's own ground. Recorded sleep is plain. Estimated sleep has flecks of the
+/// ground worked in, where both kinds appear together. When everything on a chart is an estimate, the caption says so
+/// once and the knitting stays plain (DESIGN.md, "Measured vs predicted").
+struct SleepBar: View {
+    var striped = false
+    var stitch: CGFloat = 8
+    var color = Palette.sleep
+
+    var body: some View {
+        Canvas { context, size in
+            let courses = max(1, Int((size.height / (stitch * 0.95)).rounded()))
+            let columns = max(1, Int((size.width / stitch).rounded()))
+            let (w, h) = (size.width / CGFloat(columns), size.height / CGFloat(courses))
+            let left = CGMutablePath(), right = CGMutablePath(), flecks = CGMutablePath()
+            for course in 0..<courses {
+                for column in 0..<columns {
+                    let x = (CGFloat(column) + 0.5) * w, y = CGFloat(course) * h
+                    if striped, (column + course * 2) % 4 == 0 {
+                        Knit.strand(flecks, x, y, w, h, -1)
+                        Knit.strand(flecks, x, y, w, h, 1)
+                    } else {
+                        Knit.strand(left, x, y, w, h, -1)
+                        Knit.strand(right, x, y, w, h, 1)
+                    }
+                }
+            }
+            context.clip(to: Path(CGRect(origin: .zero, size: size)))
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(color.mix(with: .black, by: 0.42)))
+            context.fill(Path(left), with: .color(color.mix(with: .white, by: 0.08)))
+            context.fill(Path(right), with: .color(color.mix(with: .black, by: 0.08)))
+            context.fill(Path(flecks), with: .color(Palette.background))
+        }
+    }
+}
+
+/// One night across the full width of the screen in stitches large enough to count.
+struct NightBand: View {
+    @Environment(\.displayScale) private var scale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// What was recorded. Nil knits the band in plain grey.
+    let span: [Range<Double>]
+    let shade: Int?
+    var courses = 2
+    @State private var width: CGFloat = 0
+    @State private var knitted = 0.0
+
+    static let stitch: CGFloat = 12
+    static let course: CGFloat = 13
+
+    var body: some View {
+        Color.clear
+            .frame(height: CGFloat(courses) * Self.course)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .overlay(alignment: .leading) {
+                if width > 0 {
+                    let row = Knit.Row(spans: span, shade: shade, isMissing: shade == nil)
+                    Image(uiImage: Knit.image(Array(repeating: row, count: courses), width: width, rowHeight: Self.course, scale: scale, stitch: Self.stitch))
+                        .mask(alignment: .leading) { Rectangle().frame(width: width * (reduceMotion ? 1 : knitted)) }
+                }
+            }
+            .onAppear { withAnimation(.easeInOut(duration: 0.8)) { knitted = 1 } }
+            .accessibilityHidden(true)
+    }
+}
+
+/// A night that is only planned: the empty stitches of a pattern chart, waiting for yarn.
+struct PlannedBand: View {
+    let span: Range<Double>
+    var courses = 2
+
+    var body: some View {
+        Canvas { context, size in
+            let columns = max(1, Int((size.width / NightBand.stitch).rounded()))
+            let w = size.width / CGFloat(columns)
+            var planned = Path(), rest = Path()
+            for course in 0..<courses {
+                for column in 0..<columns {
+                    let x = (CGFloat(column) + 0.5) * w, y = CGFloat(course) * NightBand.course
+                    var stitch = Path()
+                    stitch.move(to: CGPoint(x: x - w * 0.32, y: y + 2))
+                    stitch.addLine(to: CGPoint(x: x, y: y + NightBand.course - 2.5))
+                    stitch.addLine(to: CGPoint(x: x + w * 0.32, y: y + 2))
+                    if span.contains((Double(column) + 0.5) / Double(columns)) { planned.addPath(stitch) } else { rest.addPath(stitch) }
+                }
+            }
+            let line = StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round)
+            context.stroke(rest, with: .color(Palette.secondaryText.opacity(0.28)), style: line)
+            context.stroke(planned, with: .color(Palette.sleep), style: line)
+        }
+        .frame(height: CGFloat(courses) * NightBand.course)
+        .accessibilityHidden(true)
+    }
+}
+
 /// A wooden needle holding the newest row: the blanket is never finished.
 struct KnittingNeedle: View {
     var body: some View {
         HStack(spacing: -2) {
-            Capsule()
-                .fill(LinearGradient(colors: [Color(hex: 0xEBCFA0), Color(hex: 0xB98C57)], startPoint: .top, endPoint: .bottom))
-                .frame(height: 4)
-            Circle()
-                .fill(LinearGradient(colors: [Color(hex: 0xEBCFA0), Color(hex: 0xA97B48)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                .frame(width: 11, height: 11)
+            Capsule().fill(Color(hex: 0xC99B62)).frame(height: 5)
+            Circle().fill(Color(hex: 0xA97B48)).frame(width: 13, height: 13)
         }
-        .shadow(color: .black.opacity(0.3), radius: 2, y: 1.5)
         .accessibilityHidden(true)
     }
 }

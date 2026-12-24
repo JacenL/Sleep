@@ -1,18 +1,20 @@
 import SwiftUI
 import SleepScience
 
+/// Tonight, or the next planned night: the stitches it would add, still empty.
 struct SleepPlanLink: View {
     @Environment(Dashboard.self) private var dashboard
+    @Environment(\.dynamicTypeSize) private var size
     let data: Dashboard.Snapshot
+    /// Where the night falls on the page's own clock. Without it the night is centred on its own.
+    var band: Range<Double>?
 
     var body: some View {
         if let error = dashboard.planError {
-            Card {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Couldn’t load sleep plan").font(.headline)
-                    Text(error).font(.footnote)
-                    Button("Try again") { Task { await dashboard.refresh() } }
-                }
+            VStack(alignment: .leading, spacing: Spacing.s) {
+                Text("Couldn’t load sleep plan").font(.headline)
+                Text(error).font(.footnote)
+                Button("Try again") { Task { await dashboard.refresh() } }.frame(minHeight: 44)
             }
         } else { link }
     }
@@ -21,74 +23,48 @@ struct SleepPlanLink: View {
         NavigationLink {
             SleepPlanView(preferences: data.preferences)
         } label: {
-            Card {
-                VStack(alignment: .leading, spacing: 14) {
-                    HStack {
-                        CardTitle("Sleep plan")
-                        Spacer()
+            VStack(alignment: .leading, spacing: Spacing.s) {
+                if let next = data.plan.week(data.preferences).first {
+                    PlannedBand(span: band ?? 0.2..<0.8).padding(.horizontal, -Spacing.screenMargin)
+                    let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+                    layout {
+                        Text(Calendar.current.isDateInToday(next.bed) || next.bed < data.createdAt ? "Tonight" : "Next night").font(Typography.rowNumeral)
+                        Text(Formatting.time(next.bed) + " to " + Formatting.time(next.wake))
+                            .font(.subheadline.monospacedDigit()).foregroundStyle(Palette.secondaryText)
+                        if !size.isAccessibilitySize { Spacer(minLength: 0) }
+                        Text(Formatting.duration(next.wake.timeIntervalSince(next.bed))).font(Typography.rowNumeral)
+                    }
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(next.source == .recent ? "Based on your recent wake times" :
+                                next.source == .usual ? "Based on your usual wake time from setup" : "Based on your chosen wake time")
+                        Spacer(minLength: Spacing.s)
+                        Text("Sleep plan").fontWeight(.semibold).foregroundStyle(Palette.accent)
                         Chevron()
                     }
-                    if let next = data.plan.week(data.preferences).first {
-                        NightPath(night: next)
-                        HStack(spacing: 6) {
-                            Image(systemName: "moon.stars")
-                                .font(.caption2.weight(.semibold))
-                                .foregroundStyle(Palette.sleep)
-                                .accessibilityHidden(true)
-                            Text((next.source == .recent ? "Based on your recent wake times" :
-                                    next.source == .usual ? "Based on your usual wake time from setup" : "Based on your chosen wake time")
-                                 + " · wind down " + Formatting.moment(next.windDown))
-                                .font(.footnote).foregroundStyle(Palette.secondaryText)
-                        }
-                    } else {
-                        Text("Choose a wake time to plan your next night.").foregroundStyle(Palette.secondaryText)
-                    }
+                    .font(.subheadline).foregroundStyle(Palette.secondaryText)
+                } else {
+                    RunningStitch().padding(.bottom, Spacing.m)
+                    HStack { BlockTitle("Sleep plan"); Spacer(); Chevron() }
+                    Text("Choose a wake time to plan your next night.").foregroundStyle(Palette.secondaryText)
                 }
-                .multilineTextAlignment(.leading)
             }
+            .multilineTextAlignment(.leading).foregroundStyle(Color.primary).contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())
+        .accessibilityElement(children: .combine)
         .accessibilityIdentifier("sleep-plan")
     }
 }
 
 /// Bed to wake, with the length of the night between them.
 private struct NightPath: View {
-    @Environment(\.dynamicTypeSize) private var size
-    @Environment(\.colorScheme) private var scheme
     let night: SleepPlan.Night
 
     var body: some View {
-        if size.isAccessibilitySize { PlanTimes(night: night) } else {
-            HStack(alignment: .center, spacing: Spacing.m) {
-                stop("Bed", night.bed, .leading)
-                HStack(spacing: 6) {
-                    Capsule()
-                        .fill(LinearGradient(colors: [Palette.sleep.opacity(0.45), Palette.sleep.opacity(0.22)], startPoint: .leading, endPoint: .trailing))
-                        .frame(height: 3)
-                    Text(Formatting.duration(night.wake.timeIntervalSince(night.bed)))
-                        .font(.caption.weight(.semibold).monospacedDigit())
-                        .foregroundStyle(Palette.sleep)
-                        .padding(.horizontal, 10).padding(.vertical, 4)
-                        .background(Palette.inset, in: Capsule())
-                        .overlay {
-                            Capsule().strokeBorder(scheme == .dark ? Color.white.opacity(0.08) : Color(hex: 0x171E34).opacity(0.06), lineWidth: 0.5)
-                        }
-                        .fixedSize()
-                    Capsule()
-                        .fill(LinearGradient(colors: [Palette.sleep.opacity(0.22), Palette.energyHigh.opacity(0.45)], startPoint: .leading, endPoint: .trailing))
-                        .frame(height: 3)
-                }
-                stop("Wake", night.wake, .trailing)
-            }
+        VStack(alignment: .leading, spacing: Spacing.m) {
+            DurationText(night.wake.timeIntervalSince(night.bed))
+            PlanTimes(night: night)
         }
-    }
-
-    private func stop(_ label: String, _ date: Date, _ side: HorizontalAlignment) -> some View {
-        VStack(alignment: side, spacing: 2) {
-            Text(Formatting.time(date)).font(Typography.statNumeral)
-            Text("\(label) · \(date.formatted(.dateTime.weekday(.abbreviated)))").font(.caption).foregroundStyle(Palette.secondaryText)
-        }.fixedSize().accessibilityElement(children: .combine)
     }
 }
 
@@ -114,9 +90,9 @@ struct PlanTimes: View {
     }
 
     private func time(_ label: String, _ date: Date) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: 5) {
             Text("\(label) · \(Formatting.day(date))").font(.caption).foregroundStyle(Palette.secondaryText)
-            Text(Formatting.time(date)).font(.title3.weight(.semibold)).monospacedDigit()
+            Text(Formatting.time(date)).font(Typography.statNumeral)
         }.fixedSize(horizontal: false, vertical: true).accessibilityElement(children: .combine)
     }
 }
@@ -152,10 +128,10 @@ private struct SleepPlanView: View {
                     if plan.allowanceMinutes > 0 {
                         LabeledContent("Time to fall asleep", value: "\(plan.allowanceMinutes) min")
                     }
-                } header: { Text("Next planned night") }
-                footer: {
+                } header: { ListCaption { Text("Next planned night") } }
+                footer: { ListCaption {
                     Text("We count back from wake time using your target and any time you allow for falling asleep. Edit both in Settings. This plan doesn’t set an alarm or change your forecast.")
-                }
+                } }
                 Section {
                     Toggle("Follow my recent wake time", isOn: Binding(
                         get: { preferences.fixedWake == nil },
@@ -169,8 +145,8 @@ private struct SleepPlanView: View {
                         ))
                         Button("Remove fallback time") { preferences.usualWake = nil }
                     }
-                } header: { Text("When do you want to wake up?") }
-                footer: {
+                } header: { ListCaption { Text("When do you want to wake up?") } }
+                footer: { ListCaption {
                     if preferences.fixedWake != nil {
                         Text("Your chosen time stays fixed as your routine changes. Turn on automatic timing to follow your recent wake times again.")
                     } else if plan.routine.isDefault {
@@ -179,10 +155,10 @@ private struct SleepPlanView: View {
                         Text("Median wake time · \(plan.routine.wake.description) across \(plan.nightsUsed) nights in the last 14 days. This updates as your routine changes.")
                         if plan.includesEstimates { Text("Includes estimated time in bed.") }
                     }
-                }
+                } }
                 WeekdayWakeSection(preferences: $preferences, plan: plan)
                 if week.count > 1 {
-                    Section("Rest of the week") {
+                    Section(titled: "Rest of the week") {
                         ForEach(week.dropFirst(), id: \.wake) { night in
                             VStack(alignment: .leading, spacing: 5) {
                                 PlanTimes(night: night)
@@ -274,8 +250,8 @@ struct WeekdayWakeSection: View {
             if !preferences.weekdayWakes.isEmpty {
                 Button("Clear weekday exceptions") { preferences.weekdayWakes = [:] }
             }
-        } footer: {
+        } footer: { ListCaption {
             Text("Choose the day you wake up. For example, a Monday wake time can change Sunday’s bedtime.")
-        }
+        } }
     }
 }

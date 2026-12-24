@@ -41,10 +41,10 @@ struct ReminderSettingsView: View {
                     Text("These reminders appear only when the curve has a distinct peak or dip.")
                         .font(.footnote).foregroundStyle(Palette.secondaryText)
                 }
-            } header: { Text("Remind me about") }
-            footer: {
+            } header: { ListCaption { Text("Remind me about") } }
+            footer: { ListCaption {
                 Text("Wind-down is 90 minutes before bedtime. Energy times are predictions and can shift as new sleep data arrives.")
-            }
+            } }
             checkIns
             quietHours
             upcoming
@@ -92,7 +92,7 @@ struct ReminderSettingsView: View {
         Section {
             if scheduler.access == .denied {
                 HStack(spacing: Spacing.m) {
-                    IconBadge(systemName: "bell.slash.fill", tint: Palette.secondaryText)
+                    RowSymbol("bell.slash.fill", tint: Palette.secondaryText)
                     Text("Notifications are off in iOS")
                 }
                 Button("Open notification settings") {
@@ -100,7 +100,7 @@ struct ReminderSettingsView: View {
                 }
             } else if scheduler.access == .unknown && scheduler.enabled {
                 HStack(spacing: Spacing.m) {
-                    IconBadge(systemName: "bell.badge", tint: Palette.secondaryText)
+                    RowSymbol("bell.badge", tint: Palette.secondaryText)
                     Text("iOS hasn’t been asked yet")
                 }
                 Button("Allow notifications") {
@@ -115,17 +115,17 @@ struct ReminderSettingsView: View {
                 .accessibilityIdentifier("allow-notifications")
             } else if scheduler.paused && scheduler.enabled {
                 HStack(spacing: Spacing.m) {
-                    IconBadge(systemName: "bed.double.fill", tint: Palette.sleep)
+                    RowSymbol("bed.double.fill", tint: Palette.sleep)
                     Text("Paused until you log waking up")
                 }
             } else if !scheduler.enabled {
                 HStack(spacing: Spacing.m) {
-                    IconBadge(systemName: "bell.slash", tint: Palette.secondaryText)
+                    RowSymbol("bell.slash", tint: Palette.secondaryText)
                     Text("Reminders are off")
                 }
             } else {
                 HStack(spacing: Spacing.m) {
-                    IconBadge(systemName: "bell.badge.fill", tint: Palette.accent)
+                    RowSymbol("bell.badge.fill", tint: Palette.accent)
                     Text("Reminders are on")
                 }
             }
@@ -136,7 +136,7 @@ struct ReminderSettingsView: View {
             if scheduler.backgroundUnavailable && scheduler.enabled {
                 Text("Background refresh is unavailable. Open Sleep to renew reminders.").font(.footnote)
             }
-        } footer: {
+        } footer: { ListCaption {
             if scheduler.access == .unknown {
                 Text(scheduler.enabled
                      ? "Nothing can be sent until iOS is asked. Allowing takes one tap, and you can keep using Sleep without it."
@@ -146,7 +146,7 @@ struct ReminderSettingsView: View {
             } else if scheduler.access == .denied && scheduler.enabled {
                 Text("Your choices are saved. Return to Sleep after allowing notifications to update the schedule.")
             }
-        }
+        } }
     }
 
     /// Check-ins are the only thing that can tell the app which body clock is yours, so this
@@ -165,10 +165,10 @@ struct ReminderSettingsView: View {
                         value: Binding(get: { draft.checkInsPerDay }, set: { draft.checkInsPerDay = $0; save() }),
                         in: 1...CheckInPlan.maximumPerDay)
             }
-        } header: { Text("Check-ins") }
-        footer: {
+        } header: { ListCaption { Text("Check-ins") } }
+        footer: { ListCaption {
             Text("Tapping the prompt opens the rating straight away. The times are picked for the hours where your predicted energy is least certain, so a rating tells us most. Missing some is fine: nothing is counted against you and the app never nags.")
-        }
+        } }
     }
 
     private func eventToggle(_ kind: EnergyEvent.Kind) -> some View {
@@ -200,13 +200,13 @@ struct ReminderSettingsView: View {
                     set: { draft.quietHours = .init(start: draft.quietHours?.start ?? hours.start, end: $0) }
                 ))
             }
-        } footer: {
+        } footer: { ListCaption {
             if let hours = draft.quietHours, hours.start == hours.end {
                 Text("Matching start and end times silence the entire day.")
             } else {
                 Text("We skip reminders during your usual and planned sleep hours. Add another quiet period for classes, work or rest.")
             }
-        }
+        } }
     }
 
     @ViewBuilder private var upcoming: some View {
@@ -226,10 +226,10 @@ struct ReminderSettingsView: View {
                             .monospacedDigit()
                     }
                 }
-            } header: { Text("Scheduled · next 48 hours") }
-            footer: {
+            } header: { ListCaption { Text("Scheduled · next 48 hours") } }
+            footer: { ListCaption {
                 Text("Future forecasts can use assumed nights. Open Sleep regularly to refresh these times. Focus and other iOS settings can delay delivery.")
-            }
+            } }
         }
     }
 

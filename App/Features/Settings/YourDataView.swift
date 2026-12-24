@@ -16,27 +16,27 @@ struct YourDataView: View {
                     NightlyHistoryView(model: NightlyHistory(environment: environment))
                 } label: {
                     HStack(spacing: Spacing.m) {
-                        IconBadge(systemName: "tablecells", tint: Palette.sleep)
+                        RowSymbol("tablecells", tint: Palette.sleep)
                         Text("Sleep history")
                     }
                 }
-            } footer: {
+            } footer: { ListCaption {
                 Text("The easiest export. One row per night for any dates, including available Health data.")
-            }
+            } }
             Section {
                 ForEach(files) { file in
                     ShareLink(item: file, preview: SharePreview(file.name)) {
                         LabeledContent { Text("^[\(file.rows) row](inflect: true)") } label: {
                             HStack(spacing: Spacing.m) {
-                                IconBadge(systemName: "square.and.arrow.up", tint: Palette.accent, size: 30, symbolSize: 13)
+                                RowSymbol("square.and.arrow.up", tint: Palette.accent)
                                 Text(title(file))
                             }
                         }
                     }.disabled(file.rows == 0)
                 }
-            } header: { Text("Raw records as CSV") } footer: {
+            } header: { ListCaption { Text("Raw records as CSV") } } footer: { ListCaption {
                 Text("You choose where each file goes. Times include their offset from UTC. Sleep recorded in Health isn’t included. You can export that from the Health app.")
-            }
+            } }
             Section {
                 Button("Delete all data", role: .destructive) { confirming = true }
                     .disabled(erasing)
@@ -46,9 +46,9 @@ struct YourDataView: View {
                         Text("This removes your sleep and day logs, check-ins, comparisons, plan, reminders and settings from this iPhone. You can’t undo it.")
                     }
                 if erased { Label("All data deleted", systemImage: "checkmark.circle") }
-            } footer: {
+            } footer: { ListCaption {
                 Text("Past nights won’t be filled in again from phone motion. Tracking continues with your next night if Motion & Fitness is on. Records in Health stay there.")
-            }
+            } }
         }
         .navigationTitle("Your data")
         .navigationBarTitleDisplayMode(.inline)
