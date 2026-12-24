@@ -75,7 +75,7 @@ App/                        app target: SwiftUI views, view models, app wiring
   Features/Settings/        settings, setup, reminders, sleep log, delete data
   Services/                 stores, motion history, detection pass, reminders,
                             day journal, planned rest and its alarm, export. AppEnvironment wires them together
-  DesignSystem/             yarn, knitting, colours, type, shared components
+  DesignSystem/             wool, knitting, the cat, colours, type, shared components
 AppTests/, AppUITests/      app tests, and UI tests with accessibility audits
 Packages/SleepScience/      pure Swift package. No UIKit/SwiftUI/HealthKit imports.
   Sources/SleepScience/     models, debt ledger, night detection, parameters

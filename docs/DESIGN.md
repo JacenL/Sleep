@@ -42,8 +42,24 @@ Everything follows from it, and it tells measured from predicted at a glance.
   runs across. What has passed is plied yarn, what is ahead is a running stitch
   in the same colour, and a ball of yarn marks now. The ball gets smaller as the
   day is used up.
+- **Wool and wood have weight; the page doesn't.** (2026-12-24.) Stitches, plied
+  yarn, the ball, needles and the cat are lit from above with a soft shadow, so they
+  look like things lying on the page (`Wool.swift`). Shading may only describe a
+  material. Text, buttons, lists and backgrounds stay flat.
 - **The ground** is lichen by day and loden green at night, flat. No gradients,
-  shadows, glass or glow of our own. The system's bars keep theirs.
+  glass or glow behind content. The system's bars keep theirs.
+- **The cat** (`Cat.swift`, `TodayCat.swift`) sits on last night's knitting with its
+  tail over the edge. It is the predicted level again, as a posture: upright near the
+  rested peak, a loaf as the level falls, asleep outside the waking day. It follows
+  the ball while that is dragged, blinks, now and then swishes its tail, and purrs
+  when stroked. It never speaks, asks, scolds, celebrates or looks unhappy with the
+  user. With no history it sits on the setup button. Four coats, or no cat, in
+  Settings. Hidden at accessibility text sizes, where the text needs the room. Its
+  ginger coat is duller than the thread, which stays the only saturated orange.
+  **Felt is expensive to draw.** The body, tail, head and face are separate pictures,
+  each redrawn only when it changes, and nothing moves most of the time. Check
+  processor use at rest after any change to it (about 3% of a core in the simulator
+  on 2026-12-24, and none with no cat).
 - **No cards.** `Block` sets a subject on the page itself, under a running
   stitch. `Patch` is the only filled shape, sewn on with a stitched edge and kept
   for something to act on. Lists use `CozyList`, and links at the foot of a page
@@ -70,7 +86,9 @@ Everything follows from it, and it tells measured from predicted at a glance.
   from the first night up. Each plays once. Dragging the ball moves it and the
   headline together with a light tick each half hour and a softer one at each
   event, and letting go rolls it back to now. The headline doesn't animate while it
-  is dragged, because the digits smear. Reduce Motion shows the finished state at
+  is dragged, because the digits smear. Two needles lead the edge of last night's band
+  as it is knitted. The first time a night is seen it is knitted at half the speed,
+  with a soft tap every few stitches, none quite alike. Reduce Motion shows the finished state at
   once. Check motion on a recording (`simctl io recordVideo`), since stills hide
   most faults.
 - Never encode meaning by colour alone.
@@ -134,6 +152,14 @@ before saving. The nightly target and fall-asleep allowance are shared
 with Settings. Keep planned times distinct from the predicted curve
 and from actual sleep. The planner never writes a sleep entry.
 
+The page opens with the next planned night held between two wooden needles
+(`TonightTrial`). Dragging either one, in quarter hours with a tick for each, tries a
+different night: tomorrow's predicted thread moves with it, over the planned night
+dotted behind, on a clock that stays put. It is a trial. It says that nothing is saved
+and no alarm is set, "Back to the plan" undoes it, and only a wake time can be kept,
+which changes the plan and still waits for Save. Nothing below it moves while a needle
+is dragged. The needles are adjustable for VoiceOver.
+
 ### Today (home)
 
 Top to bottom:
@@ -186,7 +212,8 @@ sleep anywhere in the app.
    - **Blanket**: every night as one knitted row, newest at the top, for up
      to a year. The shape is when, the yarn is how long (SCIENCE.md section
      8). Missing nights stay as plain knitting. Tap a row to name the night
-     and open it. Share it as a picture.
+     and open it, or hold and slide to read along the rows, with the row under the
+     finger lifted off above it. Share it as a picture.
 3. **Sleep history** shows the week's average and opens every night. Offer
    7, 30 and 90 days, one year, and any custom range through today. Show the
    average, coverage, longest and shortest nights, and the nights grouped by
@@ -242,7 +269,9 @@ Nothing here is ever asked for. Someone who never opens it loses nothing.
 ### Patterns
 
 - Show average daily duration over 14 days with the number of known nights.
-  The bars here include naps. Sleep history shows nights separately.
+  The bars here include naps. Sleep history shows nights separately. Tap a bar, or
+  hold and slide along them. Use `HoldAndSlide` for this, because a SwiftUI drag
+  inside a chart stops the page from scrolling.
   Keep the check-in above the chart if Open on Patterns is enabled.
   Show the median bedtime and wake time separately, matching the habitual
   schedule calculation. Those nights may span more than 14 calendar days.

@@ -29,6 +29,26 @@ truth. No calculation, stored model or permission changed.
   VoiceOver by hand, Reduce Motion by eye, and iOS 26.0, where the quick row can't be
   hidden on pages under a tab.
 
+**A second round on the look, December 24, not on the iPhone yet.** The owner liked the
+redesign, said it was "not completely there", and asked for a cozy feel.
+
+- Wool, yarn and needles have light and shade (`Wool.swift`). Pages stay flat.
+- A cat on Today shows the predicted level as a posture (`Cat.swift`, `TodayCat.swift`).
+  Four coats, or none, in Settings. It reads `DisplayConventions.catRest`.
+- Sleep plan opens with a trial night held between two needles (`TonightTrial.swift`,
+  `EnergyForecaster.forecast(trying:)`). No new equation, and nothing is saved.
+- Hold and slide reads along the blanket and the Patterns bars (`HoldAndSlide`).
+- Last night's band is knitted by two needles, slowly and with taps the first time.
+- Left out on purpose: Metal shaders, because every agent's build would need Xcode's
+  Metal toolchain, and zoom transitions, which lose their source view after a swipe
+  back on iOS 26.
+- Checked: all 218 science, 220 app and 40 UI tests passed in one full run on the
+  final code. By eye: Today at four times of day with all four coats, the empty
+  state, the plan in light, dark and very large text, and recordings of the ball and
+  the blanket slide. **Not checked:** a real iPhone, so not the purr, the taps or
+  battery use. The cat costs about 3% of a processor core in the simulator while it is
+  on screen.
+
 **New on December 22, and on the iPhone.** Naps logged by length, Day log,
 Start a nap with an optional wake alarm, and the Repeated short nights card in
 Insights. [PROGRESS.md](PROGRESS.md) says what exists, how it was checked, what

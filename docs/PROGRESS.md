@@ -2,6 +2,7 @@
 
 Updated December 24, 2026 · on `m2-data-layer` and pushed · the iPhone has the
 December 22 build, without the December 23 fixes below or the December 24 redesign
+and its second round ([ROADMAP.md](ROADMAP.md), "Status and handoff")
 
 Resume here. [Plan](IMPLEMENTATION_PLAN.md) · [features](FEATURES.md) ·
 [engineering](TECHNICAL_PLAN.md) · [design as built](DESIGN.md#naps-and-day-log)
