@@ -114,6 +114,19 @@ public struct EnergyForecaster: Sendable {
     }
 }
 
+public extension EnergyForecaster {
+    /// The day after a night that hasn't happened, for "what if I went to bed then?" (SCIENCE.md section 2.1).
+    /// `night` is time in bed and goes through the same estimate as a night the phone detects, so a tried night and the
+    /// same night once recorded give the same curve. No new equation: only the input is supposed.
+    func forecast(trying night: DateInterval, episodes: [SleepEpisode], noSleepDays: Set<Date> = [],
+                  detectedNoSleepDays: Set<Date> = []) -> DayForecast {
+        let start = min(night.start.addingTimeInterval(fallAsleepAllowance), night.end.addingTimeInterval(-60))
+        let supposed = SleepEpisode(fragments: [DateInterval(start: start, end: night.end)], quality: .estimated, origins: [.motionDetected])
+        let known = episodes.filter { $0.end <= night.start }
+        return forecast(episodes: known + [supposed], noSleepDays: noSleepDays, detectedNoSleepDays: detectedNoSleepDays, for: night.end)
+    }
+}
+
 /// "Percent of rested peak": a display **convention**, not a scientific quantity (SCIENCE.md section 6).
 public enum RestedPeak {
     /// Peak waking alertness on the last day of a simulation in which the user follows their habitual schedule,

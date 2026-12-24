@@ -27,6 +27,19 @@ public enum DisplayConventions {
     public static let defaultHabitualOnset = ClockTime(hour: 23, minute: 0)
     public static let defaultHabitualWake = ClockTime(hour: 7, minute: 0)
 
+    // MARK: The cat on Today (section 6)
+
+    /// How settled the cat looks, from 0 sitting up to 1 asleep. A drawing convention: it repeats the predicted level
+    /// already on the screen, between the same two guides, and says nothing new. It lies down fully only outside the waking day.
+    public static func catRest(alertness: Double, sleepinessThreshold: Double = ThreeProcessParameters.published.sleepinessThreshold,
+                               referencePeak: Double, isAsleep: Bool) -> Double {
+        guard !isAsleep else { return 1 }
+        let level = (alertness - sleepinessThreshold) / max(referencePeak - sleepinessThreshold, 0.001)
+        return catDrowsiest * (1 - min(1, max(0, level)))
+    }
+    /// As low as it sinks while the forecast still has the day going.
+    public static let catDrowsiest = 0.7
+
     // MARK: Sleep data handling (section 3)
 
     /// Fragments separated by less wake than this are joined into one episode.

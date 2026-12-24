@@ -150,6 +150,18 @@ planner advances to the following wake date, even if the preferred wake
 time is still ahead. Neither a zero nor an assumed night contributes a
 wake time to the median.
 
+**Trying a different night** (`EnergyForecaster.forecast(trying:)`). The plan
+page answers "what if I went to bed then?" by running the ordinary forecast
+with one supposed night added. No new equation or constant. The supposed night
+is time in bed, so it loses the fall-asleep allowance and goes through the
+section 3.2 estimate, exactly as a night the phone detects. The planned night
+beside it is computed the same way, so the difference between the two comes
+from the times alone. A recorded episode that ends after the supposed bedtime
+is left out rather than counted twice. Limits to state in the app: this is a
+group-average prediction for one night, and the model understates a run of
+short nights (section 4.2). A trial never enters the log, the debt, the plan
+or a reminder.
+
 ## 3. Sleep data handling
 
 HealthKit `sleepAnalysis` samples arrive from several sources and overlap.
@@ -1184,6 +1196,12 @@ likely to reach today compared with a well-rested you"; `now%` is the
 current point on the curve. Show `today%` as the headline capacity figure
 and `now%` as the live value. Copy: "of your rested peak", never "of your
 maximum potential" or anything implying measurement.
+
+**The cat on Today** (`DisplayConventions.catRest`) is a drawing of the same
+level, not a second estimate: 0 (sitting up) at the rested peak, falling in a
+straight line to 0.7 (dozing) at the model's sleepiness level of section 4, and
+1 (asleep) only outside the predicted waking day or after bedtime is noted. It
+claims nothing about how the user feels, and it can be switched off.
 
 ## 7. Events and notifications
 
