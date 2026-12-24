@@ -66,16 +66,16 @@ debt is the headline sleep number). Two limits on that:
 project.yml                 XcodeGen spec
 App/                        app target: SwiftUI views, view models, app wiring
   SleepApp, RootView        launch, tabs, refresh on return, app-use recording
-  Features/Today/           Energy, the home screen: sky, curve, schedule, sleep plan.
+  Features/Today/           Today, the home screen: the day as yarn, its events, sleep plan.
                             Also the quick row, nap and rest forms, and Day log
-  Features/Sleep/           last night, timeline, month, blanket, history, day
+  Features/Sleep/           the Nights tab: last night, timeline, month, blanket, history, day
                             details, export sheet, entry editor
-  Features/Insights/        averages, regularity, check-ins, phone comparison,
+  Features/Insights/        the Patterns tab: averages, regularity, check-ins, phone comparison,
                             how-this-is-calculated
   Features/Settings/        settings, setup, reminders, sleep log, delete data
   Services/                 stores, motion history, detection pass, reminders,
                             day journal, planned rest and its alarm, export. AppEnvironment wires them together
-  DesignSystem/             sky, curve, colours, type, shared components
+  DesignSystem/             yarn, knitting, colours, type, shared components
 AppTests/, AppUITests/      app tests, and UI tests with accessibility audits
 Packages/SleepScience/      pure Swift package. No UIKit/SwiftUI/HealthKit imports.
   Sources/SleepScience/     models, debt ledger, night detection, parameters
@@ -124,7 +124,7 @@ xcrun simctl launch --terminate-running-process booted com.jasonliang.sleep \
 | `-fixture regular\|short\|irregular\|sparse\|empty` | an invented history, kept in memory |
 | `-fakeMotion YES`, `-completedMotionWeek YES` | runs detection on an invented week, up to now or with every night decided |
 | `-tab sleep`, `-nightsView Month` | opens on a tab or a view of Your nights (`Timeline`, `Month`, `Blanket`) |
-| `-previewHour 14.5`, `-previewDark YES` | a time of day (the sky follows it), or dark mode. `NO` forces light |
+| `-previewHour 14.5`, `-previewDark YES` | a time of day, or dark mode. `NO` forces light |
 | `-setupOffered YES` | skips the first-launch setup |
 
 ### On the owner's iPhone

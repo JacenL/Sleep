@@ -792,7 +792,7 @@ The owner wants a daily energy schedule with distinct zones (grogginess,
 morning peak, afternoon dip, evening peak, wind-down), as commercial apps
 show. v1 produces none of them on a regular schedule (see the literature note
 above), and the literature says most people really have them, so v1 is the
-inaccurate option here. The provisional Energy screen still uses v1.
+inaccurate option here. The Today screen still uses v1.
 
 Under section 1.1 the zones no longer wait for one model that yields them all.
 In order of preference: a published model that produces a zone (SAFTE, below,
@@ -1255,7 +1255,7 @@ including the estimates in sections 3.2 and 3.3.
 ### Local reminders
 
 Each enabled energy reminder uses an event from the same forecast as the
-Energy screen. The title says “Predicted”. Future dates use the model's
+Today screen. The title says “Predicted”. Future dates use the model's
 usual missing-night assumptions. A new reading can move or remove an
 event. With no recent night data, a chosen wake time can still support a
 wind-down prompt. It cannot support an energy prediction. A planned wake
@@ -1300,7 +1300,7 @@ Neither scheduling precision nor delivery verifies personal prediction accuracy.
   distinguish this original measure from a signed difference and a
   sleep-corrected variant. The app does not collect actual free-day
   labels. Do not infer them from weekday wake preferences or weekends.
-- **Insights** show mean daily duration including naps over the last 14
+- **Patterns** shows mean daily duration including naps over the last 14
   dates with unknown nights excluded from the denominator. Bed and rise
   times use the schedule medians in section 2. The schedule uses the
   longest main sleep per eligible date, up to 14 among loaded records.
@@ -1311,7 +1311,7 @@ is the sum of main-sleep fragments ending on the selected wake date.
 The first start and final end describe the outer bounds. Gaps within
 those bounds do not add minutes. Average only dates with known nights,
 including logged or automatically estimated zeros. The daily average
-in Insights also includes naps, so the two figures can differ.
+in Patterns also includes naps, so the two figures can differ.
 
 Export in ascending order, one row per local date, including missing
 dates. The night status distinguishes recorded, estimated, logged zero,
@@ -1352,7 +1352,7 @@ left out. Yarn changes at 5, 6, 7 and 8 hours for everyone. The steps are a
 drawing choice (`DisplayConventions.blanketHourSteps`). They are not
 thresholds for good or bad sleep and do not depend on the target.
 
-**Moon phase.** Scenery only. The phase shown is the fraction of the way
+**Moon phase.** Scenery only, and not shown since the redesign of 2026-12-23. The phase is the fraction of the way
 between successive mean new moons in Meeus, *Astronomical Algorithms*
 (2nd ed., 1998), equation 49.1, without the periodic corrections. The mean
 phase can differ from the true phase by up to about 14 hours, which is not

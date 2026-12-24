@@ -1,7 +1,7 @@
 # Naps, Day log, planned rest and repeated short nights: status
 
-Updated December 23, 2026 · on `m2-data-layer` and pushed · the iPhone has the
-December 22 build, without the December 23 fixes below
+Updated December 24, 2026 · on `m2-data-layer` and pushed · the iPhone has the
+December 22 build, without the December 23 fixes below or the December 24 redesign
 
 Resume here. [Plan](IMPLEMENTATION_PLAN.md) · [features](FEATURES.md) ·
 [engineering](TECHNICAL_PLAN.md) · [design as built](DESIGN.md#naps-and-day-log)
@@ -97,41 +97,18 @@ Checking the app's wording against its code found faults in the December 22 buil
 
 SCIENCE.md 3.3 has the detail. Four new tests fail on the December 22 code.
 
-## Open: one accessibility audit fails, and the test is not deterministic
-(found 2026-12-22 night, not fixed)
+## Closed: the accessibility audit that failed (fixed 2026-12-24)
 
-`DataLayerUITests/testAccessibilityAudit` fails on the **iPhone 17e** with
-`Contrast failed | Tue | (30.0, 659.2, 19.3, 13.3)`, in light and in dark. The
-element is the weekday label of the first row of the nights **Timeline**
-(`NightlyHistoryView`, the `.caption` `Palette.secondaryText` label above the
-day numeral).
+`DataLayerUITests/testAccessibilityAudit` reported failing contrast on a weekday
+label in the nights **Timeline**, although its colours measure well over 4.5:1.
 
-Two separate problems.
-
-1. **The test depends on leftover state.** It never sets `-nightsView`, so it
-   audits whichever of Timeline, Month or Blanket that simulator last had. The
-   same commit passes or fails depending on it. This is what made the failure
-   look like a regression from the December 22 work at first: a run at
-   `c6ba856` passed only because that simulator was on Month. Pinned to
-   Timeline, `c6ba856` fails identically, same element, same frame, so the
-   defect **predates** that day's work. It is not on `main`, which has neither
-   the Timeline nor this test, so fast-forwarding would bring the failure there.
-2. **The reported failure is unexplained.** The colours are not marginal:
-   `SecondaryText` on `Inset` is **6.41:1** in light and **7.61:1** in dark,
-   against the 4.5:1 that text under 18 pt needs, and `PaletteTests` asserts
-   that pair and passes. No pair of surrounding colours (`Inset`, `Surface`,
-   either scheme) falls below the threshold, so Apple's audit is measuring
-   something other than the asset colours. The cause was not found. Do not
-   assume it is a false positive without finding it.
-
-To reproduce, add `"-nightsView", "Timeline"` to the audit's launch arguments
-and run it on the iPhone 17e. A fix should probably pin the view so the test
-stops depending on state, and then explain the contrast report before changing
-any colour.
-
-This is the one thing stopping `main` from being fast-forwarded: the rule is
-that `main` only takes a branch with tests passing. The owner was asked whether
-to fix it first or push `main` anyway, and had not answered.
+- **Cause.** The day number under the label was set so tight that its top edge fell
+  inside the label's own box. The audit reads the colours inside that box, so it
+  compared the grey label with the black number. Whether it reported a row depended
+  on the shape of the digits. A 3 pt gap between the two cleared it, with no colour
+  changed.
+- **The test depended on leftover state.** It audited whichever nights view that
+  simulator last had. It now checks Timeline and Month every time.
 
 ## Decisions that differ from the plan
 

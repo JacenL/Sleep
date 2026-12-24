@@ -1,12 +1,33 @@
 # Roadmap
 
-## Status and handoff (2026-12-23)
+## Status and handoff (2026-12-24)
 
-**Where things stand.** M0 and M1 are on `main`. Everything since is on
-`m2-data-layer`, which holds the working app: automatic tracking, the Energy,
-Sleep and Insights screens, reminders, export and settings. `main` moves only
-when the owner accepts M2. Everything since December 18 by Claude, Gemini and
-Codex is combined there and pushed to `origin/m2-data-layer`.
+**Where things stand.** `main` and `m2-data-layer` hold the same code, the working
+app: automatic tracking, the Today, Nights and Patterns screens, reminders, export
+and settings. New work goes on `m2-data-layer`, and `main` moves only with the
+owner's yes.
+
+**Redesigned on December 24, not on the iPhone yet.** The owner asked for a
+complete overhaul of the interface that keeps every feature. Every screen, the
+shared components and the app icon are new: recorded sleep is drawn as knitting and
+the predicted day as yarn. [DESIGN.md](DESIGN.md) is rewritten and is the source of
+truth. No calculation, stored model or permission changed.
+
+- Energy, Sleep and Insights are now **Today**, **Nights** and **Patterns**. Notes
+  below from before that day use the old names, and so do the code and `-tab`.
+- New files: `DesignSystem/YarnDay.swift` and `Features/Today/QuickRow.swift`.
+  `Sky.swift` and `EnergyCurve.swift` are gone, and the `…Card` files are `…Block`.
+- Today no longer prints the predicted peak as a percentage. Dragging the ball to the
+  peak shows it. The owner has been told and may want it back.
+- `MoonPhase.swift` in the science package, its tests and its paragraph in
+  SCIENCE.md have no user now. Remove them if the owner agrees.
+- Checked: 213 science, 220 app and 36 of 37 UI tests passed in one full run. The
+  other, the check-in schedule test, looked for a row without scrolling to it. It is
+  fixed and passed 8 times in a row on three simulators. Every screen was looked at on
+  an iPhone 17 simulator in light or dark, the tabs in both, with and without data.
+  Large text was looked at on Today and Nights only, and motion on recordings. **Not checked:** a real iPhone,
+  VoiceOver by hand, Reduce Motion by eye, and iOS 26.0, where the quick row can't be
+  hidden on pages under a tab.
 
 **New on December 22, and on the iPhone.** Naps logged by length, Day log,
 Start a nap with an optional wake alarm, and the Repeated short nights card in
@@ -30,16 +51,11 @@ between recorded nights is filled from the usual night
 ([SCIENCE.md 3.2](SCIENCE.md#32-estimated-time-asleep-2026-12-22) and
 [3.3](SCIENCE.md#33-a-night-nobody-knows-2026-12-22)); they chose both.
 
-**`main` is far behind, on purpose.** The owner asked for
-`m2-data-layer` to be pushed to `main` on December 22. The full suite was run
-first and one test failed: Apple's contrast audit, on the weekday label of the
-nights Timeline. It predates the December 22 work (it reproduces at `c6ba856`),
-but `main` has neither the Timeline nor that test, so fast-forwarding would
-bring the failure there. The colours measure 6.41:1 and 7.61:1 against a 4.5:1 requirement, so the report
-is unexplained. The audit also depends on which nights view the simulator last
-had. Both are written up in [PROGRESS.md](PROGRESS.md), "Open: one
-accessibility audit fails". **Ask the owner before fast-forwarding `main`**:
-they were asked whether to fix it first or push anyway, and had not answered.
+**`main` is level with `m2-data-layer`** as of December 24. The owner asked for
+that push on December 22, one failing accessibility audit held it back, and on
+December 24, with the audit fixed, they asked for git to be brought up to date.
+[PROGRESS.md](PROGRESS.md), "Closed: the accessibility audit that failed", has the
+cause.
 
 **Fixed on December 23, not on the iPhone yet.** The December 22 build adds a
 night's debt at midnight for a night still to come, counts a filled night

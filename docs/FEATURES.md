@@ -35,7 +35,7 @@ and **End rest**. Keep logging a past nap reachable from Day log.
 Day log is also a safe place to start from a prior date. Its add menu
 offers a nap or activity for the selected date. Give a visible route to
 today. “Check in now” always rates the present. Show it on today only.
-Keep the existing direct Insights route so someone can rate without seeing
+Keep the existing direct Patterns route so someone can rate without seeing
 the forecast or past ratings. Preserve the launch preference.
 
 ## Remembered sleep
