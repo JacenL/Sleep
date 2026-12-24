@@ -261,6 +261,7 @@ struct NightBars: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var grown = false
+    @State private var plotWidth: CGFloat = 0
     private var selected: Int? {
         guard let selection, selection.isFinite, !nights.isEmpty else { return nil }
         return min(nights.count - 1, max(0, Int(selection.rounded())))
@@ -273,13 +274,16 @@ struct NightBars: View {
         let most = (nights.compactMap(value).max() ?? 0) / 3600
         return max(4, (most / 2).rounded(.up) * 2)
     }
-    var body: some View {
+    /// How many nights fit across before the chart scrolls sideways.
+    private var across: Int { min(30, nights.count) }
+
+    private var chart: some View {
         let maxHours: Double = maximum
-        let width = min(30, nights.count)
+        let width = across
         let every = max(1, (width + 3) / 4)
         let offset = nights.count > width ? (nights.count - width + 3) % every : 0
         let ticks: [Double] = Swift.stride(from: offset, to: nights.count, by: every).map { Double($0) }
-        bars
+        return bars
         .chartYScale(domain: 0...maxHours)
         .chartYAxis {
             AxisMarks(position: .trailing, values: [0.0, maxHours / 2, maxHours]) { value in
@@ -313,7 +317,16 @@ struct NightBars: View {
                 proxy.selectXValue(at: tap.location.x)
             }
         }
+        .chartBackground { proxy in
+            Color.clear.onChange(of: proxy.plotSize.width, initial: true) { plotWidth = $1 }
+        }
         .frame(height: 164)
+    }
+
+    var body: some View {
+        chart
+        // A SwiftUI drag here would stop the page from scrolling. Longer charts slide sideways themselves.
+        .gesture(HoldAndSlide(isOn: nights.count <= across) { read(at: $0) })
         .sensoryFeedback(.selection, trigger: selected)
         .onAppear { withAnimation(reduceMotion ? nil : .smooth(duration: 0.7)) { grown = true } }
         .accessibilityElement(children: .ignore)
@@ -357,6 +370,12 @@ struct NightBars: View {
             }
             .transition(.opacity.combined(with: .offset(y: -4)))
         }
+    }
+
+    private func read(at point: CGPoint?) {
+        guard let point, plotWidth > 0, !nights.isEmpty else { return }
+        let bar = Int(point.x / plotWidth * CGFloat(nights.count))
+        selection = Double(min(nights.count - 1, max(0, bar)))
     }
 
     private var spokenSelection: String {

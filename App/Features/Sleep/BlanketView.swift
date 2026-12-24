@@ -26,6 +26,9 @@ struct BlanketPattern: Sendable {
         estimated = nights.count(where: \.estimated)
     }
 
+    /// Which row a height down the blanket falls in.
+    func row(at y: CGFloat) -> Int { min(rows.count - 1, max(0, Int(y / rowHeight))) }
+
     /// Roomy while the blanket is young, finer as it grows, so a year still fits a few screens.
     var rowHeight: CGFloat {
         switch rows.count {
@@ -52,6 +55,8 @@ struct BlanketView: View {
     @State private var width: CGFloat = 0
     @State private var knitted = 0.0
     @State private var selected: Int?
+    /// A finger is running over the rows.
+    @State private var isReading = false
     @State private var failed = false
 
     private struct Key: Equatable { let recent: [SleepDay]; let width: CGFloat }
@@ -74,7 +79,7 @@ struct BlanketView: View {
                 blanket(pattern, picture)
                 if let selected, pattern.nights.indices.contains(selected) { detail(pattern.nights[selected]) }
                 YarnKey()
-                Text("Each row is one night, newest at the top. The shape shows when you slept, and deeper blue means longer."
+                Text("Each row is one night, newest at the top. Hold and slide a finger over them to read each one. The shape shows when you slept, and deeper blue means longer."
                      + (pattern.estimated == pattern.recorded ? " All of these are estimates of time in bed." : pattern.estimated > 0 ? " \(pattern.estimated) are estimates." : ""))
                     .font(.caption).foregroundStyle(Palette.secondaryText)
             } else if failed {
@@ -131,9 +136,14 @@ struct BlanketView: View {
             .overlay(alignment: .top) { KnittingNeedle().padding(.horizontal, -10).offset(y: height * (1 - knitted) - 6) }
             .contentShape(Rectangle())
             .onTapGesture { point in
-                let row = min(pattern.rows.count - 1, max(0, Int(point.y / pattern.rowHeight)))
+                let row = pattern.row(at: point.y)
                 withAnimation(.snappy) { selected = row == selected ? nil : row }
             }
+            .gesture(HoldAndSlide { point in
+                if let point { selected = pattern.row(at: point.y) }
+                guard isReading != (point != nil) else { return }
+                withAnimation(.spring(duration: 0.28, bounce: 0.25)) { isReading = point != nil }
+            })
             .padding(.top, 6)
             .sensoryFeedback(.selection, trigger: selected)
             .accessibilityElement(children: .ignore)
@@ -143,6 +153,16 @@ struct BlanketView: View {
             .accessibilityAdjustableAction { direction in
                 let current = selected ?? 0
                 selected = direction == .increment ? max(0, current - 1) : min(pattern.nights.count - 1, current + 1)
+            }
+            // Outside the element above, whose frame should stay that of the blanket.
+            .overlay(alignment: .top) {
+                if isReading, let selected, pattern.nights.indices.contains(selected) {
+                    LiftedRow(night: pattern.nights[selected], row: pattern.rows[selected])
+                        // Above the finger, so the hand never covers it.
+                        .offset(y: CGFloat(selected) * pattern.rowHeight - LiftedRow.height - 20)
+                        .transition(.scale(scale: 0.9, anchor: .bottom).combined(with: .opacity))
+                        .allowsHitTesting(false)
+                }
             }
     }
 
@@ -165,11 +185,56 @@ struct BlanketView: View {
                 Text(night.duration.map(Formatting.duration) ?? "—").font(Typography.rowNumeral)
                 Chevron()
             }
+            .words(for: night)
             .padding(Spacing.m).frame(minHeight: 48).background(Palette.surface, in: .rect(cornerRadius: Spacing.patchCornerRadius))
             .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())
         .transition(.opacity.combined(with: .offset(y: -6)))
+    }
+}
+
+private extension View {
+    /// Moves with whatever holds it, but sets new words where they belong at once. Sliding to a longer duration while the
+    /// row is still lifting would otherwise leave it hanging over the edge until the movement ends.
+    func words(for night: NightSummary) -> some View { id(night.id).transaction { $0.animation = nil }.geometryGroup() }
+}
+
+/// The row under the finger, lifted off the blanket and close enough to count its stitches.
+private struct LiftedRow: View {
+    @Environment(\.displayScale) private var scale
+    @State private var width: CGFloat = 0
+    let night: NightSummary
+    let row: Knit.Row
+
+    static let height: CGFloat = 74
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.s) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(Formatting.day(night.id)).font(Typography.rowNumeral)
+                if let bed = night.firstBed, let wake = night.lastWake {
+                    Text(Formatting.time(bed) + " – " + Formatting.time(wake)).font(.caption.monospacedDigit()).foregroundStyle(Palette.secondaryText)
+                }
+                Spacer(minLength: Spacing.s)
+                Text(night.duration.map(Formatting.duration) ?? night.status).font(Typography.rowNumeral).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .padding(.horizontal, Spacing.m)
+            .words(for: night)
+            Color.clear.frame(height: 28)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+                .overlay {
+                    if width > 0 { Image(uiImage: Knit.image([row, row], width: width, rowHeight: 14, scale: scale, stitch: 9)) }
+                }
+        }
+        .padding(.top, Spacing.m)
+        .frame(height: Self.height, alignment: .top)
+        .background(Palette.surface)
+        .clipShape(.rect(cornerRadius: Spacing.patchCornerRadius))
+        .shadow(color: .black.opacity(0.35), radius: 14, y: 8)
+        .padding(.horizontal, -Spacing.xs)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .accessibilityHidden(true)
     }
 }
 

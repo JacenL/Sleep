@@ -43,7 +43,7 @@ struct InsightsView: View {
 
     private func caption(_ data: Dashboard.Snapshot) -> String {
         let estimated = data.recorded.count { $0.containsEstimatedSleep || $0.noSleepDetected }
-        return ["Tap a bar for that day.",
+        return ["Tap a bar for that day, or hold and slide along them.",
                 estimated == data.recorded.count ? "All of these are estimates of time in bed." : estimated > 0 ? "Flecked bars include estimates." : nil,
                 data.recorded.contains(where: \.noSleepDetected) ? "Includes nights the phone estimated as zero sleep." : nil]
             .compactMap(\.self).joined(separator: " ")
@@ -243,6 +243,7 @@ struct MethodLink: View {
                 Section(titled: "Sleep plan") {
                     Text("The planner uses your median wake time from the last 14 calendar days once at least five have a main sleep interval. Until then, it can use your usual wake time from setup. You can choose a fixed time or make exceptions by weekday.")
                     Text("We count back from waking by your nightly target and any time you allow for falling asleep. This leaves time for sleep. It can’t tell when your body will be ready to sleep. Wake preferences leave recorded sleep and predicted energy unchanged. Editing your nightly target changes the forecast and debt.")
+                    Text("When you try a different night, we run the same forecast as Today as if that night had happened, counting it as an estimated night in bed. It shows what the model expects from one night, so a run of short nights is worse than it looks here. Trying a night changes nothing you have recorded or planned.")
                 }
                 Section(titled: "Predicted energy") {
                     Text("The three-process model estimates alertness from sleep history and daily rhythms. It leaves out grogginess just after waking and may miss an afternoon dip or evening peak. Avoid using this forecast for safety decisions.")
@@ -251,6 +252,7 @@ struct MethodLink: View {
                     Text("The model can understate the effects of repeated short nights, which Insights estimates separately. It doesn’t account for caffeine, illness or light exposure.")
                     Text("A nap counts once it has a wake time. Naps logged by length alone, meals, caffeine, exercise and planned rests stay in Day log and change no numbers.")
                     Text("The percentage compares predicted alertness above the model’s minimum with a simulated rested peak on the same scale. We cap it at 105%. This is a display choice. It can’t measure performance.")
+                    Text("The cat on Today sits up, settles or sleeps by that same prediction. It adds no information, and you can change it or send it away in Settings.")
                     Text("Times are estimates sampled every five minutes. Wind down is a reminder 90 minutes before planned bedtime, or usual bedtime when there’s no plan for that night. It doesn’t predict hormone levels.")
                 }
                 Section(titled: "Estimated debt") {

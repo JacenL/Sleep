@@ -26,6 +26,29 @@ struct RowSymbol: View {
     }
 }
 
+/// Hold, then slide: reads along something inside a scrolling page without taking over the page's own scrolling.
+/// Reports nil when the finger lifts.
+struct HoldAndSlide: UIGestureRecognizerRepresentable {
+    var isOn = true
+    let moved: (CGPoint?) -> Void
+
+    func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
+        let press = UILongPressGestureRecognizer()
+        press.minimumPressDuration = 0.18
+        press.isEnabled = isOn
+        return press
+    }
+
+    func updateUIGestureRecognizer(_ recognizer: UILongPressGestureRecognizer, context: Context) { recognizer.isEnabled = isOn }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UILongPressGestureRecognizer, context: Context) {
+        switch recognizer.state {
+        case .began, .changed: moved(context.converter.localLocation)
+        default: moved(nil)
+        }
+    }
+}
+
 /// Words to choose between, with a line that slides under the chosen one.
 struct WordPicker<Option: Hashable & RawRepresentable>: View where Option.RawValue == String {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
