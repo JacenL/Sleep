@@ -232,7 +232,11 @@ final class DataLayerUITests: XCTestCase {
         app.launchArguments = ["-fixture", "irregular"]
         app.launch()
         app.tabBars.buttons["Nights"].tap()
-        app.buttons["Sleep history"].firstMatch.tap()
+        let link = app.buttons["Sleep history"].firstMatch
+        XCTAssertTrue(link.waitForExistence(timeout: 5))
+        for _ in 0..<8 where !link.isHittable || link.frame.maxY > app.tabBars.firstMatch.frame.minY - 60 { app.swipeUp(velocity: .slow) }
+        // The blank part of its title row. With no filled card behind it, only a declared shape makes that tappable.
+        link.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.27)).tap()
         let chart = app.descendants(matching: .any).matching(identifier: "night-bars").firstMatch
         XCTAssertTrue(chart.waitForExistence(timeout: 8))
         chart.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.65)).tap()

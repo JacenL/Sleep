@@ -43,7 +43,7 @@ struct HistoryBlock: View {
                     }
                     Text("See every night or export a spreadsheet").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.accent).padding(.top, Spacing.xs)
                 }
-                .multilineTextAlignment(.leading).foregroundStyle(Color.primary)
+                .multilineTextAlignment(.leading).foregroundStyle(Color.primary).contentShape(Rectangle())
             }
         }
         .buttonStyle(PressableStyle())
