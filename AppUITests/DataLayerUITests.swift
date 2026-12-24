@@ -98,6 +98,7 @@ final class DataLayerUITests: XCTestCase {
                 app.buttons["Choose a wake time"].tap()
             } else {
                 let follow = app.switches["follow-wake"]
+                for _ in 0..<6 where !follow.exists || follow.frame.maxY > app.tabBars.firstMatch.frame.minY { app.swipeUp(velocity: .slow) }
                 XCTAssertTrue(follow.waitForExistence(timeout: 4))
                 follow.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
             }
@@ -735,5 +736,95 @@ extension DataLayerUITests {
         keepScreenshot(app, named: "blanket")
         night.tap()
         XCTAssertTrue(app.staticTexts["Estimated energy"].waitForExistence(timeout: 8))
+    }
+
+    /// Moving a needle in the sleep plan changes tomorrow's prediction, and nothing else.
+    @MainActor
+    func testTryingADifferentNight() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-fixture", "irregular", "-previewHour", "14.5"]
+        app.launch()
+        let link = app.buttons["sleep-plan"].firstMatch
+        XCTAssertTrue(link.waitForExistence(timeout: 8))
+        for _ in 0..<6 where !link.isHittable { app.swipeUp() }
+        let planned = link.label
+        link.tap()
+        let peak = app.staticTexts["tomorrow-peak"]
+        XCTAssertTrue(peak.waitForExistence(timeout: 8))
+        let usual = peak.label
+        let bed = app.descendants(matching: .any)["try-bed"].firstMatch
+        let bedtime = bed.value as? String
+        let grip = bed.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+        grip.press(forDuration: 0.1, thenDragTo: grip.withOffset(CGVector(dx: 70, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.2)
+        XCTAssertNotEqual(bed.value as? String, bedtime)
+        expectation(for: NSPredicate(format: "label != %@", usual), evaluatedWith: peak)
+        waitForExpectations(timeout: 4)
+        XCTAssertFalse(app.navigationBars.buttons["Save"].isEnabled)
+        keepScreenshot(app, named: "tried-night")
+        app.buttons["Back to the plan"].tap()
+        expectation(for: NSPredicate(format: "label == %@", usual), evaluatedWith: peak)
+        waitForExpectations(timeout: 4)
+        XCTAssertEqual(bed.value as? String, bedtime)
+
+        // Keeping a wake time is a separate step, and still waits for Save.
+        let wake = app.descendants(matching: .any)["try-wake"].firstMatch
+        let knob = wake.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+        knob.press(forDuration: 0.1, thenDragTo: knob.withOffset(CGVector(dx: -40, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.2)
+        let keep = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Always wake at'")).firstMatch
+        XCTAssertTrue(keep.waitForExistence(timeout: 4))
+        keep.tap()
+        XCTAssertTrue(app.staticTexts["The plan has changed. Tap Save to keep it."].waitForExistence(timeout: 4))
+        XCTAssertTrue(peak.waitForExistence(timeout: 4))
+        XCTAssertTrue(app.navigationBars.buttons["Save"].isEnabled)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(link.waitForExistence(timeout: 5))
+        XCTAssertEqual(link.label, planned)
+    }
+
+    /// Holding and sliding reads along the bars and the blanket. A plain swipe that starts on them still scrolls.
+    @MainActor
+    func testSlidingReadsAndSwipingScrolls() {
+        let app = XCUIApplication()
+        for (tab, id) in [("Patterns", "night-bars"), ("Nights", "blanket")] {
+            app.launchArguments = ["-fixture", "irregular", "-nightsView", "Blanket"]
+            app.launch()
+            app.tabBars.buttons[tab].tap()
+            let rows = app.descendants(matching: .any)[id].firstMatch
+            XCTAssertTrue(rows.waitForExistence(timeout: 8))
+            Thread.sleep(forTimeInterval: 1.5)
+            let top = rows.frame.minY
+            let from = rows.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.2))
+            let days = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'day-'"))
+            let before = days.count
+            from.press(forDuration: 0.5, thenDragTo: from.withOffset(CGVector(dx: 60, dy: 40)), withVelocity: .slow, thenHoldForDuration: 0.2)
+            XCTAssertEqual(rows.frame.minY, top, accuracy: 3, "\(id) scrolled while being read")
+            XCTAssertGreaterThan(days.count, before, "\(id) named no day")
+            keepScreenshot(app, named: "read-" + id)
+            let start = rows.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
+            start.press(forDuration: 0.02, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -160)), withVelocity: .fast, thenHoldForDuration: 0)
+            Thread.sleep(forTimeInterval: 1)
+            XCTAssertLessThan(rows.frame.minY, top - 60, "\(id) kept the page from scrolling")
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func testTheCatCanBeSwitchedOff() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-fixture", "irregular", "-previewHour", "14.5"]
+        app.launch()
+        let cat = app.buttons["cat"].firstMatch
+        XCTAssertTrue(cat.waitForExistence(timeout: 8))
+        XCTAssertEqual(cat.label, "Cat, sitting up")
+        for (choice, isThere) in [("No cat", false), ("Grey tabby", true)] {
+            app.navigationBars.buttons["Settings"].firstMatch.tap()
+            let picker = app.descendants(matching: .any)["cat-picker"].firstMatch
+            for _ in 0..<6 where !picker.exists || !picker.isHittable { app.swipeUp(velocity: .slow) }
+            picker.tap()
+            app.buttons[choice].firstMatch.tap()
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+            XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 5))
+            XCTAssertEqual(cat.waitForExistence(timeout: 2), isThere)
+        }
     }
 }
