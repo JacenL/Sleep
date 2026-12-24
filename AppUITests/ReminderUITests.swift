@@ -82,10 +82,11 @@ final class ReminderUITests: XCTestCase {
             permission.buttons["Allow"].tap()
         }
         // The prompts appear in the schedule, which is the same list the owner sees.
+        // The list can build its heading while it is still below the screen, so scroll to a row.
         let schedule = app.staticTexts["Scheduled · next 48 hours"]
-        for _ in 0..<6 where !schedule.exists { app.swipeUp() }
-        XCTAssertTrue(schedule.waitForExistence(timeout: 10))
         let prompts = app.staticTexts.matching(NSPredicate(format: "label == %@", "Check-in"))
+        for _ in 0..<6 where !prompts.firstMatch.exists { app.swipeUp() }
+        XCTAssertTrue(schedule.waitForExistence(timeout: 10))
         XCTAssertTrue(prompts.firstMatch.waitForExistence(timeout: 10))
         XCTAssertGreaterThanOrEqual(prompts.count, 1)
         screenshot(app, "check-ins-scheduled")
