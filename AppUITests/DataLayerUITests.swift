@@ -513,6 +513,16 @@ extension DataLayerUITests {
                 }
             }
             keepScreenshot(app, named: "ratings-report-" + history)
+            if history == "regular" {
+                let log = app.buttons["Between check-ins"]
+                if !log.isHittable { app.swipeUp() }
+                XCTAssertTrue(log.waitForExistence(timeout: 5))
+                log.tap()
+                let coffee = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "80 mg")).firstMatch
+                XCTAssertTrue(coffee.waitForExistence(timeout: 5))
+                if !coffee.isHittable { app.swipeUp() }
+                keepScreenshot(app, named: "paired-journal")
+            }
             if !first.exists { app.swipeUp() }
             XCTAssertTrue(first.waitForExistence(timeout: 5))
             if history == "empty" {

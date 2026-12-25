@@ -95,7 +95,7 @@ struct DayLog: View {
                     Button("Some sleep couldn’t be read. Try again") { reads += 1 }
                 }
             } footer: { ListCaption {
-                if !rows.isEmpty { Text("Timed naps count toward predicted energy. Activities and check-ins are for comparison only.") }
+                if !rows.isEmpty { Text("Timed naps count toward energy. Known caffeine amounts can affect the forecast when enabled.") }
             } }
         }
     }
@@ -282,7 +282,10 @@ struct ActivityEditor: View {
                 } footer: { ListCaption {
                     if draft.time == nil { Text("Choose the time to save this.") }
                     if draft.kind == .caffeine {
-                        Text("Leave the amount blank if unsure. Caffeine doesn’t change predicted energy yet.")
+                        if !environment.effects.caffeine {
+                            Text("Caffeine estimates are off in Forecast inputs.")
+                        }
+                        Text("Leave it blank if unsure. The optional estimate uses logged amounts up to 600 mg per entry. Larger or unknown amounts stay in Day log only.")
                     } else if DayEventKind.context.contains(draft.kind) || draft.kind == .exercise {
                         Text("Saved in Day log only.")
                     } else {

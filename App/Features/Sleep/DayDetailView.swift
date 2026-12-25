@@ -16,6 +16,8 @@ final class DayDetailModel {
     /// Recomputed from the current log. Nil when there is too little history for Energy to show a forecast.
     private(set) var forecast: DayForecast?
     private(set) var hasLoaded = false
+    private(set) var logUnavailable = false
+    private var revision = 0
     var error: String?
 
     init(record: SleepDay, environment: AppEnvironment, calendar: Calendar = .current) {
@@ -31,6 +33,8 @@ final class DayDetailModel {
     /// Use only what had been logged up to the end of this day, over the same range Energy reads, so later
     /// nights can't change an earlier forecast.
     func load(now: Date = .now) async {
+        revision += 1
+        let request = revision
         do {
             let end = min(now, calendar.startOfDay(offsetBy: 1, from: day).addingTimeInterval(-1))
             let settings = environment.settings()
@@ -39,21 +43,24 @@ final class DayDetailModel {
             let allowance = Double(settings.fallAsleepMinutes) * 60
             let history = try await environment.combined.history(days: Dashboard.historyDays, endingAt: end, calendar: calendar,
                 fallAsleepAllowance: allowance)
+            let effects = environment.forecastEffects(through: end)
             let stored = try environment.manual.stored(onDay: day)
             let (day, calendar) = (day, calendar)
             let result = await Task.detached(priority: .userInitiated) { () -> DayForecast? in
                 guard history.days.suffix(DisplayConventions.debtWindowDays).contains(where: \.hasNightData) else { return nil }
                 return EnergyForecaster(circadianType: type, sleepNeedHours: need, calendar: calendar,
-                                        estimates: .live, fallAsleepAllowance: allowance)
+                                        estimates: .live, fallAsleepAllowance: allowance, shortTerm: effects.values)
                     .forecast(episodes: history.episodes, noSleepDays: history.noSleepDays,
                               detectedNoSleepDays: history.detectedNoSleepDays, for: day)
             }.value
+            guard request == revision else { return }
+            logUnavailable = effects.unavailable
             record = history.days.last ?? SleepDay(day: day)
             entries = stored.entries
             markedByHand = stored.markedNoSleep
             forecast = result
             hasLoaded = true
-        } catch { self.error = error.localizedDescription }
+        } catch { if request == revision { self.error = error.localizedDescription } }
     }
 
     func save(_ entry: SleepEntry?, start: Date, end: Date) async {
@@ -107,6 +114,9 @@ struct DayDetailView: View {
             Button("OK") { model.error = nil }
         } message: { Text(model.error ?? "") }
         .task { await model.load() }
+        .onReceive(NotificationCenter.default.publisher(for: .dayLogChanged)) { _ in
+            Task { await model.load() }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .sleepDataChanged)) { change in
             guard change.object as? DayDetailModel !== model else { return }
             Task { await model.load() }
@@ -201,7 +211,8 @@ struct DayDetailView: View {
             } else { ProgressView() }
         } header: { ListCaption { Text("Estimated energy") } } footer: { ListCaption {
             if model.forecast != nil {
-                Text("Worked out now from your current log and target, using sleep up to this day. It can differ from what Today showed at the time.")
+                Text("Recalculated with current settings and entries through this day. It can differ from the forecast you saw then.")
+                if model.logUnavailable { Text("Day log couldn’t load. Caffeine was left out.") }
             }
         } }
     }

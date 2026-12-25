@@ -393,3 +393,24 @@ final class JournalUITests: XCTestCase {
         XCTAssertTrue(note.waitForNonExistence(timeout: 8))
     }
 }
+
+extension JournalUITests {
+    @MainActor
+    func testForecastSwitches() {
+        let app = launch("regular")
+        tap(app.buttons["Forecast inputs"], app)
+        let wake = app.switches["wake-estimate"].firstMatch
+        let coffee = app.switches["caffeine-estimate"].firstMatch
+        XCTAssertTrue(wake.waitForExistence(timeout: 6))
+        XCTAssertTrue(coffee.waitForExistence(timeout: 6))
+        shot(app, "live-inputs")
+        for toggle in [wake, coffee] {
+            XCTAssertEqual(toggle.value as? String, "1")
+            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+            XCTAssertEqual(toggle.value as? String, "0")
+        }
+        tap(app.buttons["About these estimates"], app)
+        app.swipeUp()
+        shot(app, "estimate-explanation")
+    }
+}

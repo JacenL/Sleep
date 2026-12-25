@@ -52,6 +52,7 @@ struct LogCaffeineIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         try AppEnvironment.shared.logEvent(.caffeine, caffeineMG: milligrams)
+        if milligrams != nil { await AppEnvironment.shared.refreshReminders() }
         return .result(dialog: "Saved in Day log.")
     }
 }

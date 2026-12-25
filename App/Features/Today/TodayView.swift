@@ -278,9 +278,12 @@ private struct ForecastBasis: View {
                 Section {
                     DisclosureGroup("What changes predicted energy?") {
                         Text("Your sleep history, nightly target and daily rhythm shape the forecast. A nap counts once it has a wake time.")
-                        Text("Rest timers and length-only notes don’t count as sleep. Caffeine, meals, exercise and other notes stay in Day log for comparison.")
+                        Text("Length-only naps and rest timers don’t count as sleep. Meals, exercise and other notes are for comparison.")
                         Text("Check-ins help compare predictions. They don’t adjust the curve.")
                     }
+                }
+                Section {
+                    ForecastEffectsSection()
                 }
                 Section {
                     ForEach(nights.reversed(), id: \.day) { day in
@@ -317,6 +320,9 @@ private struct ForecastBasis: View {
             Label {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Forecast inputs")
+                    if forecast.input.shortTerm.waking || forecast.input.shortTerm.caffeine {
+                        Text("Short-term estimates on").font(.footnote).foregroundStyle(Palette.secondaryText)
+                    }
                     ForEach(notes, id: \.self) { Text($0).font(.footnote).foregroundStyle(Palette.secondaryText) }
                 }
             } icon: { Image(systemName: "list.bullet") }
@@ -355,4 +361,38 @@ extension EnergyEvent.Kind {
     let motion = FakeMotionHistoryProvider()
     motion.authorization = .denied
     return NavigationStack { TodayView() }.environment(Dashboard(environment: .preview(.empty, motion: motion)))
+}
+
+private struct ForecastEffectsSection: View {
+    @Environment(Dashboard.self) private var dashboard
+
+    var body: some View {
+        @Bindable var effects = dashboard.environment.effects
+        Toggle("Waking grogginess", isOn: $effects.waking)
+            .accessibilityIdentifier("wake-estimate")
+        Toggle("Logged caffeine", isOn: $effects.caffeine)
+            .accessibilityIdentifier("caffeine-estimate")
+        if let data = dashboard.snapshot, let forecast = data.forecast {
+            if data.logUnavailable {
+                Text("Couldn’t read Day log. Caffeine is missing from this forecast.")
+            } else if effects.caffeine {
+                let inputs = forecast.input.shortTerm
+                let recent = inputs.doses.filter { $0.time > data.createdAt.addingTimeInterval(-ShortTermEstimates.horizon) }
+                LabeledContent("Doses in the past day", value: "\(recent.count)")
+                if inputs.skipped > 0 {
+                    Text("Some recent amounts were missing or outside the model’s range.")
+                        .font(.footnote).foregroundStyle(Palette.secondaryText)
+                }
+            }
+            if let live = forecast.nowPercent, let base = forecast.sleepOnlyNowPercent {
+                LabeledContent("Predicted now", value: live.formatted(.percent.precision(.fractionLength(0))))
+                LabeledContent("Sleep and rhythm alone", value: base.formatted(.percent.precision(.fractionLength(0))))
+            }
+        }
+        DisclosureGroup("About these estimates") {
+            Text("Waking can briefly lower energy after recorded sleep of at least 30 minutes. A study found about 1–3.3 points of extra sleepiness out of nine. We use one, mostly gone in an hour. You may feel none after a nap.")
+            Text("An 80 mg coffee reduced sleepiness by 1.25–1.92 points in a driving study. We estimate 1.25 after an hour and cap the combined benefit at 1.92. Your benefit could be zero.")
+            Text("We use dose timing and amounts up to 600 mg each from the previous 24 hours. The conversion to energy is uncertain. Neither estimate changes sleep debt.")
+        }
+    }
 }

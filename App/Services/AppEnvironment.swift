@@ -46,7 +46,7 @@ final class AppEnvironment {
                                          motion: CoreMotionHistoryProvider(),
                                          reminders: NotificationScheduler(center: DeviceReminderCenter(), defaults: .standard),
                                          workouts: WorkoutLog(source: HealthWorkouts(), defaults: .standard),
-                                         alarms: SystemAlarms())
+                                         alarms: SystemAlarms(), forecastDefaults: .standard)
         environment.recordsUse = true
         return environment
     }()
@@ -59,6 +59,7 @@ final class AppEnvironment {
     let workouts: WorkoutLog
     private let alarms: any AlarmSource
     private(set) lazy var rests = RestKeeper(environment: self, alarms: alarms)
+    let effects: ForecastEffects
     let reminders: NotificationScheduler
     /// Off for invented histories, whose nights must not depend on when a test happens to run.
     var recordsUse = false
@@ -75,7 +76,9 @@ final class AppEnvironment {
 
     init(container: ModelContainer, healthKit: HealthKitSleepStore?, motion: any MotionHistoryProvider,
          extraStores: [any SleepStore] = [], reminders: NotificationScheduler = NotificationScheduler(),
-         workouts: WorkoutLog = WorkoutLog(source: MemoryWorkouts()), alarms: any AlarmSource = MemoryAlarms()) {
+         workouts: WorkoutLog = WorkoutLog(source: MemoryWorkouts()), alarms: any AlarmSource = MemoryAlarms(),
+         forecastDefaults: UserDefaults? = nil) {
+        effects = ForecastEffects(defaults: forecastDefaults)
         self.workouts = workouts
         self.alarms = alarms
         self.reminders = reminders

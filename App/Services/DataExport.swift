@@ -74,11 +74,12 @@ extension AppEnvironment {
             return [stamp(check.recordedAt, zone), check.zone, String(check.rating), check.modelVersion,
                     check.wakingDay.map { key($0, waking) } ?? "", number(check.rawAlertness), number(check.clockOnly),
                     number(check.restedFraction), check.rawAlertness == nil ? "" : String(check.limitedHistory),
-                    number(check.targetHours), check.allowanceMinutes.map(String.init) ?? "", number(check.midpointPrediction)]
+                    number(check.targetHours), check.allowanceMinutes.map(String.init) ?? "", number(check.midpointPrediction),
+                    number(check.sleepOnlyPrediction)]
         }
         let checkIns = ExportFile(name: "alertness-check-ins.csv",
             header: ["recorded_at", "time_zone", "sleepiness_1_to_9", "model_version", "waking_date", "predicted_alertness",
-                     "clock_only", "fraction_of_rested_peak", "limited_history", "target_hours", "allowance_minutes", "midpoint_alertness"],
+                     "clock_only", "fraction_of_rested_peak", "limited_history", "target_hours", "allowance_minutes", "midpoint_alertness", "sleep_only_alertness"],
             rows: ratings)
 
         let nights = try context.fetch(FetchDescriptor<TrackingCheck>(sortBy: [SortDescriptor(\.day)])).map { check in
@@ -155,6 +156,7 @@ extension AppEnvironment {
             context.rollback()
             throw error
         }
+        effects.reset()
         manual.noteHandChange()
         rests.load()
         NotificationCenter.default.post(name: .sleepDataChanged, object: nil)

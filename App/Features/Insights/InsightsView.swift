@@ -247,11 +247,14 @@ struct MethodLink: View {
                     Text("When you try a different night, we run the same forecast as Today as if that night had happened, counting it as an estimated night in bed. It shows what the model expects from one night, so a run of short nights is worse than it looks here. Trying a night changes nothing you have recorded or planned.")
                 }
                 Section(titled: "Predicted energy") {
-                    Text("The three-process model estimates alertness from sleep history and daily rhythms. It leaves out grogginess just after waking and may miss an afternoon dip or evening peak. Avoid using this forecast for safety decisions.")
+                    Text("The three-process model estimates alertness from sleep history and daily rhythms. It may miss an afternoon dip or evening peak. Avoid using this forecast for safety decisions.")
                     Text("If you say whether you’re a morning or evening person, the model uses the daily rhythm published for that group. In the study behind the model, this fitted people’s own ratings a little better. It’s still a group average.")
                     Text("Without an answer, the model shifts your daily rhythm using your typical sleep midpoint. This is an approximation.")
-                    Text("The model can understate the effects of repeated short nights, which Patterns estimates separately. It doesn’t account for caffeine, illness or light exposure.")
-                    Text("A nap counts once it has a wake time. Naps logged by length alone, activities, notes and planned rests stay in Day log and change no numbers.")
+                    Text("The model can understate the effects of repeated short nights, which Patterns estimates separately. Illness and light exposure aren’t modeled.")
+                    Text("A nap counts once it has a wake time. Length-only naps, planned rests and meals don’t adjust energy.")
+                    Text("Forecast inputs lets you turn off waking and caffeine estimates separately. Both convert study changes in sleepiness to the alertness scale. That conversion is uncertain and the effects may interact.")
+                    Text("A waking study found around 1–3.3 points of extra sleepiness on a nine-point scale. We use one point, fading with a 20-minute time constant. It may be absent after naps.")
+                    Text("A simulated driving study found 1.25–1.92 points less sleepiness with 80 mg of coffee. We use the smaller change at one hour, shaped by the unified performance model and capped at 1.92 points across doses. Your benefit could be zero. We don’t estimate tolerance or disrupted sleep.")
                     Text("The percentage compares predicted alertness above the model’s minimum with a simulated rested peak on the same scale. We cap it at 105%. This is a display choice. It can’t measure performance.")
                     Text("The cat on Today sits up, settles or sleeps by that same prediction. It adds no information, and you can change it or send it away in Settings.")
                     Text("Times are estimates sampled every five minutes. Wind down is a reminder 90 minutes before planned bedtime, or usual bedtime when there’s no plan for that night. It doesn’t predict hormone levels.")
@@ -267,6 +270,9 @@ struct MethodLink: View {
                 Section(titled: "Further reading") {
                     Link("CDC · Sleep duration by age", destination: URL(string: "https://www.cdc.gov/sleep/about/index.html")!)
                     Link("Sleep timing and regularity", destination: URL(string: "https://pubmed.ncbi.nlm.nih.gov/37684151/")!)
+                    Link("Sleepiness after waking", destination: URL(string: "https://www.mdpi.com/2624-5175/3/2/19")!)
+                    Link("Coffee and sleepiness", destination: URL(string: "https://pmc.ncbi.nlm.nih.gov/articles/PMC3382640/")!)
+                    Link("Caffeine dose and timing", destination: URL(string: "https://pmc.ncbi.nlm.nih.gov/articles/PMC5020365/")!)
                     Link("Ingre et al. · Alertness modeling", destination: URL(string: "https://doi.org/10.1371/journal.pone.0108679")!)
                     Link("Phillips et al. · Sleep regularity", destination: URL(string: "https://doi.org/10.1038/s41598-017-03171-4")!)
                     Link("McCauley et al. · Model of repeated short nights", destination: URL(string: "https://doi.org/10.5665/sleep.3246")!)

@@ -664,3 +664,52 @@ extension TrackingCheckTests {
         #expect(try env.manual.entries().isEmpty)
     }
 }
+
+extension AlertnessCheckTests {
+    @Test func changedSettingsInvalidateLiveSnapshotBeforeRefresh() throws {
+        let env = AppEnvironment.preview(.empty)
+        let model = AlertnessChecks(environment: env)
+        var data = snapshot()
+        data.handChanges = env.manual.handChanges
+        for answers in [SetupAnswers(targetHours: 9), SetupAnswers(fallAsleepMinutes: 15),
+                        SetupAnswers(circadianType: .morning), SetupAnswers(targetHours: 8)] {
+            try env.saveWakePreferences(.init(), answers: answers)
+            try model.save(rating: 4, snapshot: data, now: now, calendar: cal)
+        }
+        #expect(model.entries.count == 4)
+        #expect(model.entries.filter { $0.rawAlertness != nil }.count == 1)
+        #expect(model.entries.first?.rawAlertness != nil)
+    }
+
+    @Test func overlappingFutureSleepCannotChangeTheCurrentForecast() async throws {
+        let env = AppEnvironment.preview(.empty)
+        try env.manual.add(start: now.addingTimeInterval(-8 * 3600), end: now)
+        try env.manual.add(start: now.addingTimeInterval(-600), end: now.addingTimeInterval(3600))
+        let history = try await env.combined.history(days: 14, endingAt: now, calendar: cal)
+        #expect(history.episodes.count == 1)
+        #expect(history.episodes.first?.end == now)
+    }
+}
+
+extension AlertnessCheckTests {
+    @Test func journalOnlyAnnotatesEligiblePairsAndEditsLeaveForecastsFrozen() throws {
+        let env = AppEnvironment.preview(.empty)
+        let model = AlertnessChecks(environment: env)
+        let data = snapshot()
+        try model.save(rating: 3, snapshot: data, now: now, calendar: cal)
+        try model.save(rating: 6, snapshot: data, now: now.addingTimeInterval(300), calendar: cal)
+        let frozen = model.entries.map(\.rawAlertness)
+        _ = try env.logEvent(.exercise, at: now)
+        _ = try env.logEvent(.daylight, at: now.addingTimeInterval(300))
+        let meal = try env.logEvent(.largeMeal, at: now.addingTimeInterval(180))
+        let coffee = try env.logEvent(.caffeine, at: now.addingTimeInterval(60), caffeineMG: 80)
+        try model.load()
+        #expect(model.journalPairs.first?.events.map(\.id) == [coffee, meal])
+        try env.deleteNote(coffee)
+        model.refreshJournal()
+        #expect(model.journalPairs.first?.events.map(\.id) == [meal])
+        #expect(model.entries.map(\.rawAlertness) == frozen)
+        try model.remove(try #require(model.entries.first))
+        #expect(model.journalPairs.isEmpty)
+    }
+}

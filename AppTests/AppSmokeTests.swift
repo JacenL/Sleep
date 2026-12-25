@@ -90,7 +90,8 @@ struct TimelineTests {
 @Test @MainActor func dashboardFixtures() async throws {
     for history in FixtureSleepStore.History.allCases {
         let dashboard = Dashboard(environment: .preview(history))
-        await dashboard.refresh()
+        // The fixture assumes this morning’s entire night has ended.
+        await dashboard.refresh(now: ClockTime(hour: 14, minute: 0).on(day: .now, in: .current)!)
         let snapshot = try #require(dashboard.snapshot)
         #expect(snapshot.recent.count == 14)
         #expect((snapshot.forecast == nil) == (history == .empty))
@@ -112,7 +113,8 @@ struct TimelineTests {
     await settings.load()
     settings.sleepNeed = 8.25
     let dashboard = Dashboard(environment: env)
-    await dashboard.refresh()
+    // The fixture assumes this morning’s entire night has ended.
+    await dashboard.refresh(now: ClockTime(hour: 14, minute: 0).on(day: .now, in: .current)!)
     #expect(dashboard.snapshot?.ledger.balanceHours == 3.5)
 }
 

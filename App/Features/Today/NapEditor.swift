@@ -81,7 +81,7 @@ struct NapEditor: View {
         } header: { ListCaption { Text("When did you wake up?") } } footer: { ListCaption {
             Text(draft.timing == .unknown
                  ? "Length only saves a note. Add a wake time to include the nap in predicted energy."
-                 : "Counts toward predicted energy. We assume you slept the whole time and leave out grogginess after waking.")
+                 : "Counts as sleep for the whole interval. Naps of 30 minutes or more can also affect the waking estimate.")
         } }
     }
 

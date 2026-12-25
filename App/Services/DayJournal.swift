@@ -277,7 +277,63 @@ extension AppEnvironment {
             context.rollback()
             throw error
         }
+        effects.invalidate()
         rests.load()
         NotificationCenter.default.post(name: .dayLogChanged, object: nil)
+    }
+}
+
+/// Separate preference storage keeps previews and tests independent of the user's choices.
+@MainActor @Observable
+final class ForecastEffects {
+    private let defaults: UserDefaults?
+    private static let wakeKey = "omitWakeEstimate"
+    private static let coffeeKey = "omitCaffeineEstimate"
+    private(set) var revision = 0
+    var waking: Bool { didSet { changed(Self.wakeKey, enabled: waking) } }
+    var caffeine: Bool { didSet { changed(Self.coffeeKey, enabled: caffeine) } }
+
+    init(defaults: UserDefaults?) {
+        self.defaults = defaults
+        waking = defaults?.bool(forKey: Self.wakeKey) != true
+        caffeine = defaults?.bool(forKey: Self.coffeeKey) != true
+    }
+
+    func invalidate() { revision += 1 }
+
+    private func changed(_ key: String, enabled: Bool) {
+        if enabled { defaults?.removeObject(forKey: key) }
+        else { defaults?.set(true, forKey: key) }
+        invalidate()
+        NotificationCenter.default.post(name: .dayLogChanged, object: nil)
+    }
+
+    func reset() {
+        waking = true
+        caffeine = true
+    }
+}
+
+extension AppEnvironment {
+    func forecastEffects(through end: Date) -> (values: ShortTermEstimates, unavailable: Bool) {
+        let fallback = ShortTermEstimates(waking: effects.waking, caffeine: false)
+        guard effects.caffeine else { return (fallback, false) }
+        // A full waking day may extend past midnight. Each sample still uses only its own preceding day.
+        let start = end.addingTimeInterval(-2 * ShortTermEstimates.horizon)
+        let kind = DayEventKind.caffeine.rawValue
+        do {
+            let rows = try container.mainContext.fetch(FetchDescriptor<JournalRecord>(
+                predicate: #Predicate { row in
+                    row.eventRaw == kind && (row.time ?? start) >= start && (row.time ?? end) <= end
+                }, sortBy: [SortDescriptor(\.time)]))
+            var doses: [CaffeineIntake] = []
+            var unknown = 0
+            for row in rows {
+                guard case .activity(.caffeine, let time) = row.content, time >= start, time <= end else { continue }
+                guard let amount = row.caffeineMG else { unknown += 1; continue }
+                doses.append(CaffeineIntake(time: time, milligrams: Double(amount)))
+            }
+            return (ShortTermEstimates(waking: effects.waking, doses: doses, unknown: unknown), false)
+        } catch { return (fallback, true) }
     }
 }

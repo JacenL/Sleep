@@ -133,6 +133,19 @@ struct AlertnessHistoryView: View {
                     description: Text("Rate your sleepiness at different times in the same waking day to compare changes."))
             } else {
                 ComparisonSection(summary: model.summary)
+                if model.journalUnavailable {
+                    Text("Day log couldn’t load. Your saved predictions are still available.")
+                } else if !model.journalPairs.isEmpty {
+                    Section {
+                        DisclosureGroup("Between check-ins") {
+                            Text("Events reflect the current Day log. They can’t tell us what caused a change. Forecasts stay as saved.")
+                                .font(.subheadline).foregroundStyle(Palette.secondaryText)
+                            ForEach(model.journalPairs, id: \.pair.start) { item in
+                                JournalComparisonRow(item: item)
+                            }
+                        }
+                    }
+                }
                 Section {
                     ForEach(model.entries, id: \.persistentModelID) { entry in
                         CheckInRow(entry: entry)
@@ -147,6 +160,7 @@ struct AlertnessHistoryView: View {
                 } }
             }
         }
+        .onReceive(NotificationCenter.default.publisher(for: .dayLogChanged)) { _ in model.refreshJournal() }
         .navigationTitle("Check-in history")
         .navigationBarTitleDisplayMode(.inline)
         .task {
@@ -212,6 +226,14 @@ private struct ComparisonSection: View {
             if summary.overlapping > 0 { Text("Overlapping check-ins skipped · \(summary.overlapping)") }
             if summary.sameRating > 0 { Text("Unchanged ratings skipped · \(summary.sameRating)") }
             if summary.settingsChanges > 0 { Text("Skipped after a settings change · \(summary.settingsChanges)") }
+            if summary.estimatePairs > 0 {
+                Text("Did short-term estimates help?").font(.headline)
+                Text("\(summary.estimatePairs) pairs across \(summary.estimateDays) waking days · \(summary.estimateLimited) with limited history")
+                outcome("With short-term estimates", summary.withEstimates)
+                outcome("Sleep and rhythm alone", summary.sleepOnly)
+                Text("Only pairs where the two forecasts disagreed about direction, including ties. Other pairs can’t tell them apart.")
+                    .font(.subheadline).foregroundStyle(Palette.secondaryText)
+            }
             if summary.pairedClocks > 0 {
                 Text("Which timing fit your ratings?").font(.headline)
                 Text("\(summary.pairedClocks) pairs across \(summary.pairedClockDays) waking days · \(summary.pairedClockLimited) with limited history")
@@ -258,3 +280,34 @@ private struct ComparisonSection: View {
         .onAppear { motion.authorization = .denied }
 }
 #endif
+
+private struct JournalComparisonRow: View {
+    let item: AlertnessChecks.JournalPair
+
+    var body: some View {
+        let pair = item.pair
+        let zone = TimeZone(identifier: pair.zone) ?? .current
+        let format = Date.FormatStyle(date: .abbreviated, time: .shortened, timeZone: zone)
+        let time = Date.FormatStyle(date: .omitted, time: .shortened, timeZone: zone)
+        VStack(alignment: .leading, spacing: 6) {
+            Text(pair.start.formatted(format) + (zone == .current ? "" : " · " + pair.zone))
+                .font(.caption).foregroundStyle(Palette.secondaryText)
+            Text("Sleepiness · \(pair.before) → \(pair.after)").font(.headline)
+            ForEach(item.events, id: \.id) { event in
+                if case .activity(let kind, let date) = event.content {
+                    let dose = event.caffeineMG.map { " · \($0) mg" } ?? ""
+                    Label(date.formatted(time) + " · " + kind.title + dose, systemImage: kind.symbol)
+                }
+            }
+            Text("Next rating · " + pair.end.formatted(format))
+            switch pair.prediction {
+            case .orderedAscending: Text("Forecast expected more sleepiness")
+            case .orderedDescending: Text("Forecast expected less sleepiness")
+            case .orderedSame: Text("Forecast expected no change")
+            }
+            if pair.limited { Text("Limited sleep history").foregroundStyle(Palette.secondaryText) }
+        }
+        .font(.subheadline)
+        .accessibilityElement(children: .combine)
+    }
+}

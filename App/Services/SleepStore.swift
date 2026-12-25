@@ -70,7 +70,11 @@ final class CombinedSleepStore: SleepStore {
     func history(days dayCount: Int, endingAt now: Date, calendar: Calendar,
                  fallAsleepAllowance: TimeInterval = 0) async throws -> SleepHistoryView {
         let range = try await records(days: dayCount, endingAt: now, calendar: calendar)
-        return SleepHistoryView(records: range.records, firstDay: range.firstDay, lastDay: range.lastDay,
+        // Stores return overlaps. A later wake is still unknown at this cutoff.
+        // Filter before merging so it cannot absorb an already completed episode.
+        var completed = range.records
+        completed.samples.removeAll { $0.interval.end > now }
+        return SleepHistoryView(records: completed, firstDay: range.firstDay, lastDay: range.lastDay,
                                 calendar: calendar, fallAsleepAllowance: fallAsleepAllowance)
     }
 }

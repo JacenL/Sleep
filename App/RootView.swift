@@ -43,6 +43,9 @@ final class Dashboard {
         let circadianType: IngreCircadianType?
         /// `ManualSleepStore.handChanges` when the log was read. Nil for a snapshot made outside the dashboard.
         var handChanges: Int?
+        var effectsRevision: Int?
+        var logUnavailable = false
+        var shortTerm: ShortTermEstimates { energy.shortTerm }
         /// Time allowed for falling asleep, already off the episodes. Carried so reminders rest
         /// on the same assumptions as the dashboard.
         let allowance: TimeInterval
@@ -57,7 +60,7 @@ final class Dashboard {
 
         init(_ history: SleepHistoryView, need: Double, now: Date, calendar: Calendar,
              allowanceMinutes: Int = 0, preferences: SleepPlan.Preferences = .init(),
-             circadianType: IngreCircadianType? = nil) {
+             circadianType: IngreCircadianType? = nil, shortTerm: ShortTermEstimates = .off) {
             createdAt = now
             zone = calendar.timeZone
             self.preferences = preferences
@@ -77,7 +80,7 @@ final class Dashboard {
             regularity = SleepRegularity.index(days: days, through: yesterday, calendar: calendar)
             shortNights = ShortNightTrend.compute(days: history.bedDays, now: now, calendar: calendar)
             let model = EnergyForecaster(circadianType: circadianType, sleepNeedHours: need, calendar: calendar,
-                                         estimates: .live, fallAsleepAllowance: allowance)
+                                         estimates: .live, fallAsleepAllowance: allowance, shortTerm: shortTerm)
             self.history = history
             energy = model
             guard days.suffix(DisplayConventions.debtWindowDays).contains(where: \.hasNightData) else {
@@ -142,12 +145,16 @@ final class Dashboard {
             let type = settings.circadianType
             let history = try await environment.combined.history(days: Self.historyDays, endingAt: now, calendar: calendar,
                 fallAsleepAllowance: Double(allowance) * 60)
+            let revisionAtRead = environment.effects.revision
+            let effects = environment.forecastEffects(through: now)
             var result = await Task.detached(priority: .userInitiated) {
                 Snapshot(history, need: need, now: now, calendar: calendar,
-                         allowanceMinutes: allowance, preferences: preferences, circadianType: type)
+                         allowanceMinutes: allowance, preferences: preferences, circadianType: type, shortTerm: effects.values)
             }.value
             guard request == revision else { return }
             result.handChanges = handChanges
+            result.effectsRevision = revisionAtRead
+            result.logUnavailable = effects.unavailable
             if case .failure(let failure) = preferenceResult { planError = failure.localizedDescription }
             else { planError = nil }
             snapshot = result
@@ -230,8 +237,9 @@ struct RootView: View {
             }
         }
         // The prompt can be tapped while the app is closed, so check on appearing as well.
-        .onChange(of: route.requested, initial: true) { _, requested in
-            guard requested else { return }
+        .onChange(of: route.requested && !dashboard.showSetup && dashboard.journal.sheet == nil
+                  && quickEntry.pending == nil && !showCheckIn, initial: true) { _, ready in
+            guard ready else { return }
             route.requested = false
             showCheckIn = true
         }
@@ -253,6 +261,9 @@ struct RootView: View {
         // Launch starts several refreshes and only the last one lands, so wait for the data itself.
         .onChange(of: dashboard.snapshot == nil, initial: true) { _, missing in
             if !missing { dashboard.offerSetup() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .dayLogChanged)) { _ in
+            Task { await dashboard.refresh() }
         }
         .onReceive(NotificationCenter.default.publisher(for: .sleepDataChanged)) { _ in
             Task { await dashboard.refresh() }

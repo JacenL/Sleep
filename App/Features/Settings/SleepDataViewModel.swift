@@ -44,22 +44,31 @@ final class SleepDataViewModel {
     var fallAsleepMinutes = 0 {
         didSet {
             guard hasLoaded, oldValue != fallAsleepMinutes else { return }
-            env.settings().fallAsleepMinutes = fallAsleepMinutes
-            Task {
-                await load()
-                await env.refreshReminders()
-            }
+            let settings = env.settings()
+            guard settings.fallAsleepMinutes != fallAsleepMinutes else { return }
+            settings.fallAsleepMinutes = fallAsleepMinutes
+            saveForecastSettings(reloadHistory: true)
         }
     }
     var sleepNeed = DisplayConventions.defaultSleepNeedHours {
         didSet {
             guard hasLoaded, oldValue != sleepNeed else { return }
-            env.settings().sleepNeedHours = sleepNeed
-            do {
-                try env.container.mainContext.save()
-                Task { await env.refreshReminders() }
-            } catch { errorMessage = error.localizedDescription }
+            let settings = env.settings()
+            guard settings.sleepNeedHours != sleepNeed else { return }
+            settings.sleepNeedHours = sleepNeed
+            saveForecastSettings(reloadHistory: false)
         }
+    }
+
+    private func saveForecastSettings(reloadHistory: Bool) {
+        do {
+            try env.container.mainContext.save()
+            NotificationCenter.default.post(name: .sleepDataChanged, object: self)
+            Task {
+                if reloadHistory { await load() }
+                await env.refreshReminders()
+            }
+        } catch { errorMessage = error.localizedDescription }
     }
     var errorMessage: String?
     private(set) var requestingAccess = false
