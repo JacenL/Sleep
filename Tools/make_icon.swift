@@ -71,7 +71,7 @@ extension CGColor {
     }
 }
 
-let folder = "App/Resources/Assets.xcassets/AppIcon.appiconset/"
+let folder = "App/Resources/Assets.xcassets/KnitIcon.appiconset/"
 for variant in Variant.allCases {
     try draw(variant).write(to: URL(fileURLWithPath: folder + variant.rawValue + ".png"))
 }
