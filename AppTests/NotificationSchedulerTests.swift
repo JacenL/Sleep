@@ -328,3 +328,27 @@ extension CheckInSchedulingTests {
         #expect(AppEnvironment.nextReminderRefresh(now: now, bedtime: earlier, target: 8) == now.addingTimeInterval(3600))
     }
 }
+
+extension NotificationSchedulerTests {
+    @Test func todayCanEndTheCorrectBedtimeAndResumePrompts() async throws {
+        let center = MemoryReminderCenter()
+        let env = AppEnvironment(container: Persistence.inMemory(), healthKit: nil, motion: FakeMotionHistoryProvider(),
+                                 reminders: NotificationScheduler(center: center))
+        try await env.reminders.save(.init(enabled: [.windDown], checkInsPerDay: 3))
+        let dashboard = Dashboard(environment: env)
+        let instant = Date.now
+        let bed = instant.addingTimeInterval(-8 * 3600)
+        _ = try await env.logBedtime(at: bed)
+        #expect(env.reminders.paused)
+        await #expect(throws: JournalError.changed) {
+            try await dashboard.finishBedtime(bed.addingTimeInterval(-60), at: instant, now: instant)
+        }
+        #expect(try env.manual.openEntry()?.start == bed)
+        let wake = instant.addingTimeInterval(-600)
+        try await dashboard.finishBedtime(bed, at: wake, now: instant)
+        #expect(try env.manual.openEntry() == nil)
+        #expect(try env.manual.entries().first?.end == wake)
+        #expect(!env.reminders.paused)
+        #expect(!center.pendingCheckIns.isEmpty)
+    }
+}

@@ -24,6 +24,7 @@ struct TodayView: View {
                 }
                 .padding(.top, Spacing.block)
             } else if dashboard.snapshot != nil || dashboard.error != nil {
+                if dashboard.openBedtime != nil { GoodNight().padding(.bottom, Spacing.l) }
                 EmptyHistory(hasCat: true)
                 if let data = dashboard.snapshot { SleepPlanLink(data: data) }
             }
@@ -156,14 +157,17 @@ private struct GoodNight: View {
                 VStack(alignment: .leading, spacing: 2) {
                     if let bedtime = dashboard.openBedtime {
                         Text("Bedtime noted at " + Formatting.time(bedtime)).font(.headline)
-                        Text("Sleep well. No need to tap when you wake up.").font(.subheadline).foregroundStyle(Palette.secondaryText)
+                        Text(dashboard.environment.reminders.enabled
+                             ? "Reminders pause until Sleep detects a wake or you log one."
+                             : "Sleep can detect waking automatically.")
+                            .font(.subheadline).foregroundStyle(Palette.secondaryText)
                     } else {
                         Text("Going to bed? This marks that you were up until now. It’s optional.").font(.subheadline)
                     }
                 }
                 if !size.isAccessibilitySize { Spacer(minLength: 0) }
-                if dashboard.openBedtime != nil {
-                    Button("Undo") { Task { await dashboard.undoBedtime() } }.fontWeight(.semibold).frame(minWidth: 44, minHeight: 44)
+                if let bedtime = dashboard.openBedtime {
+                    WakeControl(bedtime: bedtime).id(bedtime)
                 } else {
                     Button { Task { await dashboard.logBedtime() } } label: {
                         Text("Good night").font(.headline).foregroundStyle(Palette.onInk).fixedSize()
@@ -393,6 +397,64 @@ private struct ForecastEffectsSection: View {
             Text("Waking can briefly lower energy after recorded sleep of at least 30 minutes. A study found about 1–3.3 points of extra sleepiness out of nine. We use one, mostly gone in an hour. You may feel none after a nap.")
             Text("An 80 mg coffee reduced sleepiness by 1.25–1.92 points in a driving study. We estimate 1.25 after an hour and cap the combined benefit at 1.92. Your benefit could be zero.")
             Text("We use dose timing and amounts up to 600 mg each from the previous 24 hours. The conversion to energy is uncertain. Neither estimate changes sleep debt.")
+        }
+    }
+}
+
+private struct WakeControl: View {
+    @Environment(Dashboard.self) private var dashboard
+    let bedtime: Date
+    @State private var selected = Date.now
+    @State private var picking = false
+    @State private var saving = false
+    @State private var problem: String?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Menu {
+                Button("Just woke up", systemImage: "sunrise") { save(.now) }
+                Button("Choose wake time", systemImage: "clock") {
+                    selected = .now
+                    picking = true
+                }
+            } label: {
+                Text("I'm awake").font(.headline).foregroundStyle(Palette.onInk).fixedSize()
+                    .padding(.horizontal, Spacing.m).frame(minHeight: 44)
+                    .background(Palette.ink, in: .rect(cornerRadius: Spacing.patchCornerRadius))
+            }
+            .accessibilityIdentifier("wake-control")
+            Button("Undo") { Task { await dashboard.undoBedtime() } }
+                .fontWeight(.semibold).frame(minWidth: 44, minHeight: 44)
+        }
+        .disabled(saving)
+        .sheet(isPresented: $picking) {
+            NavigationStack {
+                DatePicker("Wake time", selection: $selected, in: bedtime...max(bedtime, Date.now),
+                           displayedComponents: [.date, .hourAndMinute])
+                    .labelsHidden()
+                    .datePickerStyle(.wheel)
+                    .navigationTitle("Wake time").navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) { Button("Cancel") { picking = false } }
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Save") { picking = false; save(selected) }
+                                .disabled(selected <= bedtime || saving)
+                        }
+                    }
+            }
+            .presentationDetents([.medium, .large])
+        }
+        .alert("Couldn’t log waking", isPresented: .constant(problem != nil)) {
+            Button("OK") { problem = nil }
+        } message: { Text(problem ?? "") }
+    }
+
+    private func save(_ time: Date) {
+        saving = true
+        Task {
+            defer { saving = false }
+            do { try await dashboard.finishBedtime(bedtime, at: time) }
+            catch { problem = error.localizedDescription }
         }
     }
 }

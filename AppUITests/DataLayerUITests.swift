@@ -711,7 +711,13 @@ extension DataLayerUITests {
         let noted = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Bedtime noted at'")).firstMatch
         XCTAssertTrue(noted.waitForExistence(timeout: 5))
         XCTAssertFalse(button.exists)
+        XCTAssertTrue(app.buttons["wake-control"].waitForExistence(timeout: 4))
         keepScreenshot(app, named: "good-night")
+        app.buttons["wake-control"].tap()
+        app.buttons["Choose wake time"].tap()
+        XCTAssertTrue(app.navigationBars["Wake time"].waitForExistence(timeout: 5))
+        keepScreenshot(app, named: "earlier-wake")
+        app.buttons["Cancel"].tap()
         app.buttons["Undo"].tap()
         XCTAssertTrue(button.waitForExistence(timeout: 5))
     }

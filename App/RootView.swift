@@ -122,6 +122,15 @@ final class Dashboard {
         await refresh()
     }
 
+    /// The sensor pass or a Shortcut can resolve or replace a bedtime while the picker is open.
+    func finishBedtime(_ expected: Date, at wake: Date, now: Date = .now) async throws {
+        guard wake > expected, wake <= now,
+              wake.timeIntervalSince(expected) <= DisplayConventions.openEpisodeDiscardThreshold,
+              try environment.manual.openEntry()?.start == expected else { throw JournalError.changed }
+        guard try await environment.logWakeUp(at: wake) == .logged else { throw JournalError.changed }
+        await refresh(now: now)
+    }
+
     func undoBedtime() async {
         do { if let open = try environment.manual.openEntry() { try environment.manual.delete(open) } }
         catch { self.error = error.localizedDescription }

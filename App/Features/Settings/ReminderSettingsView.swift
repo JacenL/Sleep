@@ -142,7 +142,11 @@ struct ReminderSettingsView: View {
                         catch { problem = error.localizedDescription }
                     }
                 }
-                if let status = scheduler.checkTestStatus { Text(status).font(.footnote) }
+                if let status = scheduler.checkTestStatus {
+                    Text(status).font(.footnote)
+                    Text("No banner? Focus can silence alerts even when Sleep receives them. To allow alerts during Do Not Disturb, add Sleep to its allowed apps in iPhone Settings → Focus.")
+                        .font(.footnote).foregroundStyle(Palette.secondaryText)
+                }
             }
             if let error = scheduler.error {
                 Text(error).font(.footnote)

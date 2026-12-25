@@ -171,7 +171,9 @@ Top to bottom:
 2. **Good night** appears from wind-down until waking, as a patch. It is optional
    and can be undone. It says you were still up until then (SCIENCE.md 3.1). Having
    the app open in the evening says the same without a tap, so never present the
-   button as needed.
+   button as needed. While a bedtime is open, show **I'm awake** and **Undo**
+   together, even without a forecast. Explain the reminder pause and let the
+   user log waking now or pick the actual earlier date and time.
 3. **Last night**, a knitted band across the page, which opens the night for
    editing. If the night is unknown it says the usual one is assumed. It never asks
    a question.

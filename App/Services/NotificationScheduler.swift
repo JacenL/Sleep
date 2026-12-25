@@ -147,7 +147,7 @@ final class DeviceReminderCenter: NSObject, ReminderCenter, UNUserNotificationCe
         #if DEBUG && targetEnvironment(simulator)
         await MainActor.run { if id == Self.probeID { probeDelivered?() } }
         #endif
-        return [.banner, .sound]
+        return [.banner, .list, .sound]
     }
 }
 
