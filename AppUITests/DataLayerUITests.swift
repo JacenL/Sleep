@@ -134,6 +134,8 @@ final class DataLayerUITests: XCTestCase {
         app.swipeUp()
         app.buttons["Forecast inputs"].tap()
         XCTAssertTrue(app.navigationBars["Forecast inputs"].waitForExistence(timeout: 5))
+        app.buttons["What changes predicted energy?"].tap()
+        XCTAssertTrue(app.staticTexts["Check-ins help compare predictions. They don’t adjust the curve."].waitForExistence(timeout: 5))
         keepScreenshot(app, named: "forecast-inputs")
         app.tabBars.buttons["Nights"].tap()
         XCTAssertTrue(app.staticTexts["Estimated sleep debt"].waitForExistence(timeout: 5))

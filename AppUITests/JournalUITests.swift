@@ -40,6 +40,71 @@ final class JournalUITests: XCTestCase {
     }
 
     @MainActor
+    func testCustomNapDuration() {
+        let app = launch("regular")
+        openNapForm(app)
+        tap(app.buttons["Custom duration"], app)
+        let done = app.buttons["Done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        XCTAssertFalse(done.isEnabled)
+        app.pickerWheels.element(boundBy: 0).adjust(toPickerWheelValue: "1")
+        app.pickerWheels.element(boundBy: 1).adjust(toPickerWheelValue: "17")
+        XCTAssertTrue(app.staticTexts["1 h 17 min"].waitForExistence(timeout: 4))
+        shot(app, "custom-nap")
+        done.tap()
+        XCTAssertTrue(app.buttons["Save note"].isEnabled)
+        tap(app.buttons["Custom duration"], app)
+        app.pickerWheels.element(boundBy: 0).adjust(toPickerWheelValue: "2")
+        app.navigationBars["Duration"].buttons["Cancel"].tap()
+        tap(app.buttons["Just woke"], app)
+        shot(app, "selected-duration")
+        app.buttons["Save sleep"].tap()
+        XCTAssertTrue(containing("Nap added", app).waitForExistence(timeout: 6))
+        tap(app.buttons["Day log"], app)
+        XCTAssertTrue(containing("1 h 17 min", app).waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testDurationSettings() {
+        let app = launch("empty", ["-previewDark", "YES"])
+        tap(app.navigationBars.buttons["Settings"].firstMatch, app)
+        shot(app, "duration-settings")
+        tap(app.buttons["Nightly target"], app)
+        app.pickerWheels.element(boundBy: 1).adjust(toPickerWheelValue: "15")
+        app.pickerWheels.element(boundBy: 0).adjust(toPickerWheelValue: "10")
+        shot(app, "target-upper-limit")
+        XCTAssertTrue(app.staticTexts["10 h"].waitForExistence(timeout: 5))
+        app.buttons["Done"].tap()
+        tap(app.buttons["Time to fall asleep"], app)
+        app.pickerWheels.firstMatch.adjust(toPickerWheelValue: "25")
+        app.buttons["Done"].tap()
+        XCTAssertEqual(app.buttons["Time to fall asleep"].value as? String, "25 min")
+    }
+
+    @MainActor
+    func testQuickEditAndRestDuration() {
+        let app = launch("empty", ["-previewDark", "YES"])
+        tap(app.buttons["Log activity"], app)
+        shot(app, "log-menu")
+        tap(app.buttons["Caffeine"], app)
+        tap(app.buttons["Edit"], app)
+        let field = app.textFields.firstMatch
+        tap(field, app)
+        field.typeText("85")
+        app.buttons["Save"].tap()
+        tap(app.buttons["Day log"], app)
+        XCTAssertTrue(containing("85 mg", app).waitForExistence(timeout: 5))
+        app.navigationBars["Day log"].buttons["Done"].tap()
+        tap(app.buttons["Nap"].firstMatch, app)
+        tap(app.buttons["Start a nap"], app)
+        tap(app.buttons["Custom duration"], app)
+        app.pickerWheels.element(boundBy: 1).adjust(toPickerWheelValue: "1")
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["Start"].isEnabled)
+        shot(app, "one-minute-rest")
+    }
+
+    @MainActor
     func testCaffeineAmount() {
         let app = launch("empty")
         tap(app.buttons["Log activity"], app)
@@ -146,7 +211,7 @@ final class JournalUITests: XCTestCase {
         shot(app, "day-log-empty-dark")
         XCTAssertFalse(app.buttons["Check in now"].exists)
         app.navigationBars["Day log"].buttons["Add"].tap()
-        tap(app.buttons["Activity"], app)
+        tap(app.buttons["Meal"], app)
         XCTAssertTrue(app.navigationBars["Add activity"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Save"].isEnabled)
         app.buttons["Cancel"].tap()
@@ -276,8 +341,9 @@ final class JournalUITests: XCTestCase {
         for title in ["End rest", "Stop alarm", "Dismiss"] where app.buttons[title].waitForExistence(timeout: 1) { app.buttons[title].tap() }
         tap(app.buttons["Nap"].firstMatch, app)
         tap(app.buttons["Start a nap"], app)
-        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Another length")).firstMatch, app)
-        tap(app.buttons["1 min"], app)
+        tap(app.buttons["Custom duration"], app)
+        app.pickerWheels.element(boundBy: 1).adjust(toPickerWheelValue: "1")
+        app.buttons["Done"].tap()
         app.switches["Wake alarm"].switches.firstMatch.tap()
         app.buttons["Start"].tap()
         let allow = board.buttons["Allow"]
