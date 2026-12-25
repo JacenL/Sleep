@@ -1,7 +1,6 @@
 # Naps, Day log, planned rest and repeated short nights: status
 
-Updated December 25, 2026 · on `main` · all of this is on the iPhone except
-[Logging](#logging-december-25-codex)
+Updated December 25, 2026 · on `main` · all of this is on the iPhone
 
 For the current handoff and the next step, start from "Status and handoff" in
 [ROADMAP.md](ROADMAP.md). This page is the detail behind it. [Plan](IMPLEMENTATION_PLAN.md) · [features](FEATURES.md) ·
@@ -113,11 +112,9 @@ SCIENCE.md 3.3 has the detail. Four new tests fail on the December 22 code.
   shortcut that needs the phone unlocked.
 - **`SleepControls`.** `QuickEntry` keeps which form a control asked for until the app is
   ready, then `RootView` opens it. It waits for setup, a check-in or a quick-row form to close.
-- Installed on the iPhone as `7948f1b`.
+- Installed on the iPhone as `7948f1b`. `1d0c5ca` followed the same day with the changes below.
 
 ## Logging (December 25, Codex)
-
-Not on the iPhone yet.
 
 - `DurationChoice.swift`: hours and minutes wheels in a sheet, for a nap, a rest, the
   nightly target and the time to fall asleep. Nothing changes until Done. Settings and

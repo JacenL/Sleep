@@ -8,26 +8,24 @@
 | --- | --- |
 | Code | `main` has everything, Codex's work of December 25 included, and is pushed. The local `m2-data-layer` is at the same commit. Its copy on GitHub is older, at `b6d9470`. Start new work from `main` |
 | Tests | All pass, December 25: 221 science, 224 app and 44 UI tests, on iPhone 17e and iPhone 17 Pro Max simulators with iOS 26.5. The app builds. Nothing is known to fail |
-| iPhone | Runs `7948f1b`, installed by Codex on December 25. It does **not** have the logging changes made after that: the duration wheels, Edit on a receipt and the new wording |
-| Next step | Item 1 below, before December 29. It also puts the logging changes on the phone |
-| Dates | **December 29, 5:21 PM Eastern**: the app's free signing runs out. The controls' own signing runs out on January 1, 1:04 AM |
+| iPhone | Runs `1d0c5ca`, installed on December 25 at 1:57 AM. That is everything on `main`: only docs have changed since |
+| Next step | Item 1 below, as new nights come in |
+| Dates | **January 1, 1:56 AM Eastern**: the free signing of the app and its controls runs out. Renewing needs the owner's yes: CLAUDE.md, "On the owner's iPhone" |
 | Other folders | Codex works in `sleep-codex-clock`, now on `codex/logging-ui`, which is fully in `main`. `sleep-claude` is clean and at `b6d9470`, so merge `main` into it first. `sleep-codex` holds uncommitted first drafts of the nap and McCauley work. Newer versions of both are here, so don't merge them. Don't delete them without the owner's yes |
 
 ### What comes next
 
-1. **Install the newest build and renew the signing** before December 29. Both need the
-   owner's yes. A rebuild alone keeps the old date: CLAUDE.md, "On the owner's iPhone".
-2. **Judge the one-step rule on new nights.** It is the fix for nights that vanished
+1. **Judge the one-step rule on new nights.** It is the fix for nights that vanished
    ("What changed on December 25" below). It was found on the nights it repairs, so that
    isn't a test of it. Compare fresh nights with what the owner remembers, and count false
    zeros, missed wakings and wrong ends separately. Nights already settled stay as saved.
-3. **Try these on the phone.** Whether check-in prompts arrive: the owner said on December
+2. **Try these on the phone.** Whether check-in prompts arrive: the owner said on December
    22 that notifications are allowed, and none has been seen to arrive. The three controls
    from the Lock Screen, also while another form is open in the app. The wake alarm.
-4. **Read the two timing predictions** after about a fortnight of ratings. Check-in history
+3. **Read the two timing predictions** after about a fortnight of ratings. Check-in history
    compares them on the same pairs. Ratings from before December 25 stay as saved and don't
    count here. Judge on later days before proposing a switch (SCIENCE.md 8.2).
-5. **M7 item 1, falling asleep and not lying down.** Compare new nights with what the
+4. **M7 item 1, falling asleep and not lying down.** Compare new nights with what the
    owner remembers, asked before they look at the app. Add them to
    `private-sleep/analysis/nights.txt` and run `check.sh` there. Collect nights before
    changing the rule: they are the acceptance test for M2 and the measuring stick for
@@ -57,9 +55,9 @@ Don't act on these without an answer.
 
 ### What changed on December 25
 
-Codex's work, in two parts. Only the first is on the iPhone.
+Codex's work, in two parts. Both are on the iPhone.
 
-**On the iPhone (`7948f1b`)**
+**Nights, check-ins and controls (`7948f1b`)**
 
 - **Nights that vanished.** The phone sometimes reports a single step in five minutes
   while its motion history says it never moved. Each one split the night, and the pieces
@@ -76,7 +74,7 @@ Codex's work, in two parts. Only the first is on the iPhone.
 - Two new optional fields are stored, `caffeineMG` and `midpointPrediction`, each with a
   column in the export. Older rows leave them empty.
 
-**Not on the iPhone yet**
+**Logging**
 
 - **One way to pick a duration.** `DurationChoice.swift` has wheels with Cancel and Done for
   a nap, a rest, the nightly target and the time to fall asleep. The limits and steps are
@@ -137,10 +135,10 @@ hidden on pages under a tab.
 ### The iPhone
 
 On December 25 the December 24 code went on first, then an export build for the motion
-history, then `7948f1b`. The database was copied before and after each. All 13 sleep
-entries kept the same times. The last copy doesn't have the new fields yet, so the owner
-hadn't opened that build when it was taken. They appear the first time it opens. The newest backup is
-`private-sleep/phone/after-7948f1b`.
+history, then `7948f1b`, then `1d0c5ca` with new signing. The database was copied before
+and after each. All 13 sleep entries kept the same times, and the last install changed no
+row count. The new fields are in the phone's database, so the upgrade has run there. The
+newest backup is `private-sleep/phone/after-1d0c5ca`.
 [PROGRESS.md](PROGRESS.md) says what the December 22 build brought and how it was
 checked.
 
