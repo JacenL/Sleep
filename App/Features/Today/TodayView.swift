@@ -43,8 +43,8 @@ struct TodayView: View {
         let leadsOn = next.map { abs($0.bed.timeIntervalSince(forecast.bedtime)) < 8 * 3600 } ?? false
         return VStack(alignment: .leading, spacing: 0) {
             if let last {
-                LastNight(day: last, axis: axis)
-                    .padding(.top, Spacing.xl)
+                LastNight(day: last, axis: axis, isSoFar: dashboard.environment.manual.isSoFar(last))
+                    .padding(.top, Spacing.block + Spacing.xs)
                     .overlay(alignment: .bottomTrailing) {
                         // Feet on the knitting, tail hanging down over it.
                         if !size.isAccessibilitySize { cat(forecast, now: data.createdAt).offset(x: 6, y: TodayCat.hang - NightBand.course * 2 + 2) }
@@ -111,6 +111,7 @@ private struct Statement: View {
                 .contentTransition(.numericText())
                 .accessibilityAddTraits(.isHeader)
             Text(detail).font(.title3).monospacedDigit().contentTransition(.opacity)
+            // The ball says this too, but by evening it is below the first screen.
             if let live = forecast.nowPercent {
                 Text("Predicted now: " + percent(live) + " of rested peak")
                     .font(.subheadline).foregroundStyle(Palette.secondaryText)
@@ -189,6 +190,8 @@ private struct LastNight: View {
     @Environment(\.dynamicTypeSize) private var size
     let day: SleepDay
     let axis: NightAxis
+    /// Shown because the app was opened, before movement confirmed the waking (SCIENCE.md 3.1).
+    let isSoFar: Bool
     /// The newest night already shown here, so each is made once.
     @AppStorage("knittedThrough") private var seen = 0.0
 
@@ -197,14 +200,12 @@ private struct LastNight: View {
         let known = (night.duration ?? 0) > 0
         DayLink(day: day) {
             VStack(alignment: .leading, spacing: Spacing.s) {
-                let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
-                layout {
-                    Text("Last night").font(Typography.rowNumeral)
-                    if known, let duration = night.duration { Text(Formatting.duration(duration)).font(Typography.rowNumeral) }
-                }
-                if let bed = night.firstBed, let wake = night.lastWake {
-                    Text(Formatting.time(bed) + " to " + Formatting.time(wake)).font(.subheadline.monospacedDigit()).foregroundStyle(Palette.secondaryText)
-                        .padding(.top, -Spacing.xs)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(isSoFar ? "Last night so far" : "Last night").font(.subheadline).foregroundStyle(Palette.secondaryText)
+                    if known, let duration = night.duration { DurationText(duration, size: 26) }
+                    if let bed = night.firstBed, let wake = night.lastWake {
+                        Text(Formatting.time(bed) + " to " + Formatting.time(wake)).font(.subheadline.monospacedDigit())
+                    }
                 }
                 if !known {
                     Text(day.hasNightData ? day.nightStatus : "Not recorded yet. A night at your usual times is assumed.")

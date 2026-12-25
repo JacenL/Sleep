@@ -742,6 +742,22 @@ extension DataLayerUITests {
         XCTAssertLessThan(ball.frame.midY, frame.midY - 40)
     }
 
+    /// Opened two minutes after waking: last night is there, and the page gives one figure for now, though energy is
+    /// climbing too fast then for the nearest point of the curve to match it.
+    @MainActor
+    func testJustAfterWakingShowsTheNightAndOneFigureForNow() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-justWoke", "YES", "-setupOffered", "YES", "-previewHour", "6.9"]
+        app.launch()
+        let night = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Last night so far'")).firstMatch
+        XCTAssertTrue(night.waitForExistence(timeout: 8))
+        let line = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Predicted now: '")).firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 5))
+        let figure = try XCTUnwrap(line.label.components(separatedBy: ": ").last?.components(separatedBy: " of").first)
+        let ball = app.descendants(matching: .any)["day-ball"].firstMatch
+        XCTAssertTrue((ball.value as? String)?.contains(", " + figure + " of") == true, "\(ball.value ?? "") against \(line.label)")
+    }
+
     /// Tapping a row of the blanket names that night and opens it.
     @MainActor
     func testBlanketOpensANight() {

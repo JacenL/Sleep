@@ -50,7 +50,7 @@ struct TodayCat: View {
         }
     }
 
-    static let width: CGFloat = 134
+    static let width: CGFloat = 116
 
     /// Only its body can be stroked: its tail, and the space over it when it lies down, belong to what is behind.
     private struct Reach: Shape {

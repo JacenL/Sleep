@@ -15,12 +15,12 @@ struct DayLine {
 
     /// From the published sleepiness level (or the day's lowest point) up to the rested peak, so the shape is readable.
     /// Both guides are labelled because the axis doesn't start at zero.
-    init(_ forecast: DayForecast, width: CGFloat, hour: CGFloat, top: CGFloat, leading: CGFloat = 0.62) {
+    init(_ forecast: DayForecast, width: CGFloat, hour: CGFloat, top: CGFloat, leading: CGFloat = 0.4) {
         self.forecast = forecast
         self.hour = hour
         self.top = top
         left = width * leading
-        right = width - 34
+        right = width - 44
         length = max(1, forecast.bedtime.timeIntervalSince(forecast.wake))
         // Samples outside the waking day would pile up at its ends.
         let waking = forecast.curve.filter { $0.time >= forecast.wake && $0.time <= forecast.bedtime }
@@ -75,6 +75,8 @@ struct Yarn: View, Animatable {
     /// Where the yarn comes off last night's knitting, and where it is heading tonight.
     var entry: CGFloat?
     var exit: CGPoint?
+    /// Hours to rule across the page.
+    var hours: [Date] = []
 
     nonisolated var animatableData: AnimatablePair<Double, Double> {
         get { AnimatablePair(cursor, lift) }
@@ -86,19 +88,13 @@ struct Yarn: View, Animatable {
     var body: some View {
         Canvas { context, _ in
             guides(context)
-            let start = entry.map { Self.lead(from: CGPoint(x: $0, y: 0), to: line.point(0), heading: line.heading(0)) } ?? []
+            if let entry { link(CGPoint(x: entry, y: 0), line.point(0), context) }
+            if let exit { link(line.point(line.length), exit, context) }
             let dye = Wool.Dye(Palette.thread, in: context.environment)
-            if cursor > 0 { Wool.yarn(start + line.points(from: 0, to: cursor), dye: dye, in: context) }
-            if cursor < line.length || exit != nil {
+            if cursor > 0 { Wool.yarn(line.points(from: 0, to: cursor), dye: dye, in: context) }
+            if cursor < line.length {
                 var ahead = Path()
-                let rest = line.points(from: cursor, to: line.length)
-                ahead.addLines((cursor > 0 ? [] : start) + (rest.isEmpty ? [line.point(line.length)] : rest))
-                if let exit, let last = ahead.currentPoint {
-                    // It keeps its direction as it leaves the day, so the join doesn't show.
-                    let drop = (exit.y - last.y) * 0.6
-                    ahead.addCurve(to: exit, control1: CGPoint(x: last.x + line.heading(line.length) * drop, y: last.y + drop),
-                                   control2: CGPoint(x: exit.x, y: exit.y - drop))
-                }
+                ahead.addLines(line.points(from: cursor, to: line.length))
                 Wool.running(ahead, dye: dye, in: context)
             }
             if showsBall { ball(context) }
@@ -107,18 +103,30 @@ struct Yarn: View, Animatable {
     }
 
     private func guides(_ context: GraphicsContext) {
+        // The clock carried across to the yarn, so a time can be followed to its height.
+        for mark in hours {
+            var path = Path()
+            let y = line.y(line.seconds(mark))
+            path.move(to: CGPoint(x: line.x(level: 0), y: y))
+            path.addLine(to: CGPoint(x: line.x(level: 1), y: y))
+            context.stroke(path, with: .color(Palette.secondaryText.opacity(0.22)), lineWidth: 1)
+        }
         for level in [line.threshold, line.peak] {
             var path = Path()
             path.move(to: CGPoint(x: line.x(level: level), y: line.top))
             path.addLine(to: CGPoint(x: line.x(level: level), y: line.top + line.height))
-            context.stroke(path, with: .color(Palette.secondaryText.opacity(0.4)), style: StrokeStyle(lineWidth: 1, lineCap: .round, dash: [1, 6]))
+            context.stroke(path, with: .color(Palette.secondaryText.opacity(0.6)), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [1.5, 5]))
         }
     }
 
-    /// A slack curve from the edge of the knitting to the first moment awake.
-    private static func lead(from start: CGPoint, to end: CGPoint, heading: CGFloat) -> [CGPoint] {
-        let drop = end.y - start.y
-        return Wool.curve(from: start, CGPoint(x: start.x, y: start.y + drop * 0.5), CGPoint(x: end.x - heading * drop * 0.5, y: end.y - drop * 0.5), to: end, steps: 14).dropLast()
+    /// The day's yarn comes off last night's knitting and runs into tonight's. These ends predict nothing, so they are a
+    /// single thin strand that can't be taken for the curve.
+    private func link(_ start: CGPoint, _ end: CGPoint, _ context: GraphicsContext) {
+        var path = Path()
+        path.move(to: start)
+        let drop = (end.y - start.y) * 0.55
+        path.addCurve(to: end, control1: CGPoint(x: start.x, y: start.y + drop), control2: CGPoint(x: end.x, y: end.y - drop))
+        context.stroke(path, with: .color(Palette.thread.opacity(0.5)), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
     }
 
     private func ball(_ context: GraphicsContext) {
@@ -144,9 +152,11 @@ struct YarnDay<EventLabel: View>: View {
     /// The ball rolls down to now the first time the day is seen.
     @State private var arrived = false
 
-    private static var top: CGFloat { 48 }
+    private static var top: CGFloat { 88 }
     private static var foot: CGFloat { 50 }
-    private static var hour: CGFloat { 23 }
+    /// Where the words over the guides begin.
+    private static var header: CGFloat { 30 }
+    private static var hour: CGFloat { 27 }
     private static var labelHeight: CGFloat { 46 }
 
     private var hours: CGFloat { CGFloat(max(1, forecast.bedtime.timeIntervalSince(forecast.wake)) / 3600) }
@@ -160,16 +170,18 @@ struct YarnDay<EventLabel: View>: View {
             ZStack(alignment: .topLeading) {
                 Yarn(line: line, cursor: cursor, showsBall: hasBall, lift: dragged == nil ? 0 : 1,
                      entry: entry.map { geo.size.width * $0 },
-                     exit: exit.map { CGPoint(x: geo.size.width * $0, y: geo.size.height) })
-                guideLabels(line)
+                     exit: exit.map { CGPoint(x: geo.size.width * $0, y: geo.size.height) },
+                     hours: shownHours(line))
+                axisLabels(line)
                 hourMarks(line)
                 ForEach(placed(line), id: \.event) { place in
                     leader(place, line, covered: hasBall && abs(line.y(line.seconds(place.event.time)) - line.y(cursor)) < Yarn.radius(line, cursor) + 4)
                     label(place.event)
-                        .frame(width: max(120, line.left - Spacing.screenMargin - 34), height: Self.labelHeight, alignment: .leading)
+                        .frame(width: line.left - Spacing.screenMargin - 28, height: Self.labelHeight, alignment: .leading)
                         .offset(x: Spacing.screenMargin, y: place.y - Self.labelHeight / 2)
                         .opacity(dragged == nil ? 1 : 0.35)
                 }
+                if hasBall { ballLabel(line, cursor) }
                 // Without a ball there is nothing to drag, but VoiceOver can still read through the day.
                 handle(line, cursor).allowsHitTesting(hasBall)
             }
@@ -187,9 +199,17 @@ struct YarnDay<EventLabel: View>: View {
         dragged.map { time in events.count { $0.time.timeIntervalSince(forecast.wake) <= time } }
     }
 
+    /// What the ball stands for. At rest that is the exact figure for now, the one at the top of the page. Under a finger it
+    /// is the nearest point of the curve, which right after waking can be a percent or two away from it.
+    private func shown(_ line: DayLine, _ cursor: Double) -> (time: Date, percent: String)? {
+        let figure: (Date, Double)? = if dragged == nil, let live = forecast.nowPercent { (now, live) } else {
+            line.sample(cursor).map { ($0.time, RestedPeak.percent($0.alertness, referencePeak: forecast.referencePeak)) }
+        }
+        return figure.map { ($0.0, $0.1.formatted(.percent.precision(.fractionLength(0)))) }
+    }
+
     private func handle(_ line: DayLine, _ cursor: Double) -> some View {
-        let sample = line.sample(cursor)
-        let percent = sample.map { RestedPeak.percent($0.alertness, referencePeak: forecast.referencePeak).formatted(.percent.precision(.fractionLength(0))) } ?? ""
+        let shown = shown(line, cursor)
         return Color.clear
             .frame(width: 72, height: 72)
             .contentShape(Circle())
@@ -211,7 +231,7 @@ struct YarnDay<EventLabel: View>: View {
             .accessibilityElement()
             .accessibilityIdentifier("day-ball")
             .accessibilityLabel("Predicted energy through the day")
-            .accessibilityValue(sample.map { Formatting.time($0.time) + ", " + percent + " of your rested peak" } ?? "")
+            .accessibilityValue(shown.map { Formatting.time($0.time) + ", " + $0.percent + " of your rested peak" } ?? "")
             .accessibilityHint("Swipe up or down to move through the day")
             .accessibilityAdjustableAction { direction in
                 let time = min(line.length, max(0, cursor + (direction == .increment ? 1800 : -1800)))
@@ -230,35 +250,78 @@ struct YarnDay<EventLabel: View>: View {
         func body(content: Content) -> some View { content.position(line.point(cursor)) }
     }
 
-    private func guideLabels(_ line: DayLine) -> some View {
-        ZStack(alignment: .topLeading) {
-            guideLabel("Lower energy", line.threshold, line, nudge: 8)
-            guideLabel("Rested peak", line.peak, line, nudge: 24)
+    /// What moving across the page means, read along one line above the yarn.
+    private func axisLabels(_ line: DayLine) -> some View {
+        func guideLabel(_ text: String, _ level: Double) -> some View {
+            Text(text).multilineTextAlignment(.leading).fixedSize()
+                .padding(.horizontal, 4)
+                // The strand from last night can pass behind.
+                .background(Palette.background)
+                .frame(width: 60, height: 34, alignment: .bottomLeading)
+                .offset(x: line.x(level: level) - 8, y: Self.header)
         }
-        .font(.caption2).foregroundStyle(Palette.secondaryText)
+        return ZStack(alignment: .topLeading) {
+            Text("Predicted\nenergy").fixedSize()
+                .frame(height: 34, alignment: .bottomLeading)
+                .offset(x: Spacing.screenMargin, y: Self.header)
+            guideLabel("Lower", line.threshold)
+            guideLabel("Rested\npeak", line.peak)
+        }
+        .font(.caption.weight(.medium)).foregroundStyle(Palette.secondaryText)
         .dynamicTypeSize(...DynamicTypeSize.large)
+        .accessibilityHidden(true)
     }
 
-    /// At whichever end of the day the yarn is further away, so it never runs through the words.
-    private func guideLabel(_ text: String, _ level: Double, _ line: DayLine, nudge: CGFloat = 0) -> some View {
-        let atTop = abs(line.level(0) - level) > abs(line.level(line.length) - level)
-        return Text(text).fixedSize()
-            .frame(width: 0, alignment: .trailing)
-            .position(x: line.x(level: level) + nudge, y: atTop ? Self.top - 12 : line.top + line.height + 14)
+    /// The ball says what it is: the moment it stands for, and how much energy is predicted there.
+    private func ballLabel(_ line: DayLine, _ cursor: Double) -> some View {
+        let shown = shown(line, cursor)
+        return VStack(alignment: .trailing, spacing: 0) {
+            Text(dragged == nil ? "Now" : shown.map { Formatting.time($0.time) } ?? "").font(Typography.rowNumeral)
+            Text(shown?.percent ?? "").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.thread)
+        }
+        .monospacedDigit().fixedSize()
+        .padding(.horizontal, 6).padding(.vertical, 2)
+        // Hides the hour lines behind the words.
+        .background(Palette.background.opacity(0.92), in: .rect(cornerRadius: 6))
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .opacity(arrived || reduceMotion ? 1 : 0)
+        .modifier(Beside(line: line, cursor: cursor))
+        .allowsHitTesting(false).accessibilityHidden(true)
     }
 
-    /// The clock down the left, wherever no event is already telling the time.
+    /// Next to the ball on the side with room, and up or down to where the yarn isn't going.
+    private struct Beside: ViewModifier, Animatable {
+        let line: DayLine
+        var cursor: Double
+        nonisolated var animatableData: Double { get { cursor } set { cursor = newValue } }
+        func body(content: Content) -> some View {
+            let ball = line.point(cursor), gap = Yarn.radius(line, cursor) + 6
+            let isLeft = ball.x - gap > 176
+            let slant = max(-1, min(1, line.heading(cursor) / 1.5)) * (isLeft ? 1 : -1)
+            content
+                .frame(width: 100, alignment: isLeft ? .trailing : .leading)
+                .position(x: isLeft ? ball.x - gap - 50 : ball.x + gap + 50, y: ball.y + slant * 22)
+        }
+    }
+
+    /// The clock down the left, from waking on, wherever no event is already telling the time.
     private func hourMarks(_ line: DayLine) -> some View {
-        let taken = placed(line).map(\.y)
-        let marks = Self.marks(from: forecast.wake, to: forecast.bedtime, calendar: .current)
-            .filter { mark in taken.allSatisfy { abs($0 - line.y(line.seconds(mark))) > Self.labelHeight / 2 + 20 } }
-        return ForEach(marks, id: \.self) { mark in
+        ForEach([forecast.wake] + shownHours(line), id: \.self) { mark in
             Text(Formatting.time(mark)).font(.caption.monospacedDigit()).foregroundStyle(Palette.secondaryText)
                 .dynamicTypeSize(...DynamicTypeSize.large)
                 .frame(height: 20)
                 .offset(x: Spacing.screenMargin, y: line.y(line.seconds(mark)) - 10)
         }
         .accessibilityHidden(true)
+    }
+
+    private func shownHours(_ line: DayLine) -> [Date] {
+        let taken = placed(line).map(\.y)
+        return Self.marks(from: forecast.wake, to: forecast.bedtime, calendar: .current)
+            .filter { mark in
+                let y = line.y(line.seconds(mark))
+                return y - Self.top > 24 && taken.allSatisfy { abs($0 - y) > Self.labelHeight / 2 + 14 }
+            }
     }
 
     /// Every third hour on the clock, found with the calendar so a clock change can't shift them.
@@ -287,8 +350,8 @@ struct YarnDay<EventLabel: View>: View {
         let knot = line.point(line.seconds(place.event.time))
         return ZStack {
             Path { path in
-                path.move(to: CGPoint(x: line.left - 26, y: place.y))
-                path.addLine(to: CGPoint(x: min(knot.x - 8, line.left - 12), y: knot.y))
+                path.move(to: CGPoint(x: line.left - 24, y: place.y))
+                path.addLine(to: CGPoint(x: min(knot.x - 8, line.left - 10), y: knot.y))
                 path.addLine(to: CGPoint(x: knot.x - 8, y: knot.y))
             }
             .stroke(Palette.secondaryText.opacity(0.55), lineWidth: 1)
