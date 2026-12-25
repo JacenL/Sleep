@@ -12,7 +12,9 @@ struct SettingsView: View {
             Section {
                 SleepSourceControls(model: model)
             } header: { ListCaption { Text("Tracking") } } footer: { ListCaption {
-                Text("Nights are estimated time in bed, from when your phone lay still. In the evening, having Sleep open counts as being up.")
+                if model.motionAuthorization == .authorized {
+                    Text("Opening Sleep in the evening counts as being awake.")
+                }
             } }
             Section {
                 Button {
@@ -28,18 +30,13 @@ struct SettingsView: View {
                     Text("Bedtime logged at \(Formatting.time(bedtime))").foregroundStyle(Palette.secondaryText)
                 }
             } footer: { ListCaption {
-                Text("Optional. It tells Sleep you were still up until then, for nights when your phone lies still first. You don’t need to tap again when you wake up.")
+                Text("Optional. Tap at bedtime if you put your phone down early. Sleep can still detect when you wake.")
             } }
             Section {
-                Stepper(value: $model.sleepNeed, in: DisplayConventions.sleepNeedRangeHours, step: 0.25) {
-                    LabeledContent("Nightly target", value: Formatting.duration(model.sleepNeed * 3600))
-                }
-                Stepper(value: $model.fallAsleepMinutes, in: 0...60, step: 5) {
-                    LabeledContent("Time to fall asleep", value: model.fallAsleepMinutes == 0 ? "None" : "\(model.fallAsleepMinutes) min")
-                }
+                SleepDurationSettings(targetHours: $model.sleepNeed, allowance: $model.fallAsleepMinutes)
                 SetupButton()
             } header: { ListCaption { Text("You") } } footer: { ListCaption {
-                Text("Your target changes the debt and the energy forecast. The app can’t measure how much sleep you need. Time to fall asleep comes off the start of each detected or logged night.")
+                Text("Your target affects debt and predicted energy. Sleep subtracts time to fall asleep from detected nights and logged bedtimes.")
             } }
             Section {
                 ReminderLink(environment: model.env)

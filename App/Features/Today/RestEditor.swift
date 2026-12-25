@@ -59,7 +59,7 @@ struct RestEditor: View {
         let window = plan.flatMap { try? $0.window(from: now) }
         return CozyList {
             Section {
-                WordPicker(title: "How to say it", options: Mode.allCases, selection: $mode)
+                WordPicker(title: "Plan by", options: Mode.allCases, selection: $mode)
                 switch mode {
                 case .length: MinuteChoice(minutes: $minutes)
                 case .finish:
@@ -74,7 +74,7 @@ struct RestEditor: View {
                 VStack(alignment: .leading, spacing: Spacing.xs) {
                     if plan != nil, window == nil { Text(RestError.length.localizedDescription) }
                     if let window { ForEach(notes(on: window), id: \.self, content: Text.init) }
-                    Text("This plans time to rest and records no sleep. You can log how long you slept afterwards. Only the latest rest is kept.")
+                    Text("The timer won’t log sleep. When it ends, enter how long you slept. Only the latest rest is kept.")
                 }
             } }
             Section {
@@ -82,7 +82,7 @@ struct RestEditor: View {
             } footer: { ListCaption {
                 Text(wantsAlarm
                      ? "Rings when the time is up, even in Silent mode or a Focus. It may not ring if you’ve hidden or locked the Sleep app. For anything you can’t miss, set an alarm in Clock too."
-                     : "No alarm. Nothing will tell you when the time is up.")
+                     : "Off. Your phone won’t ring when the rest ends.")
             } }
             if let problem {
                 Section {

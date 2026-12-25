@@ -80,8 +80,8 @@ struct NapEditor: View {
             }
         } header: { ListCaption { Text("When did you wake up?") } } footer: { ListCaption {
             Text(draft.timing == .unknown
-                 ? "Saved in Day log. Add a wake time to include this in your sleep log and the prediction."
-                 : "This assumes you slept straight through until the time shown. The prediction leaves out grogginess after waking.")
+                 ? "Length only saves a note. Add a wake time to include the nap in predicted energy."
+                 : "Counts toward predicted energy. We assume you slept the whole time and leave out grogginess after waking.")
         } }
     }
 
@@ -129,8 +129,8 @@ struct MinuteChoice: View {
     @Environment(\.dynamicTypeSize) private var type
 
     var body: some View {
-        let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout())
-        layout {
+        let columns = type.isAccessibilitySize ? 1 : (type >= .xxLarge ? 2 : 4)
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: columns)) {
             // Common lengths to save scrolling. None is a recommendation.
             ForEach([10, 20, 30, 60], id: \.self) { value in
                 Button { minutes = value } label: {
@@ -144,11 +144,7 @@ struct MinuteChoice: View {
                 .accessibilityAddTraits(minutes == value ? .isSelected : [])
             }
         }
-        Picker("Another length", selection: $minutes) {
-            if minutes == 0 { Text("Choose").tag(0) }
-            ForEach(NapDraft.lengths, id: \.self) { Text(Formatting.duration(Double($0) * 60)).tag($0) }
-        }
-        .pickerStyle(.navigationLink)
+        DurationChoice(title: "Custom duration", kind: .nap, minutes: $minutes)
     }
 }
 

@@ -130,12 +130,7 @@ struct SleepSetupView: View {
         Section {
             intro("How much sleep do you want?",
                   "Think of a stretch of free nights with no alarm. How long do you sleep once you’ve caught up? Your debt and predicted energy both use this.")
-            Stepper(value: $answers.targetHours, in: DisplayConventions.sleepNeedRangeHours, step: 0.25) {
-                LabeledContent("Nightly target", value: Formatting.duration(answers.targetHours * 3600))
-            }
-            Stepper(value: $answers.fallAsleepMinutes, in: 0...60, step: 5) {
-                LabeledContent("Time to fall asleep", value: answers.fallAsleepMinutes == 0 ? "None" : "\(answers.fallAsleepMinutes) min")
-            }
+            SleepDurationSettings(targetHours: $answers.targetHours, allowance: $answers.fallAsleepMinutes)
         } footer: { ListCaption {
             Text("Not sure? Keep 8 hours. At least seven is the general advice for ages 18 to 60, and needs vary. Time to fall asleep comes off the start of nights your phone detects or you log at bedtime.")
         } }
