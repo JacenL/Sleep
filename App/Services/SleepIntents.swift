@@ -49,6 +49,7 @@ extension AppEnvironment {
 
     private func recordsChanged() async {
         await refreshReminders()
+        requestReminderRefresh()
         NotificationCenter.default.post(name: .sleepDataChanged, object: nil)
     }
 }

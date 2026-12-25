@@ -289,3 +289,42 @@ import UserNotifications
         #expect(center.requests == 1)
     }
 }
+
+extension CheckInSchedulingTests {
+    @Test func ownerUpgradeEnablesEventsOnceAndPreservesQuietHours() async throws {
+        let suite = "sleep.upgrade." + UUID().uuidString
+        let store = try #require(UserDefaults(suiteName: suite))
+        defer { store.removePersistentDomain(forName: suite) }
+        let prior = ReminderPreferences(quietHours: .init(start: .init(hour: 2, minute: 0),
+                                                          end: .init(hour: 6, minute: 0)), checkInsPerDay: 3)
+        store.set(try JSONEncoder().encode(prior), forKey: "localReminderPreferences")
+        store.set(true, forKey: "checkInsConfigured")
+        let upgraded = NotificationScheduler(defaults: store)
+        #expect(upgraded.preferences.enabled == Set(EnergyEvent.Kind.allCases))
+        #expect(upgraded.preferences.quietHours == prior.quietHours)
+        #expect(upgraded.preferences.checkInsPerDay == 3)
+        try await upgraded.save(prior)
+        #expect(NotificationScheduler(defaults: store).preferences == prior)
+    }
+
+    @Test func verifiesBothKindsAgainstSystemQueueAndRetries() async throws {
+        let center = MemoryReminderCenter()
+        center.discardNewRequests = true
+        let scheduler = NotificationScheduler(center: center)
+        try await scheduler.save(.init(enabled: [.windDown], checkInsPerDay: 3))
+        await scheduler.refresh(snapshot(), paused: false, calendar: calendar)
+        #expect(scheduler.error != nil)
+        #expect(scheduler.upcoming.isEmpty && scheduler.upcomingCheckIns.isEmpty)
+        center.discardNewRequests = false
+        await scheduler.refresh(snapshot(), paused: false, calendar: calendar)
+        #expect(scheduler.error == nil)
+        #expect(!scheduler.upcoming.isEmpty && !scheduler.upcomingCheckIns.isEmpty)
+    }
+
+    @Test func sleepingRefreshTargetsWakeAndRetriesWhileOpen() {
+        #expect(AppEnvironment.nextReminderRefresh(now: now, bedtime: nil, target: 8) == now.addingTimeInterval(86400))
+        #expect(AppEnvironment.nextReminderRefresh(now: now, bedtime: now, target: 8) == now.addingTimeInterval(28800))
+        let earlier = now.addingTimeInterval(-32400)
+        #expect(AppEnvironment.nextReminderRefresh(now: now, bedtime: earlier, target: 8) == now.addingTimeInterval(3600))
+    }
+}

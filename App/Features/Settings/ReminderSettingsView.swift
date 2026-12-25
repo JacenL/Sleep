@@ -116,7 +116,7 @@ struct ReminderSettingsView: View {
             } else if scheduler.paused && scheduler.enabled {
                 HStack(spacing: Spacing.m) {
                     RowSymbol("bed.double.fill", tint: Palette.sleep)
-                    Text("Paused until you log waking up")
+                    Text("Paused until Sleep detects a wake or you log one")
                 }
             } else if !scheduler.enabled {
                 HStack(spacing: Spacing.m) {
@@ -128,6 +128,21 @@ struct ReminderSettingsView: View {
                     RowSymbol("bell.badge.fill", tint: Palette.accent)
                     Text("Reminders are on")
                 }
+            }
+            if scheduler.access == .allowed, let warning = scheduler.deliveryWarning {
+                Text(warning).font(.subheadline)
+                Button("Open notification settings") {
+                    if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+                }
+            }
+            if scheduler.access == .allowed, scheduler.enabled, scheduler.usesSystemCenter || UserDefaults.standard.bool(forKey: "reminderDeliveryTest") {
+                Button("Send a test check-in") {
+                    Task {
+                        do { try await scheduler.testCheckIn() }
+                        catch { problem = error.localizedDescription }
+                    }
+                }
+                if let status = scheduler.checkTestStatus { Text(status).font(.footnote) }
             }
             if let error = scheduler.error {
                 Text(error).font(.footnote)

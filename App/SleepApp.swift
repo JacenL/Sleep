@@ -50,12 +50,22 @@ extension AppEnvironment {
             scheduler.cancel(taskRequestWithIdentifier: Self.refreshID)
             return
         }
-        // A single daily opportunity to renew the 48-hour window. iOS chooses the actual time.
+        // When bedtime clears the queue, ask for a chance to detect waking near
+        // the target instead of leaving the entire next waking day unscheduled.
         let request = BGAppRefreshTaskRequest(identifier: Self.refreshID)
-        request.earliestBeginDate = Date.now.addingTimeInterval(24 * 3600)
+        let now = Date.now
+        let open = try? manual.openEntry()?.start
+        request.earliestBeginDate = Self.nextReminderRefresh(now: now, bedtime: open,
+                                                            target: settings().sleepNeedHours)
         do { try scheduler.submit(request) }
         catch { reminders.backgroundUnavailable = true; return }
         reminders.backgroundUnavailable = false
+    }
+
+    static func nextReminderRefresh(now: Date, bedtime: Date?, target: Double) -> Date {
+        guard let bedtime else { return now.addingTimeInterval(24 * 3600) }
+        // Scheduling policy only. A retry never closes a sleep entry or assumes waking.
+        return max(now.addingTimeInterval(3600), bedtime.addingTimeInterval(target * 3600))
     }
 
     func backgroundReminderRefresh() async {

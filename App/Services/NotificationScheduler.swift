@@ -60,8 +60,24 @@ final class DeviceReminderCenter: NSObject, ReminderCenter, UNUserNotificationCe
         center.delegate = self
     }
 
+    private(set) var warning: String?
+    nonisolated static let checkProbe = "sleep.test.check-in"
+    var checkDelivered: (() -> Void)?
+
     func access() async -> ReminderAccess {
         let settings = await center.notificationSettings()
+        warning = nil
+        if settings.authorizationStatus == .provisional {
+            warning = "iOS delivers these notifications quietly."
+        } else if settings.alertSetting == .disabled || settings.alertStyle == .none {
+            warning = "Notification banners are off in iOS."
+        } else if settings.lockScreenSetting == .disabled {
+            warning = "Notifications are hidden on the Lock Screen."
+        } else if settings.scheduledDeliverySetting == .enabled {
+            warning = "Scheduled Summary can delay reminders."
+        } else if settings.soundSetting == .disabled {
+            warning = "Notification sounds are off in iOS."
+        }
         switch settings.authorizationStatus {
         case .authorized, .provisional, .ephemeral: return .allowed
         case .notDetermined: return .unknown
@@ -121,13 +137,14 @@ final class DeviceReminderCenter: NSObject, ReminderCenter, UNUserNotificationCe
                                            didReceive response: UNNotificationResponse) async {
         let category = response.notification.request.content.categoryIdentifier
         let action = response.actionIdentifier
-        await MainActor.run { CheckInRoute.shared.handle(category: category, action: action) }
+        _ = await MainActor.run { CheckInRoute.shared.handle(category: category, action: action) }
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
                                            willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        #if DEBUG && targetEnvironment(simulator)
         let id = notification.request.identifier
+        if id == Self.checkProbe { await MainActor.run { checkDelivered?() } }
+        #if DEBUG && targetEnvironment(simulator)
         await MainActor.run { if id == Self.probeID { probeDelivered?() } }
         #endif
         return [.banner, .sound]
@@ -143,6 +160,7 @@ final class MemoryReminderCenter: ReminderCenter {
     var pendingCheckIns = [String: Date]()
     var requests = 0
     var additions = 0
+    var discardNewRequests = false
     var addFailure: Error?
 
     func access() async -> ReminderAccess { authorization }
@@ -152,13 +170,13 @@ final class MemoryReminderCenter: ReminderCenter {
     func schedule(_ reminder: SleepReminder, id: String) async throws {
         if let addFailure { throw addFailure }
         additions += 1
-        pending[id] = reminder
+        if !discardNewRequests { pending[id] = reminder }
     }
 
     func scheduleCheckIn(at date: Date, id: String) async throws {
         if let addFailure { throw addFailure }
         additions += 1
-        pendingCheckIns[id] = date
+        if !discardNewRequests { pendingCheckIns[id] = date }
     }
 }
 
@@ -170,7 +188,11 @@ final class NotificationScheduler {
     static let prefix = "sleep.event."
     static let checkInPrefix = "sleep.checkin."
     private(set) var preferences: ReminderPreferences
-    private(set) var access: ReminderAccess = .unknown
+    private(set) var deliveryWarning: String?
+    private(set) var checkTestStatus: String?
+    private(set) var access: ReminderAccess = .unknown {
+        didSet { deliveryWarning = access == .allowed ? (center as? DeviceReminderCenter)?.warning : nil }
+    }
     private(set) var upcoming: [SleepReminder] = []
     private(set) var upcomingCheckIns: [Date] = []
     private(set) var error: String?
@@ -206,6 +228,14 @@ final class NotificationScheduler {
                 if let data = try? JSONEncoder().encode(stored) { defaults.set(data, forKey: Self.key) }
             }
         }
+        // One-time owner choice on this upgrade. Later edits, including “off”, always win.
+        if let defaults, !defaults.bool(forKey: "energyRemindersConfigured") {
+            if stored.checkInsPerDay > 0 {
+                stored.enabled = Set(EnergyEvent.Kind.allCases)
+                if let data = try? JSONEncoder().encode(stored) { defaults.set(data, forKey: Self.key) }
+            }
+            defaults.set(true, forKey: "energyRemindersConfigured")
+        }
         preferences = stored
     }
 
@@ -224,6 +254,17 @@ final class NotificationScheduler {
         if !enabled || access != .allowed {
             await refresh(nil, paused: false, calendar: .current)
         }
+    }
+
+    /// A user-initiated check uses the same category, trigger and tap route as real prompts.
+    func testCheckIn() async throws {
+        guard let device = center as? DeviceReminderCenter else { return }
+        await checkAccess()
+        guard access == .allowed else { return }
+        checkTestStatus = nil
+        device.checkDelivered = { [weak self] in self?.checkTestStatus = "Check-in received" }
+        try await device.scheduleCheckIn(at: .now.addingTimeInterval(6), id: DeviceReminderCenter.checkProbe)
+        if checkTestStatus == nil { checkTestStatus = "Test scheduled. Expect a check-in in about six seconds." }
     }
 
     func checkAccess() async { access = await center.access() }
@@ -277,7 +318,7 @@ final class NotificationScheduler {
                 SleepReminder.upcoming(days: data.days, plan: data.plan, preferences: data.preferences,
                                        reminders: desired, circadianType: data.circadianType, now: data.createdAt,
                                        calendar: work.calendar, estimates: .live,
-                                       fallAsleepAllowance: data.allowance)
+                                       fallAsleepAllowance: data.allowance, shortTerm: data.shortTerm)
             }.value
         }
         var prompts: [Date] = []
@@ -320,8 +361,24 @@ final class NotificationScheduler {
             } catch { failure = error.localizedDescription }
         }
         guard next == nil, desired == preferences else { return }
-        upcoming = accepted
-        upcomingCheckIns = acceptedPrompts
+        // Submission can succeed while a request is absent from the device queue.
+        // Confirm both types with iOS before advertising the schedule.
+        let retained = await center.pendingIDs()
+        guard next == nil, desired == preferences else { return }
+        upcoming = accepted.filter { retained.contains(Self.identifier($0)) }
+        upcomingCheckIns = acceptedPrompts.filter { retained.contains(Self.checkInIdentifier($0)) }
+        if failure == nil && (upcoming.count != accepted.count || upcomingCheckIns.count != acceptedPrompts.count) {
+            failure = "iOS didn’t keep all the reminders. Refresh the schedule."
+        }
+        // Device-local diagnostic only. Never store forecast times, scores or notification content.
+        if desired.wantsNotifications {
+            defaults?.set(["allowed": access == .allowed, "paused": work.paused,
+                           "checkIns": upcomingCheckIns.count, "events": upcoming.count,
+                           "warning": deliveryWarning ?? "", "error": failure != nil] as [String: Any],
+                          forKey: "reminderQueueStatus")
+        } else {
+            defaults?.removeObject(forKey: "reminderQueueStatus")
+        }
         error = failure
         paused = work.paused
         checked = desired == preferences

@@ -90,6 +90,12 @@ final class ReminderUITests: XCTestCase {
         XCTAssertTrue(prompts.firstMatch.waitForExistence(timeout: 10))
         XCTAssertGreaterThanOrEqual(prompts.count, 1)
         screenshot(app, "check-ins-scheduled")
+        let test = app.buttons["Send a test check-in"]
+        for _ in 0..<6 where !test.isHittable { app.swipeDown() }
+        XCTAssertTrue(test.waitForExistence(timeout: 5))
+        test.tap()
+        XCTAssertTrue(app.staticTexts["Check-in received"].waitForExistence(timeout: 15))
+        screenshot(app, "check-in-delivered")
     }
 
     /// Uses the real simulator notification service with a single silent test message.

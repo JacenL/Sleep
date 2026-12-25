@@ -307,6 +307,15 @@ Nothing here is ever asked for. Someone who never opens it loses nothing.
   sure we are, from the register in SCIENCE.md section 1.1. It also lists what
   the app deliberately leaves out.
 
+### Short-term estimates
+
+Today links to Forecast inputs and labels active estimates. Waking
+grogginess and Logged caffeine are independent switches. Compare the
+current percentage to sleep and rhythm alone when awake. Include a
+dose count, missing-data message, and the range and limits of both
+estimates. Leave debt unchanged. Check-in history compares directions
+only on pairs where the two versions differ, with a limited-history count.
+
 ### Alertness check-in
 
 Patterns opens an optional rating form. It has no preselected answer.
@@ -322,6 +331,12 @@ limitations and sources accessible from the form and report.
 A second comparison uses only pairs with both the morning/evening and
 sleep-midpoint predictions. Show how many pairs, days and limited-history
 pairs contributed. Neither forecast is declared the winner.
+
+**Between check-ins** appears in history only when comparable ratings
+bracket a timed Day log entry. Keep it collapsed and off the rating form.
+Show both sleepiness ratings, intervening events with local times and any
+recorded caffeine amount, the frozen prediction direction and any limited
+history warning. Day log edits update the context. Make no causal claim.
 
 **Prompts (December 22).** The app may ask for a rating a few times a day,
 switched on in Settings, Reminders. Tapping the notification opens the form
@@ -377,14 +392,19 @@ Deleting everything needs a second,
 differently worded button. It also resets settings, the plan and reminders,
 and says that past nights stay empty and Health is untouched.
 
-**Reminders** opens from Settings. Every event starts off. Check-in prompts start on,
+**Reminders** opens from Settings. The owner chose all six event types in
+this upgrade. Apply once alongside enabled check-ins. Preserve later changes,
+including turning everything off. Check-in prompts start on,
 three a day, but nothing is sent until iOS allows notifications.
 Only saving an enabled event, or Allow notifications, can open the system's
 prompt. The three less common events sit under Other predicted events. Optional extra quiet
 hours use the same local time controls as the weekly plan. Show the saved
 schedule for the next 48 hours, including the weekday. Explain when
 reminders are paused, blocked by iOS, missing data or awaiting a refresh.
-Offer a link to iOS notification settings when blocked. Turning off all
+Only show requests retained in the iOS queue. Explain banner, sound, Lock Screen
+or summary restrictions and offer a link to notification settings. A test
+check-in uses the regular tap route. Only report receipt upon the iOS foreground
+callback. A pending test alone does not establish delivery. Turning off all
 reminders clears the queue and keeps the quiet hours preference.
 
 **Tracking** shows how nights are being recorded: the Motion & Fitness
