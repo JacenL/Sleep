@@ -1663,3 +1663,32 @@ for unlock. Keep an in-app route for every operation.
   [Personal Team](https://developer.apple.com/help/account/basics/about-your-developer-account)
   verify each target can be provisioned before depending on it. See the
   [transaction and recovery plan](TECHNICAL_PLAN.md).
+
+## Personal timing and context, December 25, 2026
+
+- [Burgess et al.](https://pubmed.ncbi.nlm.nih.gov/15600132/)
+  linked sleep midpoint with dim-light melatonin onset in 16 people on
+  regular schedules. [In-home DLMO validation](https://pubmed.ncbi.nlm.nih.gov/22445311/)
+  used timed samples under controlled conditions. The app can test which
+  forecast follows ratings, without claiming to measure biological phase.
+- Compare both predictions on new check-ins for roughly two weeks, including
+  free days. Inspect limited-history pairs, disagreements, naps and stimulant
+  timing. Prompts target disagreement, so results may differ at other times.
+  If selecting a model, check performance on later days before changing it.
+- [Gardiner et al.](https://pubmed.ncbi.nlm.nih.gov/39377163/) varied
+  caffeine dose and timing in 23 men. Their larger dose disrupted sleep
+  even at some early times. [Burke et al.](https://pubmed.ncbi.nlm.nih.gov/26378246/)
+  found an evening phase delay in a controlled study. Neither supports
+  inferring a dose from a coffee tap or a universal cutoff. Section 4.3
+  of SCIENCE.md describes why a vigilance model needs separate evaluation.
+- [Home lighting](https://pubmed.ncbi.nlm.nih.gov/24918238/),
+  [exercise timing](https://pubmed.ncbi.nlm.nih.gov/30374942/) and
+  [alcohol](https://pubmed.ncbi.nlm.nih.gov/39631226/) can help interpret
+  unusual days. A note has no measured intensity or duration. A missing
+  note cannot establish absence of exposure.
+- The stationary exception in SCIENCE.md 3.1 addresses a conflict between
+  two phone signals. Replaying private exports isolated repeated one-step
+  slices as sufficient to lose otherwise continuous stationary intervals.
+  This is exploratory. Compare newly observed nights with independent
+  reports before calling it an accuracy gain. Count false zeros, missed
+  wakes and endpoint error separately. Personal results stay private.

@@ -1132,6 +1132,11 @@ The caffeine factor's strongest moment matches the analytic
 - Time in bed is the input, travel and shifted phase are excluded, and it says
   nothing about an individual.
 
+**Logging (December 25).** Caffeine can have a user-entered amount in
+whole mg. Blank means unknown. A timestamp alone supplies no amount.
+Context notes about light, alcohol or a waking are points in time with
+no inferred duration. None of these journal entries changes the model.
+
 ### 4.4 Which body clock is theirs (open, 2026-12-22)
 
 The phase comes from the rated morning-or-evening answer whenever there is

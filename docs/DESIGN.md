@@ -252,7 +252,13 @@ Nothing here is ever asked for. Someone who never opens it loses nothing.
   the reason in the form, with Keep length only and a link to that day. The
   receipt's View opens the note in Day log, or the day of a placed nap.
 - **Log** saves an activity at once, with one tap in a menu. The receipt has
-  Undo and goes away by itself.
+  Undo and goes away by itself. Caffeine with amount opens a time and
+  optional mg field. More groups outdoor daylight, bright light, alcohol
+  and waking during the night. These are editable notes only.
+- **System controls** use a cup, a sleep symbol and a sun to open the
+  caffeine, nap and check-in forms. A control never shows private data or
+  records anything before Save. iOS can require unlocking. The separate
+  Log caffeine Shortcut accepts an optional mg amount and authenticates.
 - **Day log** shows one date, newest first: activities, check-ins, naps and,
   if turned on, workouts from Health. Notes with no time have their own
   section, so they never look like something seen at midnight. Say when some

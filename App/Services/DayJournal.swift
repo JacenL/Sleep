@@ -11,6 +11,7 @@ final class JournalRecord {
     var month: Int
     var day: Int
     var minutes: Int?
+    var caffeineMG: Int?
     var eventRaw: String?
     var time: Date?
 
@@ -127,7 +128,7 @@ struct NapDraft {
 }
 
 enum JournalError: LocalizedError, Equatable {
-    case duration, chooseTime, future, outsideWindow
+    case invalidDose, duration, chooseTime, future, outsideWindow
     /// Recorded sleep that this nap would overlap or join.
     case nearby(DateInterval, SleepSample.Origin)
     /// Health says the user was awake for part of it.
@@ -137,6 +138,7 @@ enum JournalError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
+        case .invalidDose: "Enter a positive whole number in mg or leave the amount blank."
         case .duration: "Choose how long you slept."
         case .chooseTime: "Choose when you woke up."
         case .future: "Choose a time that has already passed."
@@ -230,8 +232,9 @@ extension AppEnvironment {
     /// Activities sit beside the log. They never reach sleep, debt or the forecast. Every save makes a new id, so an
     /// older screen or an Undo can only touch the version it showed.
     @discardableResult
-    func logEvent(_ event: DayEventKind, at time: Date = .now, replacing id: UUID? = nil,
+    func logEvent(_ event: DayEventKind, at time: Date = .now, caffeineMG: Int? = nil, replacing id: UUID? = nil,
                   now: Date = .now, calendar: Calendar = .current) throws -> UUID {
+        if let caffeineMG, event != .caffeine || caffeineMG <= 0 { throw JournalError.invalidDose }
         guard time <= now else { throw JournalError.future }
         let record = UUID()
         try changeJournal { context in
@@ -239,7 +242,9 @@ extension AppEnvironment {
                 guard let old = try records(id).first, case .activity = old.content else { throw JournalError.missing }
                 context.delete(old)
             }
-            context.insert(JournalRecord(id: record, event: event, at: time, calendar: calendar))
+            let note = JournalRecord(id: record, event: event, at: time, calendar: calendar)
+            note.caffeineMG = caffeineMG
+            context.insert(note)
         }
         return record
     }

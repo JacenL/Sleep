@@ -5,10 +5,11 @@ import SwiftUI
 @MainActor @Observable
 final class Journal {
     enum Sheet: Identifiable {
-        case nap(NapDraft), rest, log(Date), day(Date)
+        case nap(NapDraft), rest, caffeine, log(Date), day(Date)
         var id: String {
             switch self {
             case .nap(let draft): "nap-" + draft.id.uuidString
+            case .caffeine: "caffeine"
             case .rest: "rest"
             case .log(let day): "log-\(day.timeIntervalSinceReferenceDate)"
             case .day(let day): "day-\(day.timeIntervalSinceReferenceDate)"
@@ -110,8 +111,14 @@ struct QuickRow: View {
             } label: { word("Nap") }
             divider
             Menu {
-                ForEach(DayEventKind.allCases, id: \.self) { kind in
+                ForEach(DayEventKind.allCases.filter { !DayEventKind.context.contains($0) }, id: \.self) { kind in
                     Button(kind.title, systemImage: kind.symbol) { journal.log(kind) }
+                }
+                Button("Caffeine with amount…", systemImage: "plus.circle") { journal.sheet = .caffeine }
+                Menu("More", systemImage: "ellipsis.circle") {
+                    ForEach(DayEventKind.context, id: \.self) { kind in
+                        Button(kind.title, systemImage: kind.symbol) { journal.log(kind) }
+                    }
                 }
             } label: { word("Log") }
                 .accessibilityLabel("Log activity")
@@ -188,6 +195,8 @@ struct JournalSheets: ViewModifier {
                 Group {
                     switch sheet {
                     case .nap(let draft): NapEditor(draft: draft) { journal.saved($0, given: dashboard.snapshot) }
+                    case .caffeine:
+                        ActivityEditor(draft: .caffeineNow, environment: journal.environment)
                     case .rest: RestEditor()
                     case .log(let day):
                         NavigationStack {

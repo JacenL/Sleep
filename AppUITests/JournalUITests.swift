@@ -40,6 +40,24 @@ final class JournalUITests: XCTestCase {
     }
 
     @MainActor
+    func testCaffeineAmount() {
+        let app = launch("empty")
+        tap(app.buttons["Log activity"], app)
+        tap(app.buttons["Caffeine with amount…"], app)
+        let field = app.textFields.firstMatch
+        tap(field, app)
+        field.typeText("97")
+        shot(app, "caffeine-empty")
+        app.buttons["Save"].tap()
+        tap(app.buttons["Day log"], app)
+        let row = containing("97 mg", app)
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertEqual(field.value as? String, "97")
+    }
+
+    @MainActor
     func testANapBecomesSleepOnceItHasATime() {
         let app = launch("regular")
         openNapForm(app)

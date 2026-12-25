@@ -179,8 +179,13 @@ struct RootView: View {
     @State private var selection = Screen.first
     @State private var dashboard = Dashboard()
     @State private var route = CheckInRoute.shared
+    @State private var quickEntry = QuickEntry.shared
     @State private var showCheckIn = false
     @Environment(\.scenePhase) private var phase
+
+    private var canOpenQuickEntry: Bool {
+        quickEntry.pending != nil && !dashboard.showSetup && !showCheckIn && dashboard.journal.sheet == nil
+    }
 
     var body: some View {
         TabView(selection: $selection) {
@@ -212,6 +217,16 @@ struct RootView: View {
                             Button("Done") { showCheckIn = false }
                         }
                     }
+            }
+        }
+        // Leave any in-progress edit intact. A queued control opens when its sheet closes.
+        .onChange(of: canOpenQuickEntry, initial: true) { _, ready in
+            guard ready, let form = quickEntry.pending else { return }
+            quickEntry.pending = nil
+            switch form {
+            case .rating: showCheckIn = true
+            case .nap: dashboard.journal.sheet = .nap(NapDraft(now: .shownNow))
+            case .caffeine: dashboard.journal.sheet = .caffeine
             }
         }
         // The prompt can be tapped while the app is closed, so check on appearing as well.

@@ -4,8 +4,16 @@ import Foundation
 enum DayEventKind: String, AppEnum, CaseIterable {
     case meal, lightMeal, usualMeal, largeMeal, caffeine, exercise
 
+    case daylight, brightLight, alcohol, awake
+
+    static let context: [Self] = [.daylight, .brightLight, .alcohol, .awake]
+
     var title: String {
         switch self {
+        case .daylight: "Outdoor daylight"
+        case .brightLight: "Bright light"
+        case .alcohol: "Alcohol"
+        case .awake: "Awake during the night"
         case .meal: "Meal"
         case .lightMeal: "Light meal"
         case .usualMeal: "Usual meal"
@@ -17,6 +25,10 @@ enum DayEventKind: String, AppEnum, CaseIterable {
 
     var symbol: String {
         switch self {
+        case .daylight: "sun.max"
+        case .brightLight: "lightbulb"
+        case .alcohol: "wineglass"
+        case .awake: "moon.stars"
         case .caffeine: "cup.and.saucer"
         case .exercise: "figure.run"
         default: "fork.knife"
@@ -26,13 +38,27 @@ enum DayEventKind: String, AppEnum, CaseIterable {
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Activity"
     static let caseDisplayRepresentations: [Self: DisplayRepresentation] = [
         .meal: "Meal", .lightMeal: "Light meal", .usualMeal: "Usual meal",
-        .largeMeal: "Large meal", .caffeine: "Caffeine", .exercise: "Exercise"
+        .largeMeal: "Large meal", .caffeine: "Caffeine", .exercise: "Exercise",
+        .daylight: "Outdoor daylight", .brightLight: "Bright light", .alcohol: "Alcohol", .awake: "Awake during the night"
     ]
+}
+
+struct LogCaffeineIntent: AppIntent {
+    static let title: LocalizedStringResource = "Log caffeine"
+    static let description = IntentDescription("Save caffeine now with an optional amount in milligrams.")
+    static var authenticationPolicy: IntentAuthenticationPolicy { .requiresLocalDeviceAuthentication }
+    @Parameter(title: "Caffeine (mg)") var milligrams: Int?
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        try AppEnvironment.shared.logEvent(.caffeine, caffeineMG: milligrams)
+        return .result(dialog: "Saved in Day log.")
+    }
 }
 
 struct LogDayEventIntent: AppIntent {
     static let title: LocalizedStringResource = "Log activity"
-    static let description = IntentDescription("Add a meal, caffeine or exercise to Day log now.")
+    static let description = IntentDescription("Add an activity or a note about light, alcohol or waking to Day log now.")
     static var authenticationPolicy: IntentAuthenticationPolicy { .requiresLocalDeviceAuthentication }
     @Parameter(title: "Activity") var event: DayEventKind
 

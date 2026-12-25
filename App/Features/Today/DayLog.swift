@@ -89,8 +89,8 @@ struct DayLog: View {
 
     @ViewBuilder private func entry(_ row: DayLogModel.Row) -> some View {
         switch row.kind {
-        case .activity(let id, let kind):
-            Button { activity = ActivityDraft(editing: id, kind: kind, time: row.time) } label: { DayRow(row: row) }
+        case .activity(let id, let kind, let dose):
+            Button { activity = ActivityDraft(editing: id, kind: kind, time: row.time, dose: dose) } label: { DayRow(row: row) }
                 .foregroundStyle(.primary).accessibilityHint("Edit or delete")
         case .nap:
             NavigationLink {
@@ -209,6 +209,15 @@ struct ActivityDraft: Identifiable {
     let id = UUID()
     var record: UUID?
     var kind = DayEventKind.meal
+    static var caffeineNow: Self {
+        let now = Date.shownNow
+        var draft = Self(day: now, now: now)
+        draft.kind = .caffeine
+        return draft
+    }
+    var amount = ""
+    var dose: Int? { kind == .caffeine ? Int(amount) : nil }
+    var hasInvalidDose: Bool { kind == .caffeine && !amount.isEmpty && (dose ?? 0) <= 0 }
     /// Nil until chosen, for a day whose time the app can't know.
     var time: Date?
     let suggestion: Date
@@ -222,7 +231,8 @@ struct ActivityDraft: Identifiable {
         }
     }
 
-    init(editing record: UUID, kind: DayEventKind, time: Date) {
+    init(editing record: UUID, kind: DayEventKind, time: Date, dose: Int? = nil) {
+        amount = dose.map(String.init) ?? ""
         self.record = record
         self.kind = kind
         self.time = time
@@ -230,7 +240,7 @@ struct ActivityDraft: Identifiable {
     }
 }
 
-private struct ActivityEditor: View {
+struct ActivityEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State var draft: ActivityDraft
     let environment: AppEnvironment
@@ -246,9 +256,25 @@ private struct ActivityEditor: View {
                             Text(kind.title).tag(kind)
                         }
                     }
+                    if draft.kind == .caffeine {
+                        HStack {
+                            TextField("Amount (optional)", text: $draft.amount)
+                                .keyboardType(.numberPad)
+                                .accessibilityLabel("Caffeine in milligrams, optional")
+                            Text("mg").foregroundStyle(Palette.secondaryText)
+                        }
+                        if draft.hasInvalidDose { Text(JournalError.invalidDose.localizedDescription) }
+                    }
                     ChosenTimePicker(title: "When", choice: $draft.time, suggestion: draft.suggestion)
                 } footer: { ListCaption {
-                    Text(draft.time == nil ? "Choose the time to save this." : "Meal size is relative to your usual meal. Choose Meal to skip the size.")
+                    if draft.time == nil { Text("Choose the time to save this.") }
+                    if draft.kind == .caffeine {
+                        Text("Use the label if you know the amount. Leave it blank if unsure. Caffeine stays in Day log and doesn’t change your forecast.")
+                    } else if DayEventKind.context.contains(draft.kind) {
+                        Text("This records a moment in Day log. It doesn’t change your sleep or forecast.")
+                    } else if draft.kind != .exercise {
+                        Text("Meal size is relative to your usual meal. Choose Meal to skip the size.")
+                    }
                 } }
                 if let id = draft.record {
                     Button("Delete activity", role: .destructive) { deleting = true }
@@ -263,8 +289,8 @@ private struct ActivityEditor: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        if let time = draft.time { perform { try environment.logEvent(draft.kind, at: time, replacing: draft.record, now: .shownNow) } }
-                    }.disabled(draft.time == nil)
+                        if let time = draft.time { perform { try environment.logEvent(draft.kind, at: time, caffeineMG: draft.dose, replacing: draft.record, now: .shownNow) } }
+                    }.disabled(draft.time == nil || draft.hasInvalidDose)
                 }
             }
             .alert("Couldn’t save", isPresented: .constant(problem != nil)) {

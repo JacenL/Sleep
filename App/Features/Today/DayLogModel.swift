@@ -9,7 +9,7 @@ import SwiftData
 final class DayLogModel {
     struct Row: Identifiable, Equatable {
         enum Kind: Equatable {
-            case activity(UUID, DayEventKind)
+            case activity(UUID, DayEventKind, Int?)
             case nap, checkIn, workout
         }
         let id: String
@@ -129,7 +129,9 @@ final class DayLogModel {
         }))
         activities = timed.compactMap { record in
             guard case .activity(let kind, let time) = record.content else { return nil }
-            return Row(id: "activity-" + record.id.uuidString, kind: .activity(record.id, kind), time: time, title: kind.title, symbol: kind.symbol)
+            return Row(id: "activity-" + record.id.uuidString, kind: .activity(record.id, kind, record.caffeineMG),
+                       time: time, title: kind.title, symbol: kind.symbol,
+                       detail: record.caffeineMG.map { "\($0) mg" })
         }
         ratings = checks.map { check in
             Row(id: "rating-\(check.recordedAt.timeIntervalSinceReferenceDate)", kind: .checkIn, time: check.recordedAt,

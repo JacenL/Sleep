@@ -103,9 +103,9 @@ extension AppEnvironment {
             case .activity(let kind, let time): [key(time, calendar), kind.rawValue, "", stamp(time, local)]
             case nil: [stored, "unreadable", "", ""]
             }
-            return (row, note.time ?? .distantFuture, note.id.uuidString)
+            return (row + [note.caffeineMG.map(String.init) ?? ""], note.time ?? .distantFuture, note.id.uuidString)
         }
-        let journal = ExportFile(name: "day-log.csv", header: ["date", "kind", "minutes_asleep", "time"],
+        let journal = ExportFile(name: "day-log.csv", header: ["date", "kind", "minutes_asleep", "time", "caffeine_mg"],
                                  rows: notes.sorted { ($0.0[0], $0.1, $0.2) < ($1.0[0], $1.1, $1.2) }.map(\.0))
         // At most one rest is kept, so a file for it appears only while there is one.
         let rests = try context.fetch(FetchDescriptor<RestSession>()).map(\.value).map { rest in

@@ -14,6 +14,48 @@ struct DayJournalTests {
         try env.container.mainContext.fetch(FetchDescriptor<JournalRecord>())
     }
 
+    @Test func quickFormsOpenWithoutWritingAnything() async throws {
+        defer { QuickEntry.shared.pending = nil }
+        _ = try await OpenCaffeineForm().perform()
+        #expect(QuickEntry.shared.pending == .caffeine)
+        _ = try await OpenNapForm().perform()
+        #expect(QuickEntry.shared.pending == .nap)
+        _ = try await OpenRatingForm().perform()
+        #expect(QuickEntry.shared.pending == .rating)
+    }
+
+    @Test func contextNotesStayEditable() throws {
+        for kind in DayEventKind.context {
+            let id = try env.logEvent(kind, at: wake, now: wake)
+            #expect(try notes().first?.content == .activity(kind, at: wake))
+            try env.deleteNote(id)
+        }
+        #expect(try notes().isEmpty)
+    }
+
+    @Test func caffeineDoseIsOptionalEditableAndExported() throws {
+        let id = try env.logEvent(.caffeine, at: wake, now: wake)
+        #expect(try notes().first?.caffeineMG == nil)
+        let edited = try env.logEvent(.caffeine, at: wake, caffeineMG: 97, replacing: id, now: wake)
+        #expect(try notes().first?.caffeineMG == 97)
+        #expect(try env.exportFiles().first { $0.name == "day-log.csv" }?.table.last?.last == "97")
+        for bad in [0, -1] {
+            #expect(throws: JournalError.invalidDose) {
+                try env.logEvent(.caffeine, at: wake, caffeineMG: bad, replacing: edited, now: wake)
+            }
+        }
+        #expect(throws: JournalError.invalidDose) {
+            try env.logEvent(.meal, at: wake, caffeineMG: 97, replacing: edited, now: wake)
+        }
+        var draft = ActivityDraft(editing: edited, kind: .caffeine, time: wake, dose: 97)
+        #expect(draft.dose == 97)
+        draft.kind = .meal
+        #expect(draft.dose == nil)
+        try env.logEvent(.meal, at: wake, replacing: edited, now: wake)
+        #expect(try notes().count == 1)
+        #expect(try notes().first?.caffeineMG == nil)
+    }
+
     @Test func lengthOnlyStaysOutOfTheLedgerUntilPlaced() async throws {
         let bed = wake.addingTimeInterval(-15 * 3600)
         try env.manual.add(start: bed, end: bed.addingTimeInterval(7 * 3600))
@@ -99,7 +141,9 @@ extension DayJournalTests {
         try env.logEvent(.caffeine, at: wake, now: wake)
         let file = try #require(try env.exportFiles().last)
         #expect(file.rows == 2)
-        #expect(file.table.allSatisfy { $0.count == 4 })
+        #expect(file.table.allSatisfy { $0.count == 5 })
+        #expect(file.table.first?.last == "caffeine_mg")
+        #expect(file.table.dropFirst().allSatisfy { $0.last == "" })
         #expect(try env.manual.entries().isEmpty)
         try await env.eraseAll()
         #expect(try notes().isEmpty)
