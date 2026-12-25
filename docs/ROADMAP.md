@@ -6,12 +6,12 @@
 
 | | |
 | --- | --- |
-| Code | `main` has everything, Codex's work of December 25 included, and is pushed. The local `m2-data-layer` is at the same commit. Its copy on GitHub is older, at `b6d9470`. Start new work from `main` |
-| Tests | All pass, December 25: 221 science, 224 app and 44 UI tests, on iPhone 17e and iPhone 17 Pro Max simulators with iOS 26.5. The app builds. Nothing is known to fail |
-| iPhone | Runs `1d0c5ca`, installed on December 25 at 1:57 AM. That is everything on `main`: only docs have changed since |
+| Code | Start from pushed main. 9e49b2e includes the energy estimates, reminder fixes and Today wake control. Local m2-data-layer remains at dae1b9f in its own worktree. |
+| Tests | 226 science and 235 app tests passed. Five reminder UI tests passed on iPhone Air with actual notification delivery for both types. Five energy and journal UI flows passed during development. The entire UI suite was not rerun. |
+| iPhone | Installed 1.0.1 build 2 (9e49b2e) on December 25. Verified the signed app and controls, migration on a disposable Air, identical sleep rows after install and the new optional field on device after first open. |
 | Next step | Item 1 below, as new nights come in |
 | Dates | **January 1, 1:56 AM Eastern**: the free signing of the app and its controls runs out. Renewing needs the owner's yes: CLAUDE.md, "On the owner's iPhone" |
-| Other folders | Codex works in `sleep-codex-clock`, now on `codex/logging-ui`, which is fully in `main`. `sleep-claude` is clean and at `b6d9470`, so merge `main` into it first. `sleep-codex` holds uncommitted first drafts of the nap and McCauley work. Newer versions of both are here, so don't merge them. Don't delete them without the owner's yes |
+| Other folders | Codex works in `sleep-codex-clock`, on `main` for this release. `sleep-claude` is clean and at `b6d9470`, so merge `main` into it first. `sleep-codex` holds uncommitted first drafts of the nap and McCauley work. Newer versions of both are here, so don't merge them. Don't delete them without the owner's yes |
 
 ### What comes next
 
@@ -19,9 +19,9 @@
    ("What changed on December 25" below). It was found on the nights it repairs, so that
    isn't a test of it. Compare fresh nights with what the owner remembers, and count false
    zeros, missed wakings and wrong ends separately. Nights already settled stay as saved.
-2. **Try these on the phone.** Whether check-in prompts arrive: the owner said on December
-   22 that notifications are allowed, and none has been seen to arrive. The three controls
-   from the Lock Screen, also while another form is open in the app. The wake alarm.
+2. **Check delivery on device.** Settings → Reminders shows only requests
+   returned by iOS and offers a test check-in. An open bedtime pauses the queue.
+   Also test Lock Screen controls while editing and the wake alarm.
 3. **Read the two timing predictions** after about a fortnight of ratings. Check-in history
    compares them on the same pairs. Ratings from before December 25 stay as saved and don't
    count here. Judge on later days before proposing a switch (SCIENCE.md 8.2).
@@ -52,6 +52,32 @@ Don't act on these without an answer.
   through iCloud. It would break the rule that everything stays on the phone.
   It was offered and not answered, so it is not built.
 - Which alertness model to use in the long run (M2b below).
+
+### December 25 energy and reminder release
+
+- Approved estimates in SCIENCE.md 4.W are independently switchable in
+  Today → Forecast inputs. Timed sleep and known caffeine amounts matter.
+  Meals and other events are context. Personal benefit is still unproven.
+- Check-ins freeze a sleep-only comparator. Older rows stay untouched.
+  Only pairs that disagree in direction contribute to that comparison.
+  Journal edits change the context displayed between ratings.
+- Exclude future-ending samples before merging history. Refresh on setting
+  and dose changes. Keep stale ratings unpaired.
+- Apply the selected energy and wind-down reminders once on upgrade.
+  Preserve subsequent edits. Read the queue back after scheduling, show
+  iOS delivery restrictions, and request earlier background refresh
+  while a bedtime is open. Background execution is discretionary.
+- The simulator confirmed check-in and general reminder foreground callbacks
+  and banners. The physical device confirmed permission, both kinds queued
+  after waking and the foreground callback for a real test check-in. A
+  callback does not establish banner visibility. Focus can silence the alert.
+  Today now offers an optional wake action and an earlier wake time picker.
+  No claims about delivery through Focus or while locked.
+- The app and controls use matching build settings for both version
+  strings. Keep them in sync in project.yml. The primary catalog is
+  KnitIcon. The 1.0.1 release and simulator banner were visually checked.
+  No uninstall on the phone. The final backup pair is under
+  `private-sleep/phone/wake-{before,after}-25dec`.
 
 ### What changed on December 25
 
@@ -138,7 +164,7 @@ On December 25 the December 24 code went on first, then an export build for the 
 history, then `7948f1b`, then `1d0c5ca` with new signing. The database was copied before
 and after each. All 13 sleep entries kept the same times, and the last install changed no
 row count. The new fields are in the phone's database, so the upgrade has run there. The
-newest backup is `private-sleep/phone/after-1d0c5ca`.
+backups for 702bac7 are under `private-sleep/phone/energy-*`.
 [PROGRESS.md](PROGRESS.md) says what the December 22 build brought and how it was
 checked.
 
