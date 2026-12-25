@@ -34,14 +34,22 @@ tinted squares, dotted kicker labels. None of those may come back.
 Everything follows from it, and it tells measured from predicted at a glance.
 
 - **Stitches** (`Knit.swift`) are sleep. A night is a band or a bar of stocking
-  stitch in wool blue. An estimate has flecks of undyed ground. A planned night
+  stitch in wool blue. An estimate has flecks of a paler yarn. A planned night
   is the empty outline of the stitches it would add.
 - **The thread** is the prediction, always marigold (rust in light mode), and
   used for nothing else. `YarnDay` hangs it down the page from the end of last
   night's knitting to the start of tonight's. Time runs down, predicted alertness
   runs across. What has passed is plied yarn, what is ahead is a running stitch
-  in the same colour, and a ball of yarn marks now. The ball gets smaller as the
+  in the same colour, and a ball of yarn marks now, with "Now" and its level written
+  beside it. The ends that join it to the two nights predict nothing, so they are one thin
+  strand. The ball gets smaller as the
   day is used up.
+- **Readable before it is wool.** (2026-12-25.) The owner likes the theme and found parts
+  of it hard to read or crowded. A drawing has to answer its question at a glance to someone who
+  doesn't know the idea behind it: name both ends of a scale where the scale starts, label
+  now, put dates or hours beside rows, and give a chart a scale. The smaller the stitch, the
+  flatter its shading (`Wool.course`, `relief`). Leave room between one subject and the next. When the
+  material and the reading disagree, the reading wins.
 - **Wool and wood have weight; the page doesn't.** (2026-12-24.) Stitches, plied
   yarn, the ball, needles and the cat are lit from above with a soft shadow, so they
   look like things lying on the page (`Wool.swift`). Shading may only describe a
@@ -174,10 +182,13 @@ Top to bottom:
    button as needed. While a bedtime is open, show **I'm awake** and **Undo**
    together, even without a forecast. Explain the reminder pause and let the
    user log waking now or pick the actual earlier date and time.
-3. **Last night**, a knitted band across the page, which opens the night for
-   editing. If the night is unknown it says the usual one is assumed. It never asks
+3. **Last night**, its duration and times over a knitted band across the page, which opens
+   the night for editing. Until movement confirms the waking it is headed "Last night so far"
+   (SCIENCE.md 3.1). If the night is unknown it says the usual one is assumed. It never asks
    a question.
-4. **The day** (`YarnDay`). Each event is written at its own time in the left
+4. **The day** (`YarnDay`). A line above it says what moving across means, from "Lower" to
+   "Rested peak". The clock starts at waking, and each hour shown is ruled across to
+   the yarn. Each event is written at its own time in the left
    column, with a fine line to its knot on the thread. Labels move down only as far
    as they must to clear each other. Tapping one opens a short explanation with its
    source. The clock is marked every three hours where no event is near. Only the
@@ -213,7 +224,7 @@ sleep anywhere in the app.
      estimated time asleep reach the target, with the recorded duration beneath.
      Go back through any past month. Month and Timeline round to the same nearest
      minute. No data is an empty outline.
-   - **Blanket**: every night as one knitted row, newest at the top, for up
+   - **Blanket**: every night as one knitted row on a plain ground, with dates down the side, newest at the top, for up
      to a year. The shape is when, the yarn is how long (SCIENCE.md section
      8). Missing nights stay as plain knitting. Tap a row to name the night
      and open it, or hold and slide to read along the rows, with the row under the
@@ -294,7 +305,8 @@ Nothing here is ever asked for. Someone who never opens it loses nothing.
 - Regularity index with a one-sentence explanation, on a tailor's tape
   from 0 to 100 with no zones, because no cutoff is established.
 - Average night by day of the week, once every weekday has two nights.
-- Sleep debt over time (line), with nightly surplus/deficit bars beneath.
+- Sleep debt over time (line), with nightly surplus/deficit bars beneath. Both have a scale in
+  hours.
 - **Repeated short nights**: how many more slow reactions a second model predicts
   than after eight hours a night, as a whole number, with a 14-day line above
   a dashed "8 h a night". "About the same" when it rounds to zero. The caption
