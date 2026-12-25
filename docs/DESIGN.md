@@ -184,7 +184,8 @@ Top to bottom:
    list of the same events.
 5. **Tonight**, an empty band on the same clock as last night's, so the two can be
    compared by eye. It opens the sleep plan. The thread runs into it.
-6. **Forecast inputs** and the method.
+6. **Forecast inputs** and the method. A disclosure explains which entries
+   change predicted energy and which stay in Day log for comparison.
 
 The zones shown are exactly those the chosen model emits (SCIENCE.md
 section 7). If the model produces only a daily peak and a wind-down, the
@@ -245,21 +246,27 @@ detection is always "detected from phone motion", never "you slept" or
 Nothing here is ever asked for. Someone who never opens it loses nothing.
 
 - **Log a nap** asks for the length first, with nothing selected. The four
-  lengths offered save scrolling and are not recommendations. "Length only" is
+  lengths offered save scrolling and are not recommendations. Custom duration
+  opens the same hours and minutes wheels as Start a nap. Show the current
+  total, require a positive duration below three hours, and leave the old
+  value alone on Cancel or dismissal. "Length only" is
   the default and keeps a note with a date and no time. "Just woke" uses the
   moment the form opened. "Pick time" counts only once a time is picked. Show
   the resulting start and end before saving. If the nap can't be placed, give
   the reason in the form, with Keep length only and a link to that day. The
   receipt's View opens the note in Day log, or the day of a placed nap.
 - **Log** saves an activity at once, with one tap in a menu. The receipt has
-  Undo and goes away by itself. Caffeine with amount opens a time and
+  Edit for correcting the time, type or amount, and Undo. Both disappear
+  with the receipt. Group caffeine and meal choices in the quick menu. Caffeine with amount opens a time and
   optional mg field. More groups outdoor daylight, bright light, alcohol
   and waking during the night. These are editable notes only.
 - **System controls** use a cup, a sleep symbol and a sun to open the
   caffeine, nap and check-in forms. A control never shows private data or
   records anything before Save. iOS can require unlocking. The separate
   Log caffeine Shortcut accepts an optional mg amount and authenticates.
-- **Day log** shows one date, newest first: activities, check-ins, naps and,
+- **Day log** offers Nap, Caffeine, Meal, Exercise and More directly from
+  the add menu. For a past day the suggested time requires explicit choice.
+  The log shows one date, newest first: activities, check-ins, naps and,
   if turned on, workouts from Health. Notes with no time have their own
   section, so they never look like something seen at midnight. Say when some
   sleep couldn't be read. The link to check in shows on today only. A check-in
@@ -350,6 +357,11 @@ way to fix each), **Going to sleep**, **You** (target, time to fall asleep,
 Personalize sleep), **Reminders** with the choice of cat, **Your data** (Sleep
 history, Sleep log, Export or delete data) and **How it works**. Each section has
 one short footer at most.
+
+Settings and setup share the same duration wheels. Nightly target uses
+15-minute increments from 6 to 10 hours. Time to fall asleep has one
+minutes wheel from 0 through 60 in five-minute steps. Changes take effect
+on Done in Settings and on saving the full setup in onboarding.
 
 **Sleep log** lists hand entries and every day as stored, with add, edit and
 "No sleep last night". It is for checking records. Sleep history is for
