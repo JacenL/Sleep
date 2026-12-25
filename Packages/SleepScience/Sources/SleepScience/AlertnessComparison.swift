@@ -5,12 +5,14 @@ import Foundation
 public struct AlertnessReading: Sendable, Equatable {
     public let wakingDay: Date
     public let predicted: Double
+    public let midpointPrediction: Double?
     public let clockOnly: Double
     public let restedFraction: Double
     public let limitedHistory: Bool
 
     public init(wakingDay: Date, predicted: Double, clockOnly: Double, restedFraction: Double,
-                limitedHistory: Bool) {
+                limitedHistory: Bool, midpointPrediction: Double? = nil) {
+        self.midpointPrediction = midpointPrediction
         self.wakingDay = wakingDay
         self.predicted = predicted
         self.clockOnly = clockOnly
@@ -34,8 +36,17 @@ extension DayForecast {
         let fraction = RestedPeak.percent(sample.alertness, referencePeak: referencePeak)
         guard sample.alertness.isFinite, clock.isFinite, fraction.isFinite else { return nil }
         let limited = filledNightCount > 0 || confidence == .low || sample.confidence == .low
+        // Freeze the alternative now. A later edit must never change either prediction.
+        var midpoint: Double?
+        if circadianType != nil, !schedule.isDefault {
+            var alternative = input
+            alternative.acrophaseHours = schedule.acrophaseHours()
+            let other = ThreeProcessModel(parameters: .published)
+                .predict(alternative, from: instant, to: instant, step: DisplayConventions.sampleInterval).first
+            if let other, !other.isAsleep, other.alertness.isFinite { midpoint = other.alertness }
+        }
         return AlertnessReading(wakingDay: day, predicted: sample.alertness, clockOnly: clock,
-                                restedFraction: fraction, limitedHistory: limited)
+                                restedFraction: fraction, limitedHistory: limited, midpointPrediction: midpoint)
     }
 }
 
@@ -74,6 +85,12 @@ public struct AlertnessComparison: Sendable {
         }
     }
 
+    public private(set) var ratedType = Counts()
+    public private(set) var midpoint = Counts()
+    public private(set) var pairedClockDays = 0
+    public private(set) var pairedClockLimited = 0
+    public var pairedClocks: Int { midpoint.matched + midpoint.reversed + midpoint.tied }
+
     public private(set) var forecast = Counts()
     public private(set) var clock = Counts()
     public private(set) var missing = 0
@@ -87,6 +104,7 @@ public struct AlertnessComparison: Sendable {
     public init(_ observations: [Observation]) {
         var last: Observation?
         var dates = Set<Date>()
+        var pairedDays = Set<Date>()
         for current in observations.sorted(by: { $0.date < $1.date }) {
             guard let b = current.reading, b.predicted.isFinite, b.clockOnly.isFinite,
                   SleepinessScale.range.contains(current.rating) else {
@@ -113,11 +131,19 @@ public struct AlertnessComparison: Sendable {
             last = current
             guard current.rating != previous.rating else { sameRating += 1; continue }
             let sleepier = current.rating > previous.rating
+            if let first = a.midpointPrediction, let second = b.midpointPrediction,
+               first.isFinite, second.isFinite {
+                ratedType.add(first: a.predicted, second: b.predicted, feltSleepier: sleepier)
+                midpoint.add(first: first, second: second, feltSleepier: sleepier)
+                pairedDays.insert(b.wakingDay)
+                if a.limitedHistory || b.limitedHistory { pairedClockLimited += 1 }
+            }
             forecast.add(first: a.predicted, second: b.predicted, feltSleepier: sleepier)
             clock.add(first: a.clockOnly, second: b.clockOnly, feltSleepier: sleepier)
             if a.limitedHistory || b.limitedHistory { limitedPairs += 1 }
             dates.insert(b.wakingDay)
         }
+        pairedClockDays = pairedDays.count
         daysCompared = dates.count
     }
 }

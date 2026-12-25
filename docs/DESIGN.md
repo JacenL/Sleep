@@ -306,6 +306,9 @@ A missing forecast leaves a usable journal entry.
 History compares directions of change against the same clock-only
 baseline for the same pairs. Show ties and missing inputs. Keep the
 limitations and sources accessible from the form and report.
+A second comparison uses only pairs with both the morning/evening and
+sleep-midpoint predictions. Show how many pairs, days and limited-history
+pairs contributed. Neither forecast is declared the winner.
 
 **Prompts (December 22).** The app may ask for a rating a few times a day,
 switched on in Settings, Reminders. Tapping the notification opens the form

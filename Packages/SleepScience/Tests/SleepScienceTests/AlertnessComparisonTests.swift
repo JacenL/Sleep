@@ -7,10 +7,10 @@ struct AlertnessComparisonTests {
     private typealias Observation = AlertnessComparison.Observation
 
     private func report(_ minute: Int, rating: Int, raw: Double, baseline: Double, limited: Bool = false,
-                        day: Int = 1, zone: String = "America/New_York", version: String = "v1") -> Observation {
+                        midpoint: Double? = nil, day: Int = 1, zone: String = "America/New_York", version: String = "v1") -> Observation {
         let date = clock.date(2026, 4, 1, 8).addingTimeInterval(Double(minute * 60))
         let reading = AlertnessReading(wakingDay: clock.day(2026, 4, day), predicted: raw, clockOnly: baseline,
-                                       restedFraction: 1, limitedHistory: limited)
+                                       restedFraction: 1, limitedHistory: limited, midpointPrediction: midpoint)
         return Observation(date: date, zone: zone, version: version, rating: rating, reading: reading)
     }
 
@@ -96,5 +96,37 @@ struct AlertnessComparisonTests {
         let end = forecaster.forecast(episodes: episodes + [nap], for: instant, now: nap.end)
         #expect(end.nowPercent != nil)
         #expect(end.nowPercent == end.checkInReading(at: nap.end, calendar: clock.calendar)?.restedFraction)
+    }
+
+    @Test func midpointMatchesIndependentForecastAndNeedsBothSources() throws {
+        let instant = clock.date(2026, 4, 17, 15)
+        let episodes = clock.nightlyEpisodes(firstWakeDay: clock.day(2026, 4, 1), nights: 17, hours: 8, skipping: [10])
+        func reading(_ type: IngreCircadianType?, _ history: [SleepEpisode]) -> AlertnessReading? {
+            EnergyForecaster(circadianType: type, calendar: clock.calendar, estimates: .live)
+                .forecast(episodes: history, for: instant).checkInReading(at: instant, calendar: clock.calendar)
+        }
+        let rated = try #require(reading(.evening, episodes))
+        let observed = try #require(reading(nil, episodes))
+        #expect(rated.midpointPrediction == observed.predicted)
+        #expect(rated.predicted != observed.predicted)
+        #expect(observed.midpointPrediction == nil)
+        #expect(reading(.evening, [])?.midpointPrediction == nil)
+    }
+
+    @Test func compareOnlyIdenticalEligiblePairs() {
+        let result = AlertnessComparison([
+            report(0, rating: 2, raw: 8, baseline: 1, midpoint: 6),
+            report(5, rating: 3, raw: 7, baseline: 1),
+            report(10, rating: 4, raw: 6, baseline: 1, midpoint: 7),
+            report(15, rating: 5, raw: 5, baseline: 1, limited: true, midpoint: 8),
+            report(20, rating: 6, raw: 5, baseline: 1, midpoint: 7),
+            report(25, rating: 7, raw: 4, baseline: 1, midpoint: 6, version: "other")
+        ])
+        #expect(result.pairs == 4)
+        #expect(result.pairedClocks == 2)
+        #expect(result.pairedClockDays == 1)
+        #expect(result.pairedClockLimited == 2)
+        #expect(result.ratedType.matched == 1 && result.ratedType.tied == 1)
+        #expect(result.midpoint.reversed == 1 && result.midpoint.matched == 1)
     }
 }

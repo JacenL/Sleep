@@ -1444,6 +1444,19 @@ a logged sleep interval, an open bedtime or a time outside the modeled
 waking day leaves the rating without a prediction. Never backfill the
 prediction.
 
+**Paired timing comparison (December 25).** If a morning/evening answer
+and a non-default sleep schedule both exist, save one further raw prediction
+at submission. Use the same estimated sleep history and instant with the
+published three-process parameters and the existing midpoint phase. The
+other prediction is the rated-type forecast already saved. Compare each
+on the identical subset of eligible pairs with both readings at both ends.
+Show ties, number of waking days and pairs with limited history. Missing
+alternative values exclude adjacent pairs from this comparison. Never
+reconstruct them. The separate clock-only comparison keeps all its pairs.
+The models also differ in their waveform. Directional matches describe
+subjective changes at sampled times and cannot establish melatonin phase,
+a personal peak time or causation. No automatic switch follows.
+
 Compare successive eligible ratings in chronological order within one
 waking date, zone, model version, target and fall-asleep allowance.
 A change to either setting starts a new sequence. An unpaired entry breaks the

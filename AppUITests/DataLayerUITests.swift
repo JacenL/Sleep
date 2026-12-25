@@ -501,16 +501,21 @@ extension DataLayerUITests {
             app.buttons["Check-in history"].tap()
             XCTAssertTrue(app.navigationBars["Check-in history"].waitForExistence(timeout: 5))
             let first = app.descendants(matching: .any)["saved-alertness"].firstMatch
-            XCTAssertTrue(first.waitForExistence(timeout: 5))
+            if history == "regular" {
+                for name in ["Time of day alone", "Usual sleep midpoint"] {
+                    let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
+                    XCTAssertTrue(row.waitForExistence(timeout: 5), name)
+                }
+            }
             keepScreenshot(app, named: "ratings-report-" + history)
+            if !first.exists { app.swipeUp() }
+            XCTAssertTrue(first.waitForExistence(timeout: 5))
             if history == "empty" {
                 XCTAssertTrue(app.staticTexts["No waking forecast available"].exists || first.label.contains("No waking forecast available"))
                 first.swipeLeft()
                 app.buttons["Delete"].firstMatch.tap()
                 app.buttons["Delete check-in"].tap()
                 XCTAssertTrue(app.staticTexts["No check-ins yet"].waitForExistence(timeout: 5))
-            } else {
-                XCTAssertTrue(app.staticTexts["Time of day alone"].exists)
             }
             app.terminate()
         }

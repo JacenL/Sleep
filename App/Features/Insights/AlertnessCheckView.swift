@@ -212,6 +212,16 @@ private struct ComparisonSection: View {
             if summary.overlapping > 0 { Text("Overlapping check-ins skipped · \(summary.overlapping)") }
             if summary.sameRating > 0 { Text("Unchanged ratings skipped · \(summary.sameRating)") }
             if summary.settingsChanges > 0 { Text("Skipped after a settings change · \(summary.settingsChanges)") }
+            if summary.pairedClocks > 0 {
+                Text("Which timing fit your ratings?").font(.headline)
+                Text("\(summary.pairedClocks) pairs across \(summary.pairedClockDays) waking days · \(summary.pairedClockLimited) with limited history")
+                outcome("Morning or evening answer", summary.ratedType)
+                outcome("Usual sleep midpoint", summary.midpoint)
+                Text("Both forecasts use the same sleep history. These counts describe changes in how you felt. They can’t measure your body clock.")
+                    .font(.subheadline).foregroundStyle(Palette.secondaryText)
+            } else {
+                Text("To compare timing, we need your morning or evening answer, recorded nights and a change in ratings with both predictions saved.")
+            }
             DisclosureGroup("How we compare") {
                 Text("We compare changes between consecutive ratings. If you felt sleepier, a lower alertness prediction counts as a match. Both estimates use the same pairs and unrounded values.")
                 Text("The clock estimate uses a fixed daily rhythm without your sleep history. We compare only within the same waking day, time zone, model version, nightly target and fall-asleep allowance. A missing forecast breaks the sequence.")

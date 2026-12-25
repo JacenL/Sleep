@@ -15,6 +15,7 @@ final class AlertnessCheck {
     var allowanceMinutes: Int?
     var wakingDay: Date?
     var rawAlertness: Double?
+    var midpointPrediction: Double?
     var clockOnly: Double?
     var restedFraction: Double?
     var limitedHistory: Bool
@@ -33,6 +34,7 @@ final class AlertnessCheck {
         allowanceMinutes = reading == nil ? nil : plan?.allowanceMinutes
         wakingDay = reading?.wakingDay
         rawAlertness = reading?.predicted
+        midpointPrediction = reading?.midpointPrediction
         clockOnly = reading?.clockOnly
         restedFraction = reading?.restedFraction
         limitedHistory = reading?.limitedHistory ?? false
@@ -42,7 +44,7 @@ final class AlertnessCheck {
         var reading: AlertnessReading?
         if let wakingDay, let rawAlertness, let clockOnly, let restedFraction {
             reading = AlertnessReading(wakingDay: wakingDay, predicted: rawAlertness, clockOnly: clockOnly,
-                                       restedFraction: restedFraction, limitedHistory: limitedHistory)
+                                       restedFraction: restedFraction, limitedHistory: limitedHistory, midpointPrediction: midpointPrediction)
         }
         return .init(date: recordedAt, zone: zone, version: modelVersion, rating: rating, reading: reading,
                      targetHours: targetHours, allowanceMinutes: allowanceMinutes)
@@ -127,7 +129,7 @@ extension AppEnvironment {
             let instant = ClockTime(hour: hour, minute: 0).on(day: day, in: calendar)!
             let history = SleepHistoryView(records: records, firstDay: calendar.date(byAdding: .day, value: -20, to: day)!,
                                            lastDay: day, calendar: calendar)
-            let snapshot = Dashboard.Snapshot(history, need: 8, now: instant, calendar: calendar)
+            let snapshot = Dashboard.Snapshot(history, need: 8, now: instant, calendar: calendar, circadianType: .evening)
             try? model.save(rating: rating, snapshot: snapshot, now: instant, calendar: calendar)
         }
         return environment

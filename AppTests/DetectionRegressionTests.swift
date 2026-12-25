@@ -521,11 +521,27 @@ extension TrackingCheckTests {
 @MainActor struct AlertnessCheckTests {
     private let now = date(9, 13, 20)
 
-    private func snapshot(hours: Double = 8) -> Dashboard.Snapshot {
+    private func snapshot(hours: Double = 8, type: IngreCircadianType? = nil) -> Dashboard.Snapshot {
         let fixture = FixtureSleepStore(.regular, endingOn: now, calendar: cal)
         let history = SleepHistoryView(records: fixture.allRecords(), firstDay: cal.date(byAdding: .day, value: -20, to: now)!,
                                        lastDay: now, calendar: cal)
-        return Dashboard.Snapshot(history, need: hours, now: now, calendar: cal)
+        return Dashboard.Snapshot(history, need: hours, now: now, calendar: cal, circadianType: type)
+    }
+
+    @Test func pairedForecastsSurviveReloadAndDeletion() throws {
+        let env = AppEnvironment.preview(.empty)
+        let checks = AlertnessChecks(environment: env)
+        let data = snapshot(type: .evening)
+        try checks.save(rating: 3, snapshot: data, now: now, calendar: cal)
+        try checks.save(rating: 6, snapshot: data, now: now.addingTimeInterval(300), calendar: cal)
+        let reloaded = AlertnessChecks(environment: env)
+        try reloaded.load()
+        #expect(reloaded.summary.pairedClocks == 1)
+        #expect(reloaded.entries.allSatisfy { $0.midpointPrediction != nil })
+        let table = try #require(try env.exportFiles().first { $0.name == "alertness-check-ins.csv" }?.table)
+        #expect(table.last?.last?.isEmpty == false)
+        try reloaded.remove(try #require(reloaded.entries.first))
+        #expect(reloaded.summary.pairedClocks == 0)
     }
 
     @Test func anOpenBedtimeAfterRefreshPreventsPairingButKeepsTheJournal() throws {
