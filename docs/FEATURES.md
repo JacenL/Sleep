@@ -3,7 +3,9 @@
 The specification the first version was built from. [PROGRESS](PROGRESS.md)
 lists what was built and where it differs. Energy, Sleep and Insights are now Today,
 Nights and Patterns, and the quick row sits above the tab bar
-([DESIGN.md](DESIGN.md#screens)).
+([DESIGN.md](DESIGN.md#screens)). Since December 25 caffeine can have an optional
+amount, notes about light, alcohol and waking can be logged, and three controls open
+the forms.
 [Evidence](RESEARCH.md#timing-and-the-limits-of-a-nap-timer) ·
 [Number meanings](SCIENTIFIC_AUDIT.md) · [Engineering](TECHNICAL_PLAN.md)
 

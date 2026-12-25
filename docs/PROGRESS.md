@@ -1,6 +1,7 @@
 # Naps, Day log, planned rest and repeated short nights: status
 
-Updated December 25, 2026 · on `m2-data-layer` · all of this is on the iPhone
+Updated December 25, 2026 · on `main` · all of this is on the iPhone except
+[Logging](#logging-december-25-codex)
 
 For the current handoff and the next step, start from "Status and handoff" in
 [ROADMAP.md](ROADMAP.md). This page is the detail behind it. [Plan](IMPLEMENTATION_PLAN.md) · [features](FEATURES.md) ·
@@ -17,7 +18,7 @@ For the current handoff and the next step, start from "Status and handoff" in
 | 4 Optional workouts | Built and tested against a stand-in. Never tried with a real workout. |
 | 5 Planned rest | Done |
 | 6 Wake alarm | Built. Rings in the simulator. **Experimental until tried on the iPhone.** |
-| 7 Extension or Live Activity | Decided against for now, see below |
+| 7 Extension or Live Activity | Three controls built on December 25. No Live Activity. |
 
 ## What exists
 
@@ -29,7 +30,8 @@ For the current handoff and the next step, start from "Status and handoff" in
 - `DayLogModel`, `DayLog`, `NapEditor`, `RestEditor` in `Features/Today`. Since
   December 24 `QuickRow` there holds the Nap, Log and Day log buttons and the receipts.
 - `WorkoutLog.swift`: opt-in, held in memory while Day log is open.
-- `DayIntents.swift`: Log activity, Start a nap, End nap.
+- `DayIntents.swift`: Log activity, Log caffeine, Start a nap, End nap. `QuickEntry.swift`
+  and the `Controls` folder: the three controls, each of which opens a form.
 - Tests: `DayJournalTests`, `JournalSafetyTests`, `RestSessionTests`,
   `JournalUITests`, and `testJournalAccessibilityAudit`.
 
@@ -98,6 +100,35 @@ Checking the app's wording against its code found faults in the December 22 buil
 
 SCIENCE.md 3.3 has the detail. Four new tests fail on the December 22 code.
 
+## Nights, check-ins and controls (December 25, Codex)
+
+- **Nights that vanished.** Single steps reported by a phone that never moved cut the
+  night into pieces too short to count. `NightDetector.walkingIntervals` ignores exactly
+  one step in a full, still five-minute slice. Two steps, a partial slice or any movement
+  still count. The owner approved it. SCIENCE.md 3.1 has the rule.
+- **Two predictions with each rating.** `AlertnessCheck.midpointPrediction` is saved with
+  the rating and never worked out later. `AlertnessComparison` scores both on the same
+  pairs. Without a morning or evening answer, or five recorded nights, it stays empty.
+- **Day log.** `caffeineMG` on `JournalRecord`, four context notes, and a Log caffeine
+  shortcut that needs the phone unlocked.
+- **`SleepControls`.** `QuickEntry` keeps which form a control asked for until the app is
+  ready, then `RootView` opens it. It waits for setup, a check-in or a quick-row form to close.
+- Installed on the iPhone as `7948f1b`.
+
+## Logging (December 25, Codex)
+
+Not on the iPhone yet.
+
+- `DurationChoice.swift`: hours and minutes wheels in a sheet, for a nap, a rest, the
+  nightly target and the time to fall asleep. Nothing changes until Done. Settings and
+  setup share it through `SleepDurationSettings`.
+- `Journal.Receipt` keeps the activity's kind and time, so the receipt can offer Edit.
+  Choosing Edit closes the receipt, and Undo goes with it.
+- Day log's + menu lists activities by name. `ChosenTimePicker` has a button that accepts
+  the suggested time, and still saves nothing until a time is chosen.
+- Forecast inputs has "What changes predicted energy?". Sleep log shows both dates when
+  sleep crosses midnight. The sleep form has Just woke up.
+
 ## Closed: the accessibility audit that failed (fixed 2026-12-24)
 
 `DataLayerUITests/testAccessibilityAudit` reported failing contrast on a weekday
@@ -125,7 +156,8 @@ label in the nights **Timeline**, although its colours measure well over 4.5:1.
   plan kept it until the next start. It never counted as sleep.
 - **Delete all with an alarm that won't stop** deletes everything else, keeps
   that one row and says so. Without the row nobody could stop the alarm.
-- **No extension, control or Live Activity.** The three shortcuts can already be
+- **No Live Activity, and at first no controls.** Codex added the controls on December 25.
+  The reason against them was: the three shortcuts can already be
   put on the Lock Screen, Control Center or Action button. A second target needs
   its own signing on the free account for little gain. Reconsider after some use.
 - **Start a nap** sits behind the Nap button, which adds one tap to logging one.
@@ -151,6 +183,11 @@ Xcode 26.6, iOS 26.5 simulators (iPhone 17 Pro Max and iPhone 17e), December 21 
 - After the evening's accuracy run: **208 science tests and 216 app unit
   tests**, with the reminder and debt UI tests run individually. Screens looked
   at in the simulator with detected nights, HealthKit nights and no data.
+- After the December 25 work: 221 science, 224 app and 44 UI tests, the accessibility audits
+  included. Two UI tests needed to scroll on the iPhone 17e first ([ROADMAP.md](ROADMAP.md)).
+  Looked at: the Log menu, a receipt, Day log, the wheels, Settings, Forecast inputs, the
+  caffeine and rest forms and Check-in history. Between them light, dark, empty, filled
+  and large text. The controls themselves were not tried, on a phone or in the simulator.
 - After the redesign and its second round, December 24: 218 science, 220 app and 40
   UI tests in one full run. [ROADMAP.md](ROADMAP.md) says what was looked at.
 - Installed on the owner's iPhone on December 22 (`7bb0504`). The database was
@@ -181,4 +218,4 @@ repeated short nights has never been compared with a real reaction test.
 
 ## Next steps
 
-Try a planned rest with the wake alarm on the phone.
+Try the three controls and a planned rest with the wake alarm on the phone.

@@ -1337,6 +1337,13 @@ So the failure mode has shifted. The work so far aimed at the start of the
 night and fixed it; what is left is wakings in the night, late wakes, and
 nights that vanish. The private notes hold the times.
 
+**Vanished nights, December 25.** A motion export replayed privately showed a
+cause. The phone sometimes reports one step in a five-minute slice while its
+motion history says it never moved, and each one split the night until no piece
+was long enough to count. The owner approved an exception for exactly that case
+([SCIENCE.md 3.1](SCIENCE.md#31-phone-only-sources)). It fits the nights it was found
+on, so it still has to be judged on new ones.
+
 ## Naps and daily context · December 21, 2026
 
 ### Timing and the limits of a nap timer

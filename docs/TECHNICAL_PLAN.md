@@ -55,7 +55,7 @@ an activity to sleep through a stale reference. Validate before saving.
 | Variant | Required | Absent | Date interpretation |
 | --- | --- | --- | --- |
 | Duration note | id, valid year/month/day, integer minutes in the existing quick-entry range | eventRaw, time | Civil date, retained across zone changes |
-| Manual event | id, eventRaw in meal/lightMeal/usualMeal/largeMeal/caffeine/exercise, absolute time no later than now, day components at entry | minutes | Reproject the instant into the current calendar on screen and export. Stored components are not a second ordering key. |
+| Manual event | id, eventRaw in meal/lightMeal/usualMeal/largeMeal/caffeine/exercise and, since December 25, daylight/brightLight/alcohol/awake, absolute time no later than now, day components at entry. Caffeine may add `caffeineMG`, a positive whole number. Blank means unknown | minutes | Reproject the instant into the current calendar on screen and export. Stored components are not a second ordering key. |
 | Placed nap | Existing completed typed SleepEntry with absolute start and end | No residual journal copy | Computed from merged sleep on every read. Never persist an isNap flag. |
 
 Expose only validated value cases to the view model. Invalid legacy data
@@ -171,6 +171,8 @@ An erase attempts to cancel pending work even if erase itself later fails.
   the query, on error and on success. Ignore stale authorization responses.
   A revoked permission can look empty. Never show a granted/denied badge.
 - Retain the draft `day-log.csv` columns `date,kind,minutes_asleep,time`.
+  Since December 25 `caffeine_mg` follows them, and `alertness-check-ins.csv` ends
+  with `midpoint_alertness`. Both are empty for older rows.
   Kind nap with empty time means **reported duration only**. Events have
   empty minutes and an ISO instant with offset. Use stable raw values.
   Sort by date, then timed entries by instant, then notes, with an ID tie
@@ -236,6 +238,9 @@ session. Do not modify the existing bedtime and wake intents to implement
 nap sessions. App-only shortcut execution must work on cold launch without
 a SwiftUI view. A system-initiated background operation cannot establish
 that the owner is using the app.
+
+**Built December 25:** the `SleepControls` extension holds three controls and no data.
+Each one opens the app on a form through `QuickEntry`. There is no Live Activity.
 
 If justified, use XcodeGen to add a separately signed WidgetKit extension
 with a shared, minimal presentation type. A control opens the app to the

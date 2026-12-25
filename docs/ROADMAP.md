@@ -6,28 +6,27 @@
 
 | | |
 | --- | --- |
-| Code | The December 25 release combines the December 24 milestone with prospective detection, paired check-ins, Day log and WidgetKit controls. Start new work from the combined main branch. |
-| Tests | 221 science tests, 224 app tests and three focused UI tests passed on the new code. iPhone Air built. Both empty and populated screens were inspected. The prior milestone passed its full suite on December 24. |
-| iPhone | Release `7948f1b` installed from main on December 25. Both signatures verified. A private iPhone Air rehearsal preserved existing data and left new optional fields empty. Pre-install and post-install sleep, check-in and journal records matched exactly. The app was left closed to avoid recording artificial activity. |
-| Signing | The app expires December 29, 2026 at 5:21 PM Eastern. The extension expires January 1, 2027 at 1:04 AM Eastern. Arrange renewal before the earlier date. |
-| Next step | Check prompts, compare new nights with independent diary reports and collect paired ratings. |
-| Older work | The original Codex nap and McCauley drafts are superseded. Preserve them separately. |
+| Code | `main` has everything, Codex's work of December 25 included, and is pushed. The local `m2-data-layer` is at the same commit. Its copy on GitHub is older, at `b6d9470`. Start new work from `main` |
+| Tests | All pass, December 25: 221 science, 224 app and 44 UI tests, on iPhone 17e and iPhone 17 Pro Max simulators with iOS 26.5. The app builds. Nothing is known to fail |
+| iPhone | Runs `7948f1b`, installed by Codex on December 25. It does **not** have the logging changes made after that: the duration wheels, Edit on a receipt and the new wording |
+| Next step | Item 1 below, before December 29. It also puts the logging changes on the phone |
+| Dates | **December 29, 5:21 PM Eastern**: the app's free signing runs out. The controls' own signing runs out on January 1, 1:04 AM |
+| Other folders | Codex works in `sleep-codex-clock`, now on `codex/logging-ui`, which is fully in `main`. `sleep-claude` is clean and at `b6d9470`, so merge `main` into it first. `sleep-codex` holds uncommitted first drafts of the nap and McCauley work. Newer versions of both are here, so don't merge them. Don't delete them without the owner's yes |
 
 ### What comes next
 
-1. **Check the prospective stationary exception.** The December 25 export reproduced
-   fragmented nights when single steps conflicted with stationary motion. The
-   owner approved the exception in SCIENCE.md 3.1. Settled nights stay as saved.
-   Check false zeros, missed wakings and endpoint errors on fresh reports. The
-   exploratory replay is not independent validation.
-2. **Check system controls on the phone.** Test the rating, nap and caffeine forms
-   from the Lock Screen, including authentication. Siri and live Health still
-   need device verification. Amounts and context notes do not change forecasts.
-3. **Check that check-in prompts arrive on the phone.** The owner said on December 22
-   that notifications are allowed. No prompt has been seen to arrive there.
-4. **Evaluate the two timing predictions** after about a fortnight of new
-   ratings. Check-in history now compares identical pairs. Earlier ratings stay
-   as saved. Compare later days before proposing a switch (SCIENCE.md 8.2).
+1. **Install the newest build and renew the signing** before December 29. Both need the
+   owner's yes. A rebuild alone keeps the old date: CLAUDE.md, "On the owner's iPhone".
+2. **Judge the one-step rule on new nights.** It is the fix for nights that vanished
+   ("What changed on December 25" below). It was found on the nights it repairs, so that
+   isn't a test of it. Compare fresh nights with what the owner remembers, and count false
+   zeros, missed wakings and wrong ends separately. Nights already settled stay as saved.
+3. **Try these on the phone.** Whether check-in prompts arrive: the owner said on December
+   22 that notifications are allowed, and none has been seen to arrive. The three controls
+   from the Lock Screen, also while another form is open in the app. The wake alarm.
+4. **Read the two timing predictions** after about a fortnight of ratings. Check-in history
+   compares them on the same pairs. Ratings from before December 25 stay as saved and don't
+   count here. Judge on later days before proposing a switch (SCIENCE.md 8.2).
 5. **M7 item 1, falling asleep and not lying down.** Compare new nights with what the
    owner remembers, asked before they look at the app. Add them to
    `private-sleep/analysis/nights.txt` and run `check.sh` there. Collect nights before
@@ -56,7 +55,41 @@ Don't act on these without an answer.
   It was offered and not answered, so it is not built.
 - Which alertness model to use in the long run (M2b below).
 
-### New on the iPhone since December 25
+### What changed on December 25
+
+Codex's work, in two parts. Only the first is on the iPhone.
+
+**On the iPhone (`7948f1b`)**
+
+- **Nights that vanished.** The phone sometimes reports a single step in five minutes
+  while its motion history says it never moved. Each one split the night, and the pieces
+  were too short to count. Exactly one step in a full, still five minutes is now ignored
+  (SCIENCE.md 3.1). It can hide a short waking. `NightDetector.walkingIntervals` holds it.
+  The rule version stays at 2, so settled nights aren't decided again.
+- **Two body clocks, one set of ratings.** A check-in now also saves what the usual sleep
+  midpoint would have predicted, and Check-in history counts which of the two matched more
+  changes in how the owner felt (SCIENCE.md 8.2). Nothing switches by itself.
+- **More to log.** Caffeine can have an amount in mg. Outdoor daylight, bright light,
+  alcohol and waking in the night are new under More. None of them changes a number.
+- **Controls** for caffeine, a nap and a check-in, for Control Center and the Lock Screen.
+  Each opens its form. They are a new target, `SleepControls`, with its own signing.
+- Two new optional fields are stored, `caffeineMG` and `midpointPrediction`, each with a
+  column in the export. Older rows leave them empty.
+
+**Not on the iPhone yet**
+
+- **One way to pick a duration.** `DurationChoice.swift` has wheels with Cancel and Done for
+  a nap, a rest, the nightly target and the time to fall asleep. The limits and steps are
+  the old ones. It replaces the steppers and the long list of minutes.
+- **Edit on a receipt**, beside Undo, for an activity just logged.
+- **Fewer taps.** Day log's + menu offers each activity by name. A form for an earlier day
+  has a button for the suggested time. The sleep form has Just woke up.
+- **Clearer words.** Forecast inputs says what changes predicted energy and what doesn't.
+  Sleep log shows both dates when sleep crosses midnight.
+
+No alertness model or published parameter changed in either part.
+
+### New on the iPhone since the December 22 build
 
 **Fixes to the accuracy run, December 23.** The build before added a night's
 debt at midnight for a night still to come, counted a filled night differently in the
@@ -103,9 +136,11 @@ hidden on pages under a tab.
 
 ### The iPhone
 
-The December 24 milestone was installed on December 25. A temporary
-diagnostic exported motion, then the normal build was restored. Private
-backups and diagnostic details remain outside the repository.
+On December 25 the December 24 code went on first, then an export build for the motion
+history, then `7948f1b`. The database was copied before and after each. All 13 sleep
+entries kept the same times. The last copy doesn't have the new fields yet, so the owner
+hadn't opened that build when it was taken. They appear the first time it opens. The newest backup is
+`private-sleep/phone/after-7948f1b`.
 [PROGRESS.md](PROGRESS.md) says what the December 22 build brought and how it was
 checked.
 
@@ -158,13 +193,16 @@ checked.
 | M2b · Model choice | 40 three-process scenarios compared. The morning or evening question selects a published variant. SAFTE and the unified model of performance are implemented and reproduced, and feed nothing on screen. McCauley 2013 is reproduced and used only for repeated short nights | A full comparison and the owner's choice |
 | M3 · Energy | Predicted curve to drag along, the model's own events with explanations, rested comparison, forecast inputs, a seven-day sleep plan with a trial night | Time ranges, only if justified |
 | M4 · Sleep | Last night, timeline, month, blanket, history up to any range, export, debt contributions, day details with editing and past curves | Health stages, if a wearable is added |
-| Naps and Day log | Naps by length or time, activities, planned rest with a wake alarm, optional workouts, three shortcuts | All of it on the phone: the alarm, Siri, a real workout |
+| Naps and Day log | Naps by length or time, activities, caffeine amounts, notes on light, alcohol and waking, planned rest with a wake alarm, optional workouts, four shortcuts, three controls | All of it on the phone: the alarm, Siri, the controls, a real workout |
 | M5 · Notifications | Optional local reminders, quiet hours, a 48-hour schedule, delivery in the simulator | Delivery on the phone, renewal over several days, Focus and travel |
 | M6 · Insights and settings | Averages, timing, regularity, weekday averages, alertness check-ins, phone comparison, one Settings screen, four-step setup, delete all, app icon | VoiceOver heard on a phone, the Shortcuts guide |
 
 ### How it was checked
 
-- The code of December 24 passes 218 science tests, 220 app tests and 40 UI tests.
+- The code of December 25 passes 221 science tests, 224 app tests and 44 UI tests. In the
+  full run 42 of the 44 passed. The other two, on the iPhone 17e, looked for a row that was
+  below the screen. They now scroll to it and pass on both phones. One had only failed after
+  the planned bedtime, when Sleep plan has an extra line, so run UI tests late as well.
   Real data is never used in a test.
 - Random sleep logs and detections are played with fixed seeds, over travel and
   clock changes (`SleepLogStressTests`, `RandomizedTrackingTests`).

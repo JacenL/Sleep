@@ -55,6 +55,8 @@ debt is the headline sleep number). Two limits on that:
   no changes.
 - UserNotifications, local only. No push, no server.
 - AlarmKit, only for a wake alarm the owner switches on when starting a nap.
+- WidgetKit, only for three Control Center and Lock Screen controls. Each opens a form in
+  the app. They hold no data and save nothing.
 - No third-party dependencies. If one seems necessary, stop and ask.
 - XcodeGen: `project.yml` is the source of truth for the Xcode project.
   Never hand-edit `Sleep.xcodeproj`; edit `project.yml` and run `xcodegen`.
@@ -76,6 +78,7 @@ App/                        app target: SwiftUI views, view models, app wiring
   Services/                 stores, motion history, detection pass, reminders,
                             day journal, planned rest and its alarm, export. AppEnvironment wires them together
   DesignSystem/             wool, knitting, the cat, colours, type, shared components
+Controls/                   the controls extension. Shares only App/Services/QuickEntry.swift with the app
 AppTests/, AppUITests/      app tests, and UI tests with accessibility audits
 Packages/SleepScience/      pure Swift package. No UIKit/SwiftUI/HealthKit imports.
   Sources/SleepScience/     models, debt ledger, night detection, parameters
@@ -163,8 +166,10 @@ screens in the simulator.
 The free developer account's signing lasts 7 days. After that the app won't
 open until it is built and installed again, and its data stays. A rebuild
 reuses the old profile and keeps the old date for as long as Xcode has it cached.
+The controls extension, `com.jasonliang.sleep.controls`, has a profile and a date of its
+own, so check both. The earlier one counts.
 To get a new one, an Apple account must be signed in to Xcode. With the owner's
-yes, move the file for `com.jasonliang.sleep` out of
+yes, move the files for `com.jasonliang.sleep` and its controls out of
 `~/Library/Developer/Xcode/UserData/Provisioning Profiles`, then build into a new
 folder. An old build folder gets the new profile without being signed again. Check
 the signature with `codesign --verify --deep --strict`, read the date from the
@@ -173,6 +178,7 @@ build and put it in the handoff:
 ```
 security cms -D -i <temp folder>/Build/Products/Release-iphoneos/Sleep.app/embedded.mobileprovision \
   | plutil -extract ExpirationDate raw -
+# and the same for Sleep.app/PlugIns/SleepControls.appex/embedded.mobileprovision
 ```
 
 ## Scientific rigor rules
@@ -275,13 +281,15 @@ agent's own memory or chat.
 | --- | --- | --- | --- |
 | Gemini | `sleep` (the main folder) | `m2-data-layer` | iPhone 17 Pro |
 | Claude | `sleep-claude` | `claude/<task>` | iPhone 17 Pro Max, iPhone 17e |
-| Codex | `sleep-codex` | `codex/<task>` | iPhone 17 |
+| Codex | `sleep-codex-clock` | `codex/<task>` | iPhone 17 |
 
 The owner's own phone is an iPhone 17. They asked for testing on that size, not
 on the iPhone Air.
 
-The three folders sit side by side and share one repository, so a commit made
-in one is visible in all. Uncommitted changes are not.
+The folders sit side by side and share one repository, so a commit made
+in one is visible in all. Uncommitted changes are not. `sleep-codex` is Codex's old
+folder, with first drafts that newer code replaced. Don't merge them, and don't
+delete them without the owner's yes.
 
 - **Stay in your own folder.** Read another agent's work through git
   (`git log --all`, `git show <branch>:<file>`). Never edit, switch or clean
@@ -301,13 +309,13 @@ in one is visible in all. Uncommitted changes are not.
   branch, or every merge conflicts in `docs/ROADMAP.md`. When the branch is
   combined, move what still matters into "Status and handoff" there and delete
   the file.
-- **Never use a bare `git stash`.** The stash is shared by all three folders.
+- **Never use a bare `git stash`.** The stash is shared by every folder.
 - **Keep the Mac awake for long runs** with `caffeinate -is -t <seconds>`. It
   sleeps after a minute without input, which freezes every agent and makes
   tests look stuck or time out.
 - **The iPhone takes one build at a time.** Install only from `m2-data-layer`
   or `main`, so a half-finished branch never replaces the owner's app.
-- `private-sleep` in the two extra folders is a link to the one real copy in
+- `private-sleep` in the extra folders is a link to the one real copy in
   `sleep`. A change there changes it for everyone. A new worktree needs the
   link and its own `xcodegen` run.
 
