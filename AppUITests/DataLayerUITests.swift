@@ -105,7 +105,10 @@ final class DataLayerUITests: XCTestCase {
             XCTAssertTrue(app.staticTexts["Wake at"].waitForExistence(timeout: 4))
             keepScreenshot(app, named: "plan-fixed-" + history)
             if history == "regular" {
-                app.staticTexts["Different times by day"].tap()
+                // After the planned bedtime the page has one more line, which pushes this row off a small screen.
+                let byDay = app.staticTexts["Different times by day"]
+                for _ in 0..<4 where !byDay.exists || byDay.frame.maxY > app.tabBars.firstMatch.frame.minY { app.swipeUp(velocity: .slow) }
+                byDay.tap()
                 app.swipeUp()
                 let saturday = app.switches["Saturday"].firstMatch
                 XCTAssertTrue(saturday.waitForExistence(timeout: 5))

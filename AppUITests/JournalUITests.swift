@@ -250,7 +250,10 @@ final class JournalUITests: XCTestCase {
         shot(app, "day-log-check-ins")
         tap(checkIn, app)
         XCTAssertTrue(app.navigationBars["Check-in history"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.descendants(matching: .any)["saved-alertness"].firstMatch.waitForExistence(timeout: 5))
+        // The ratings come after the comparison, below the first screen on a small phone.
+        let saved = app.descendants(matching: .any)["saved-alertness"].firstMatch
+        for _ in 0..<6 where !saved.waitForExistence(timeout: 1) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(saved.exists)
     }
 
     /// The same actions with nothing recorded and no permissions, at a size where rows stack.
