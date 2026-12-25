@@ -1,36 +1,32 @@
 # Roadmap
 
-## Status and handoff (2026-12-24)
+## Status and handoff (2026-12-25)
 
 **Start here.** Any agent can pick this up from the table and the numbered list below.
 
 | | |
 | --- | --- |
-| Code | `m2-data-layer` is the working app and has the newest commits. `main` and both branches on `origin` stop at `b6d9470`. The commits after it are not pushed: three wording fixes, a tap fix on Nights, and these docs. Pushing, and moving `main`, need the owner's yes |
-| Tests | All pass on that code: 218 science, 220 app and 40 UI tests, December 24, on iPhone 17e and iPhone 17 Pro Max simulators with iOS 26.5. The app builds. Nothing is known to fail |
-| iPhone | Runs `7bb0504` from December 22. Everything under "Not on the iPhone yet" is missing there |
-| Next step | Ask the owner for an install, item 1 under "What comes next" |
-| Dates | **About December 26**: iOS drops the motion history for the nights of December 19 and 20. **December 29, about 5:20 PM Eastern**: the free signing runs out |
-| Other folders | `sleep-claude` is clean and at `b6d9470`, so merge `m2-data-layer` into it first. `sleep-codex` holds uncommitted first drafts of the nap and McCauley work. Newer versions of both are here, so don't merge them. Don't delete them without the owner's yes |
+| Code | The December 25 release combines the December 24 milestone with prospective detection, paired check-ins, Day log and WidgetKit controls. Start new work from the combined main branch. |
+| Tests | 221 science tests, 224 app tests and three focused UI tests passed on the new code. iPhone Air built. Both empty and populated screens were inspected. The prior milestone passed its full suite on December 24. |
+| iPhone | The previous install was the December 24 milestone. The new optional fields passed a rehearsal with a private backup in a disposable iPhone Air simulator. |
+| Next step | Check prompts, compare new nights with independent diary reports and collect paired ratings. |
+| Older work | The original Codex nap and McCauley drafts are superseded. Preserve them separately. |
 
 ### What comes next
 
-1. **Install the current build,** with the owner's yes. Ratings collected on the old
-   build can't be compared with later ones, and the signing is running out. No stored
-   model, permission or `project.yml` setting has changed since `7bb0504`, so the
-   database doesn't need trying in the simulator first. Back it up all the same.
-   Steps: CLAUDE.md, "On the owner's iPhone".
-2. **Ask for a motion export on the same occasion.** It needs a temporary build on
-   the phone, so it needs their yes too. Findings 4 and 5 in the
-   [accuracy audit](RESEARCH.md#4-and-5-what-the-newest-nights-showed), wakings the
-   phone misses and a night that stored nothing, can't be diagnosed without one.
+1. **Check the prospective stationary exception.** The December 25 export reproduced
+   fragmented nights when single steps conflicted with stationary motion. The
+   owner approved the exception in SCIENCE.md 3.1. Settled nights stay as saved.
+   Check false zeros, missed wakings and endpoint errors on fresh reports. The
+   exploratory replay is not independent validation.
+2. **Check system controls on the phone.** Test the rating, nap and caffeine forms
+   from the Lock Screen, including authentication. Siri and live Health still
+   need device verification. Amounts and context notes do not change forecasts.
 3. **Check that check-in prompts arrive on the phone.** The owner said on December 22
    that notifications are allowed. No prompt has been seen to arrive there.
-4. **Build the comparison the ratings need.** `AlertnessComparison` scores them
-   against one curve. [SCIENCE.md 4.4](SCIENCE.md#44-which-body-clock-is-theirs-open-2026-12-22),
-   the largest open question, needs them scored against both candidates over the same
-   times. This needs no phone and can start now. Reading the result needs about a
-   fortnight of ratings.
+4. **Evaluate the two timing predictions** after about a fortnight of new
+   ratings. Check-in history now compares identical pairs. Earlier ratings stay
+   as saved. Compare later days before proposing a switch (SCIENCE.md 8.2).
 5. **M7 item 1, falling asleep and not lying down.** Compare new nights with what the
    owner remembers, asked before they look at the app. Add them to
    `private-sleep/analysis/nights.txt` and run `check.sh` there. Collect nights before
@@ -59,11 +55,12 @@ Don't act on these without an answer.
   It was offered and not answered, so it is not built.
 - Which alertness model to use in the long run (M2b below).
 
-### Not on the iPhone yet
+### New on the iPhone since December 25
 
-**Fixes to the accuracy run, December 23.** The December 22 build adds a night's debt
-at midnight for a night still to come, counts a filled night differently in the
-forecast and the debt, and saves check-in predictions that leave the estimates out.
+**Fixes to the accuracy run, December 23.** The build before added a night's
+debt at midnight for a night still to come, counted a filled night differently in the
+forecast and the debt, and saved check-in predictions that leave the estimates out.
+Ratings from it are `tpm-v1.1` and can't be compared with later ones.
 [PROGRESS.md](PROGRESS.md), "Fixes to the accuracy run", lists them.
 
 **The redesign, December 24.** The owner asked for a complete overhaul of the
@@ -98,22 +95,22 @@ with and without data. Today at four times of day with all four coats. The plan 
 light, dark and very large text. Motion on recordings. Otherwise large text was looked
 at on Today and Nights only.
 
-**Not checked:** a real iPhone, so not the purr, the taps or battery use. The cat
+**Not checked:** how it runs on the iPhone, so not the purr, the taps or battery use. The cat
 costs about 3% of a processor core in the simulator while it is on screen. Also
 VoiceOver by hand, Reduce Motion by eye, and iOS 26.0, where the quick row can't be
 hidden on pages under a tab.
 
-### On the iPhone now
+### The iPhone
 
-`7bb0504`, installed on December 22. It has naps logged by length, Day log, Start a nap
-with an optional wake alarm, Repeated short nights, the accuracy run and the
-check-ins. [PROGRESS.md](PROGRESS.md) says what each is and how it was checked. The
-database was copied before and after: the same 11 sleep entries and 60 app-use rows.
-The newest backup is `private-sleep/phone/post-checkins-1222`.
+The December 24 milestone was installed on December 25. A temporary
+diagnostic exported motion, then the normal build was restored. Private
+backups and diagnostic details remain outside the repository.
+[PROGRESS.md](PROGRESS.md) says what the December 22 build brought and how it was
+checked.
 
-- Check-ins switched themselves on at first launch, three a day. Nothing is sent until
+- Check-ins switched themselves on with the December 22 build, three a day. Nothing is sent until
   iOS allows notifications, which "Allow notifications" in Settings, Reminders asks for.
-- The sleep debt reads well over twice what it did before that build, because time
+- The sleep debt reads well over twice what it did before December 22, because time
   asleep is estimated from time in bed and a gap between recorded nights is filled from
   the usual night ([SCIENCE.md 3.2](SCIENCE.md#32-estimated-time-asleep-2026-12-22) and
   [3.3](SCIENCE.md#33-a-night-nobody-knows-2026-12-22)). The owner chose both.

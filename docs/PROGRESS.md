@@ -1,7 +1,6 @@
 # Naps, Day log, planned rest and repeated short nights: status
 
-Updated December 24, 2026 · on `m2-data-layer` · the iPhone has the December 22
-build, without the December 23 fixes below or the December 24 redesign
+Updated December 25, 2026 · on `m2-data-layer` · all of this is on the iPhone
 
 For the current handoff and the next step, start from "Status and handoff" in
 [ROADMAP.md](ROADMAP.md). This page is the detail behind it. [Plan](IMPLEMENTATION_PLAN.md) · [features](FEATURES.md) ·
@@ -80,7 +79,7 @@ night card went on comparing time in bed with a target that means sleep, and
 preferences stored before check-ins existed would have failed to decode and
 silently switched off someone's reminders.
 
-## Fixes to the accuracy run (December 23, not on the iPhone yet)
+## Fixes to the accuracy run (December 23)
 
 Checking the app's wording against its code found faults in the December 22 build:
 
