@@ -36,6 +36,16 @@ final class AppEnvironment {
             environment.fixtureDetectionTime = end
             return environment
         }
+        // The app opened two minutes after waking, before movement has confirmed it. Pair with -previewHour 6.9.
+        if UserDefaults.standard.bool(forKey: "justWoke") {
+            let calendar = Calendar.current
+            let opened = calendar.date(bySettingHour: 6, minute: 52, second: 0, of: .now)!
+            let environment = AppEnvironment(container: Persistence.inMemory(), healthKit: nil,
+                motion: FakeMotionHistoryProvider.sampleWeek(endingAt: opened, calendar: calendar))
+            environment.fixtureDetectionTime = opened
+            environment.openSince = opened
+            return environment
+        }
         // Other simulator scenarios exercise detection up to the actual time.
         if UserDefaults.standard.bool(forKey: "fakeMotion") {
             return AppEnvironment(container: Persistence.inMemory(), healthKit: nil,
@@ -63,7 +73,8 @@ final class AppEnvironment {
     let reminders: NotificationScheduler
     /// Off for invented histories, whose nights must not depend on when a test happens to run.
     var recordsUse = false
-    private var isInUse = false
+    /// When the app last came to the front, while it is there. In the morning that says the owner is up.
+    private(set) var openSince: Date?
     /// Counts deletions of everything. A save that was waiting when one began must not write afterwards.
     var eraseCount = 0
     var isErasing = false
@@ -101,8 +112,8 @@ final class AppEnvironment {
     /// Called as the app comes to the front and goes to the background. Both mean someone is up, unless iOS started
     /// the app in the background by itself, for a refresh or a Health update.
     func noteUse(inFront: Bool, at time: Date = .now) {
-        guard recordsUse, inFront || isInUse else { return }
-        isInUse = inFront
+        guard recordsUse, inFront || openSince != nil else { return }
+        openSince = inFront ? time : nil
         try? manual.logAppUse(at: time)
     }
 
@@ -120,7 +131,7 @@ final class AppEnvironment {
             // After a rule change, decide the nights still in the phone's history once more.
             let newRule = settings().detectionRule < NightDetector.ruleVersion
             let outcome = try await NightDetectionService(provider: motion, manualStore: manual, combined: combined)
-                .run(now: now, calendar: calendar, redecide: newRule)
+                .run(now: now, calendar: calendar, redecide: newRule, openSince: openSince)
             if outcome.completed { settings().lastDetectionRun = now }
             if outcome.appliedRule { settings().detectionRule = NightDetector.ruleVersion }
             try container.mainContext.save()

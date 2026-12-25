@@ -262,9 +262,14 @@ struct RootView: View {
         #endif
         .task(id: phase) {
             guard phase == .active else { return }
+            var minutes = 0
             while !Task.isCancelled {
+                // Opening the app already looked for last night. Left open, look again now and then, so a night shown so
+                // far settles, or grows if its owner went back to sleep (SCIENCE.md 3.1).
+                if minutes > 0, minutes.isMultiple(of: 5) { try? await dashboard.environment.runDetection() }
                 await dashboard.refresh()
                 do { try await Task.sleep(for: .seconds(60)) } catch { return }
+                minutes += 1
             }
         }
         // Launch starts several refreshes and only the last one lands, so wait for the data itself.

@@ -199,8 +199,9 @@ struct NightDetectionService {
     }
 
     /// `redecide` replaces final detections too, for nights whose whole search window is still in the phone's history.
+    /// `openSince` is when the app came to the front, if it is there now. In the morning that shows last night at once.
     @discardableResult
-    func run(now: Date, calendar: Calendar, redecide: Bool = false) async throws -> Outcome {
+    func run(now: Date, calendar: Calendar, redecide: Bool = false, openSince: Date? = nil) async throws -> Outcome {
         guard provider.mayRead else { return Outcome() }
         let range = try await combined.records(days: Self.scheduleHistoryDays, endingAt: now, calendar: calendar)
         // Health's time in bed ranks below motion. Left in, it could join a short entry and make it look like a night.
@@ -233,6 +234,7 @@ struct NightDetectionService {
             }
         }
         try manualStore.context.save()
+        if !nights.contains(today) { manualStore.nightSoFar = nil }
         guard let earliest = nights.last,
               let firstWindow = NightDetector.window(forNightEndingOn: earliest, calendar: calendar),
               provider.mayRead, let activity = try? await provider.activity(from: firstWindow.start, to: now),
@@ -247,10 +249,12 @@ struct NightDetectionService {
             let final = NightDetector.isFinal(nightEndingOn: night, now: now, calendar: calendar)
             var wake = DisplayConventions.defaultHabitualWake
             var usualBedtime: ClockTime?
+            var usual = HabitualSchedule.default
             if try !final || manualStore.appUses().contains(where: window.contains) {
                 let history = try await combined.history(days: Self.scheduleHistoryDays, endingAt: now, calendar: calendar)
                 let prior = history.days.filter { $0.day < night }
                 let schedule = HabitualSchedule.from(days: prior, through: night, calendar: calendar)
+                usual = schedule
                 wake = schedule.wake
                 usualBedtime = schedule.isDefault ? nil : schedule.onset
             }
@@ -258,13 +262,21 @@ struct NightDetectionService {
             let interval = DateInterval(start: window.start, end: min(window.end, now))
             let steps = try await provider.steps(in: interval)
             guard provider.mayRead else { return Outcome() }
-            let detection = NightDetector.detect(nightEndingOn: night, activity: activity, steps: steps,
+            var detection = NightDetector.detect(nightEndingOn: night, activity: activity, steps: steps,
                                                  habitualWake: wake, now: now, calendar: calendar)
+            var isSoFar = false
+            if detection == .undecided, !final, let openSince,
+               let found = NightDetector.nightSoFar(nightEndingOn: night, activity: activity, steps: steps, opened: min(openSince, now),
+                                                    schedule: usual, calendar: calendar) {
+                detection = .night(found)
+                isSoFar = true
+            }
             // Reading history takes a while; the user may have corrected this night in the meantime.
             guard try !manualStore.hasHandRecord(nightEndingOn: night) else { continue }
             // A decided night is replaced only by another decision, never by a gap.
             if detection == .undecided, decided.contains(night) { continue }
             try manualStore.store(detection, nightEndingOn: night, final: final, usualBedtime: usualBedtime, now: now)
+            if night == today { manualStore.nightSoFar = isSoFar ? night : nil }
         }
         return Outcome(completed: true, appliedRule: true)
     }

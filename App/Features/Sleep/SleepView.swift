@@ -11,7 +11,8 @@ struct SleepView: View {
         let latest = dashboard.snapshot.flatMap { data in data.days.last(where: \.hasNightData) ?? data.days.last(where: \.hasData) }
         TabScreen(title: "Nights") {
             if let data = dashboard.snapshot, let latest {
-                LatestNight(day: latest, isToday: latest.day == data.days.last?.day, need: data.ledger.sleepNeedHours, allowance: data.allowance)
+                LatestNight(day: latest, isToday: latest.day == data.days.last?.day, need: data.ledger.sleepNeedHours, allowance: data.allowance,
+                            isSoFar: dashboard.environment.manual.isSoFar(latest))
                 NightsBlock(data: data)
                 if !data.recorded.isEmpty { DebtBlock(ledger: data.ledger) }
                 HistoryBlock(data: data)
@@ -49,6 +50,8 @@ private struct LatestNight: View {
     let need: Double
     /// Time allowed for falling asleep, already off the recorded night.
     var allowance: TimeInterval = 0
+    /// Shown because the app was opened, before movement confirmed the waking (SCIENCE.md 3.1).
+    var isSoFar = false
 
     var body: some View {
         let night = NightSummary(day: day)
@@ -56,7 +59,7 @@ private struct LatestNight: View {
             DayDetailView(model: DayDetailModel(record: day, environment: dashboard.environment))
         } label: {
             VStack(alignment: .leading, spacing: Spacing.xs) {
-                Text(isToday ? "Last night" : "Latest night, " + Formatting.day(day.day)).font(.title3)
+                Text(isToday ? (isSoFar ? "Last night so far" : "Last night") : "Latest night, " + Formatting.day(day.day)).font(.title3)
                 if let duration = night.duration, !(duration == 0 && night.firstBed == nil) {
                     // The big figure is the night as recorded, so it agrees with the times beside it.
                     // The line below compares sleep with a target that means sleep (SCIENCE.md 3.2).
@@ -71,6 +74,9 @@ private struct LatestNight: View {
                     Text(day.nightStatus).font(Typography.largeNumeral)
                 }
                 Text(source(night)).font(.subheadline).foregroundStyle(Palette.secondaryText)
+                if isSoFar {
+                    Text("If you fall asleep again, this updates by itself.").font(.subheadline).foregroundStyle(Palette.secondaryText)
+                }
             }
             .multilineTextAlignment(.leading)
             .foregroundStyle(Color.primary)

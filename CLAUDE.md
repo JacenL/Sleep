@@ -126,6 +126,7 @@ xcrun simctl launch --terminate-running-process booted com.jasonliang.sleep \
 | --- | --- |
 | `-fixture regular\|short\|irregular\|sparse\|empty` | an invented history, kept in memory |
 | `-fakeMotion YES`, `-completedMotionWeek YES` | runs detection on an invented week, up to now or with every night decided |
+| `-justWoke YES`, with `-previewHour 6.9` | an invented week, with the app opened two minutes after waking: "Last night so far" |
 | `-tab sleep`, `-nightsView Month` | opens on a tab (`energy` is Today, `sleep` is Nights, `insights` is Patterns) or a view of Nights (`Timeline`, `Month`, `Blanket`) |
 | `-previewHour 14.5`, `-previewDark YES` | a time of day, or dark mode. `NO` forces light |
 | `-setupOffered YES` | skips the first-launch setup |

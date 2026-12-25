@@ -15,6 +15,12 @@ final class ManualSleepStore: SleepStore {
     private let calendar: () -> Calendar
     /// Counts changes made by hand. A forecast read before the latest one no longer describes the log.
     private(set) var handChanges = 0
+    /// Last night's date while it is shown only because the app was opened, before movement has confirmed the waking
+    /// (SCIENCE.md 3.1). Not stored: every launch looks at the night again.
+    var nightSoFar: Date?
+    func isSoFar(_ day: SleepDay) -> Bool {
+        nightSoFar == day.day && day.mainSleep.contains { $0.origins.contains(.motionDetected) }
+    }
 
     init(container: ModelContainer, calendar: @escaping () -> Calendar = { .current }) {
         self.container = container
