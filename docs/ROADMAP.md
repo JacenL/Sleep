@@ -76,6 +76,9 @@ Don't act on these without an answer.
 - The app and controls use matching build settings for both version
   strings. Keep them in sync in project.yml. The primary catalog is
   KnitIcon. The 1.0.1 release and simulator banner were visually checked.
+  A fresh phone notification still used the previous moon icon after the
+  upgrade. Cause unconfirmed. Recheck later without deleting the app.
+  Delivery and queue verification succeeded independently of the icon.
   No uninstall on the phone. The final backup pair is under
   `private-sleep/phone/wake-{before,after}-25dec`.
 
