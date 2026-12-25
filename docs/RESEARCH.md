@@ -206,8 +206,10 @@ otherwise still. Motion coverage is complete and the search closes at
 swift test --package-path Packages/SleepScience --filter TrackingAuditTests
 ```
 
-Each of the 1,565 positions runs twice, once with movement records and
-once with positive step slices over stationary activity. Both paths agreed
+The interruption comparison runs each of the 1,565 positions twice, once with movement records and
+once with two steps per slice over stationary activity. Since December 25
+a third check at every position verifies that a single step per complete
+stationary slice leaves the full reference interval intact. Both paths agreed
 with a direct calculation of the retained endpoints for all 3,130 cases.
 The table below counts each position once. Duration errors exclude zeros
 and missing outcomes. No estimates were missing in this sweep.

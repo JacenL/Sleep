@@ -290,14 +290,21 @@ no night data from a higher-ranked source and no hand entry.
 - Step history can only be read as totals over a range, so it is read in
   5-minute slices. A complete group of 12 slices with zero steps can be
   resolved from a single query. Active or incomplete groups use individual
-  queries. A slice with at least one step is movement (agreed with
-  the user 2026-11-13, a convention). An unavailable slice contributes
+  queries. A positive slice counts as movement with one exception approved
+  on December 25, 2026. Ignore exactly one step when explicit stationary
+  activity covers the entire five-minute slice. A partial slice, missing
+  start, unknown, unclassified or moving segment keeps the step. This
+  convention addresses recurring one-step readings that fragmented
+  stationary nights in a private replay. It may hide a real brief waking.
+  It applies to new decisions and replays. Keep the migration counter at
+  2 so the change does not reopen settled nights.
+  An unavailable slice contributes
   no step evidence. Only the activity history supplies coverage. Steps and
   motion share the Motion & Fitness permission, and iOS keeps up to
   seven days of each.
 - **Timing.** Choose the longest candidate before checking whether it
   has ended. Until 14:00 it needs a subsequent continuous 15 min of
-  movement. Step-positive slices can supply movement. Discarded brief
+  movement. Retained step slices can supply movement. Discarded brief
   still blocks and unknown time alone cannot. At 14:00 use the longest
   candidate even without a confirmed wake. "No sleep detected" is
   provisional from two hours after habitual wake time. A later candidate

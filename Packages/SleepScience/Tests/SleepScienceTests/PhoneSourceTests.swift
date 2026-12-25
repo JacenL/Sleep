@@ -466,6 +466,26 @@ struct PhoneSourceTests {
         #expect(detect(history, now: clock.date(2026, 5, 2, 7, 15)) == .night(DateInterval(start: start, end: end)))
     }
 
+    @Test func stationaryExceptionRequiresCompleteCoverage() {
+        let start = clock.date(2026, 5, 2, 3)
+        let span = DateInterval(start: start, duration: DisplayConventions.stepSliceLength)
+        let step = StepSlice(interval: span, steps: 1)
+        let still = MotionRecord(start: start, state: .still)
+        let middle = start.addingTimeInterval(60)
+        func kept(_ history: [MotionRecord], through: Date? = nil) -> Bool {
+            NightDetector.walkingIntervals([step], activity: history, through: through ?? span.end) == [span]
+        }
+        #expect(kept([]))
+        #expect(kept([MotionRecord(start: middle, state: .still)]))
+        #expect(kept([still], through: middle))
+        for state in [MotionRecord.State.moving, .unknown, .unclassified] {
+            #expect(kept([still, MotionRecord(start: middle, state: state)]))
+        }
+        #expect(!kept([still, MotionRecord(start: middle, state: .still), MotionRecord(start: span.end, state: .moving)]))
+        let partial = StepSlice(interval: DateInterval(start: start, end: middle), steps: 1)
+        #expect(NightDetector.walkingIntervals([partial], activity: [still], through: span.end) == [partial.interval])
+    }
+
     @Test func stepsCanConfirmMovementDuringUnknownButCannotSupplyCoverage() {
         let start = clock.date(2026, 5, 1, 23)
         let end = clock.date(2026, 5, 2, 7)

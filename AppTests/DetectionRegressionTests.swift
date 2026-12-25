@@ -232,7 +232,8 @@ private enum SingleReplaySchema {
 
     func steps(in interval: DateInterval) async throws -> [StepSlice] {
         stepQueries += 1
-        return (0..<6).map { StepSlice(interval: DateInterval(start: date(9, 3, $0 * 5), duration: 300), steps: 1) }
+        // This fixture needs an actual interruption even when activity stays stationary.
+        return (0..<6).map { StepSlice(interval: DateInterval(start: date(9, 3, $0 * 5), duration: 300), steps: 2) }
     }
 }
 

@@ -42,7 +42,7 @@ public enum NightDetection: Sendable, Hashable {
 /// Automatic night detection from phone motion and steps (SCIENCE.md section 3.1). A **display convention**, not a
 /// validated sleep-detection method: results are labelled "detected from phone motion · time in bed".
 public enum NightDetector {
-    /// Raised whenever the rule changes, so the app can decide recent nights again.
+    /// Raise only for changes that should reopen recent nights. The stationary step exception is prospective.
     /// 2: five-minute smoothing, and long step-free unclassified stretches count as still.
     public static let ruleVersion = 2
 
@@ -88,7 +88,7 @@ public enum NightDetector {
     }
 
     /// `activity` must be sorted by start; the last record holds until the window ends or `now`. `steps` may be
-    /// any slices; those with steps count as movement. `habitualWake` sets when "no sleep" becomes provisional.
+    /// any slices. See walkingIntervals for the stationary exception. `habitualWake` sets when "no sleep" becomes provisional.
     public static func detect(nightEndingOn day: Date, activity: [MotionRecord], steps: [StepSlice],
                               habitualWake: ClockTime, now: Date, calendar: Calendar) -> NightDetection {
         evaluate(day, activity, steps, habitualWake, now, calendar, bridgeGap: DisplayConventions.detectionBridgeGap)
@@ -108,6 +108,30 @@ public enum NightDetector {
         return (standard, longerGap)
     }
 
+    /// Totals over a slice do not locate individual steps. A single reported step can recur
+    /// throughout stationary activity and fragment a whole night (SCIENCE.md 3.1).
+    static func walkingIntervals(_ steps: [StepSlice], activity: [MotionRecord], through end: Date) -> [DateInterval] {
+        steps.compactMap { slice in
+            guard slice.steps > 0 else { return nil }
+            let span = slice.interval
+            guard slice.steps == DisplayConventions.stationaryStepException,
+                  span.duration == DisplayConventions.stepSliceLength,
+                  span.end <= end else { return span }
+            // Find the state in force at the left edge of this half-open slice.
+            var low = 0, high = activity.count
+            while low < high {
+                let middle = low + (high - low) / 2
+                if activity[middle].start <= span.start { low = middle + 1 } else { high = middle }
+            }
+            guard low > 0, activity[low - 1].state == .still else { return span }
+            for record in activity[low...] {
+                if record.start >= span.end { break }
+                if record.state != .still { return span }
+            }
+            return nil
+        }
+    }
+
     private static func evaluate(_ day: Date, _ activity: [MotionRecord], _ steps: [StepSlice],
                                  _ habitualWake: ClockTime, _ now: Date, _ calendar: Calendar,
                                  bridgeGap: TimeInterval) -> NightDetection {
@@ -117,7 +141,7 @@ public enum NightDetector {
         let searchEnd = min(window.end, now)
         let closed = now >= window.end
 
-        let walking = steps.filter { $0.steps > 0 }.map(\.interval)
+        let walking = walkingIntervals(steps, activity: activity, through: searchEnd)
         var stationary: [DateInterval] = []
         var unknown: [DateInterval] = []
         var covered: TimeInterval = 0
@@ -184,7 +208,7 @@ public enum NightDetector {
         if let night = candidates.max(by: { $0.duration < $1.duration }) {
             if closed { return .night(night) }
             // A discarded still block or unknown tail cannot confirm waking.
-            // Positive step slices count as movement, only up to the time of the query.
+            // Retained step slices count as movement, only up to the time of the query.
             let moving = IntervalMath.subtract([search], still + gaps)
             let hasMovement = IntervalMath.union(moving + walking).contains {
                 min($0.end, searchEnd).timeIntervalSince(max($0.start, night.end)) >= DisplayConventions.detectionBridgeGap

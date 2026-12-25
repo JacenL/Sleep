@@ -86,8 +86,9 @@ public enum DisplayConventions {
     public static let detectionCoverageThreshold = 0.9
     /// "No sleep detected" becomes provisional this long after habitual wake time on D.
     public static let provisionalNoSleepDelay: TimeInterval = 2 * 3600
-    /// Step history can only be read as totals over a range, so it is read in slices of this length; a slice with
-    /// any steps counts as movement (agreed with the user 2026-11-13).
+    /// Owner-approved stationary exception (2026-12-25, SCIENCE.md 3.1), only in a full slice.
+    static let stationaryStepException = 1
+    /// Step history reports totals over a range. Slice length agreed with the owner 2026-11-13.
     public static let stepSliceLength: TimeInterval = 5 * 60
     /// A bedtime logged by a Shortcuts action and left open longer than this is discarded in favour of motion
     /// detection, since a missed wake-up is likelier than a sleep this long.

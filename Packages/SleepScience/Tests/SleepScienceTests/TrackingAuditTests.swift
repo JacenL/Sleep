@@ -44,14 +44,17 @@ struct TrackingAuditTests {
                         StepSlice(interval: DateInterval(start: left.addingTimeInterval(Double(i * 300)),
                                                         duration: 300), steps: 1)
                     }
-                    // Two distinct input paths must give the same endpoints.
+                    // The same one-step conflicts now preserve an entirely stationary night.
+                    #expect(detect([moving, still, up], slices) == .night(reference))
+                    let walking = slices.map { StepSlice(interval: $0.interval, steps: 2) }
+                    // Two distinct paths for real interruptions must still give the same endpoints.
                     let result = detect(activity)
-                    let viaSteps = detect([moving, still, up], slices)
+                    let viaSteps = detect([moving, still, up], walking)
                     let expected = singleGapResult(reference, before: before, gap: gap, after: after)
                     #expect(result == expected, "length \(length), gap \(gap), offset \(before)")
                     #expect(viaSteps == expected, "length \(length), gap \(gap), offset \(before)")
                     let extended = singleGapResult(reference, before: before, gap: gap, after: after, joinBelow: 60)
-                    for (records, steps) in [(activity, []), ([moving, still, up], slices)] {
+                    for (records, steps) in [(activity, []), ([moving, still, up], walking)] {
                         let replay = try #require(NightDetector.replay(nightEndingOn: day, activity: records,
                                                                        steps: steps, now: window.end,
                                                                        calendar: clock.calendar))
