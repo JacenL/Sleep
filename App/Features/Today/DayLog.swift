@@ -40,7 +40,10 @@ struct DayLog: View {
         .toolbar {
             Menu("Add", systemImage: "plus") {
                 Button("Nap", systemImage: "powersleep") { draft = NapDraft(day: model.day, now: .shownNow) }
-                Button("Activity", systemImage: "fork.knife") { activity = ActivityDraft(day: model.day, now: .shownNow) }
+                activityChoices([.caffeine, .meal, .exercise])
+                Menu("More", systemImage: "ellipsis.circle") {
+                    activityChoices(DayEventKind.context)
+                }
             }
         }
         .sheet(item: $draft) { NapEditor(draft: $0) }
@@ -64,6 +67,16 @@ struct DayLog: View {
         .onDisappear { model.workouts.leave() }
     }
 
+    private func activityChoices(_ kinds: [DayEventKind]) -> some View {
+        ForEach(kinds, id: \.self) { kind in
+            Button(kind.title, systemImage: kind.symbol) {
+                var entry = ActivityDraft(day: model.day, now: .shownNow)
+                entry.kind = kind
+                activity = entry
+            }
+        }
+    }
+
     @ViewBuilder private var timeline: some View {
         let rows = model.rows
         // A day with only untimed notes needs no empty section above them.
@@ -74,7 +87,7 @@ struct DayLog: View {
                 } else if rows.isEmpty && model.notes.isEmpty && !model.incomplete {
                     VStack(alignment: .leading, spacing: Spacing.xs) {
                         Text("Nothing logged for this day").font(.headline)
-                        Text("Add a nap, meal, caffeine or exercise with +.").font(.subheadline).foregroundStyle(Palette.secondaryText)
+                        Text("Tap + to log a nap or activity.").font(.subheadline).foregroundStyle(Palette.secondaryText)
                     }.padding(.vertical, Spacing.xs)
                 }
                 ForEach(rows, content: entry)
@@ -82,7 +95,7 @@ struct DayLog: View {
                     Button("Some sleep couldn’t be read. Try again") { reads += 1 }
                 }
             } footer: { ListCaption {
-                if !rows.isEmpty { Text("Activities don’t change the prediction. Things logged close together may be unrelated.") }
+                if !rows.isEmpty { Text("Timed naps count toward predicted energy. Activities and check-ins are for comparison only.") }
             } }
         }
     }
@@ -253,7 +266,7 @@ struct ActivityEditor: View {
                 Section {
                     Picker("Activity", selection: $draft.kind) {
                         ForEach(DayEventKind.allCases, id: \.self) { kind in
-                            Text(kind.title).tag(kind)
+                            Label(kind.title, systemImage: kind.symbol).tag(kind)
                         }
                     }
                     if draft.kind == .caffeine {
@@ -269,11 +282,11 @@ struct ActivityEditor: View {
                 } footer: { ListCaption {
                     if draft.time == nil { Text("Choose the time to save this.") }
                     if draft.kind == .caffeine {
-                        Text("Use the label if you know the amount. Leave it blank if unsure. Caffeine stays in Day log and doesn’t change your forecast.")
-                    } else if DayEventKind.context.contains(draft.kind) {
-                        Text("This records a moment in Day log. It doesn’t change your sleep or forecast.")
-                    } else if draft.kind != .exercise {
-                        Text("Meal size is relative to your usual meal. Choose Meal to skip the size.")
+                        Text("Leave the amount blank if unsure. Caffeine doesn’t change predicted energy yet.")
+                    } else if DayEventKind.context.contains(draft.kind) || draft.kind == .exercise {
+                        Text("Saved in Day log only.")
+                    } else {
+                        Text("Size is relative to your usual meal. Meals don’t change predicted energy yet.")
                     }
                 } }
                 if let id = draft.record {
@@ -312,6 +325,9 @@ struct ChosenTimePicker: View {
 
     var body: some View {
         DatePicker(title, selection: Binding(get: { choice ?? suggestion }, set: { choice = $0 }), in: ...Date.shownNow)
+        if choice == nil, suggestion <= .shownNow {
+            Button("Use \(Formatting.moment(suggestion))") { choice = suggestion }
+        }
     }
 }
 

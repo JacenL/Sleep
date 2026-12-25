@@ -5,11 +5,12 @@ import SwiftUI
 @MainActor @Observable
 final class Journal {
     enum Sheet: Identifiable {
-        case nap(NapDraft), rest, caffeine, log(Date), day(Date)
+        case nap(NapDraft), rest, caffeine, edit(ActivityDraft), log(Date), day(Date)
         var id: String {
             switch self {
             case .nap(let draft): "nap-" + draft.id.uuidString
             case .caffeine: "caffeine"
+            case .edit(let draft): draft.id.uuidString
             case .rest: "rest"
             case .log(let day): "log-\(day.timeIntervalSinceReferenceDate)"
             case .day(let day): "day-\(day.timeIntervalSinceReferenceDate)"
@@ -21,7 +22,12 @@ final class Journal {
         let id = UUID()
         var text: String
         /// The activity an Undo removes. An edited one has a new id, so Undo can't reach it.
-        var activity: UUID?
+        struct Activity: Equatable {
+            let id: UUID
+            let kind: DayEventKind
+            let time: Date
+        }
+        var activity: Activity?
         /// The nap to open from here.
         var nap: NapReceipt?
         var isBrief: Bool { activity == nil && nap == nil }
@@ -48,8 +54,9 @@ final class Journal {
 
     func log(_ kind: DayEventKind) {
         do {
-            let id = try environment.logEvent(kind, at: .shownNow, now: .shownNow)
-            show(Receipt(text: kind.title + " saved in Day log.", activity: id))
+            let time = Date.shownNow
+            let id = try environment.logEvent(kind, at: time, now: time)
+            show(Receipt(text: kind.title + " saved in Day log.", activity: .init(id: id, kind: kind, time: time)))
         } catch { problem = error.localizedDescription }
     }
 
@@ -111,10 +118,16 @@ struct QuickRow: View {
             } label: { word("Nap") }
             divider
             Menu {
-                ForEach(DayEventKind.allCases.filter { !DayEventKind.context.contains($0) }, id: \.self) { kind in
-                    Button(kind.title, systemImage: kind.symbol) { journal.log(kind) }
+                Section {
+                    Button("Caffeine", systemImage: "cup.and.saucer") { journal.log(.caffeine) }
+                    Button("Caffeine with amount…", systemImage: "plus.circle") { journal.sheet = .caffeine }
                 }
-                Button("Caffeine with amount…", systemImage: "plus.circle") { journal.sheet = .caffeine }
+                Section {
+                    ForEach([DayEventKind.meal, .lightMeal, .usualMeal, .largeMeal], id: \.self) { kind in
+                        Button(kind.title, systemImage: kind.symbol) { journal.log(kind) }
+                    }
+                }
+                Button("Exercise", systemImage: "figure.run") { journal.log(.exercise) }
                 Menu("More", systemImage: "ellipsis.circle") {
                     ForEach(DayEventKind.context, id: \.self) { kind in
                         Button(kind.title, systemImage: kind.symbol) { journal.log(kind) }
@@ -143,6 +156,7 @@ struct QuickRow: View {
 struct JournalNotice: View {
     @Environment(Dashboard.self) private var dashboard
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var type
 
     var body: some View {
         let journal = dashboard.journal
@@ -165,11 +179,20 @@ struct JournalNotice: View {
     }
 
     private func confirmation(_ receipt: Journal.Receipt, _ journal: Journal) -> some View {
-        HStack(alignment: .firstTextBaseline) {
+        let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+        return layout {
             Text(receipt.text).accessibilityIdentifier("journal-receipt")
-            Spacer(minLength: Spacing.s)
-            if let id = receipt.activity {
-                Button("Undo") { journal.undo(id) }.frame(minWidth: 44, minHeight: 44).fontWeight(.semibold)
+            if !type.isAccessibilitySize { Spacer(minLength: Spacing.s) }
+            if let item = receipt.activity {
+                HStack(spacing: Spacing.m) {
+                    Button("Edit") {
+                        journal.clear(receipt.id)
+                        journal.sheet = .edit(ActivityDraft(editing: item.id, kind: item.kind, time: item.time))
+                    }
+                    .frame(minWidth: 44, minHeight: 44).fontWeight(.semibold)
+                    Button("Undo") { journal.undo(item.id) }.frame(minWidth: 44, minHeight: 44).fontWeight(.semibold)
+                }
             }
             if let nap = receipt.nap {
                 Button("View") { journal.open(nap) }.frame(minWidth: 44, minHeight: 44).fontWeight(.semibold)
@@ -195,6 +218,8 @@ struct JournalSheets: ViewModifier {
                 Group {
                     switch sheet {
                     case .nap(let draft): NapEditor(draft: draft) { journal.saved($0, given: dashboard.snapshot) }
+                    case .edit(let draft):
+                        ActivityEditor(draft: draft, environment: journal.environment)
                     case .caffeine:
                         ActivityEditor(draft: .caffeineNow, environment: journal.environment)
                     case .rest: RestEditor()
