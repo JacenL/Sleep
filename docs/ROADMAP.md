@@ -6,12 +6,12 @@
 
 | | |
 | --- | --- |
-| Code | Start from pushed main. 9e49b2e includes the energy estimates, reminder fixes and Today wake control. Local m2-data-layer remains at dae1b9f in its own worktree. |
-| Tests | 226 science and 235 app tests passed. Five reminder UI tests passed on iPhone Air with actual notification delivery for both types. Five energy and journal UI flows passed during development. The entire UI suite was not rerun. |
-| iPhone | Installed 1.0.1 build 2 (9e49b2e) on December 25. Verified the signed app and controls, migration on a disposable Air, identical sleep rows after install and the new optional field on device after first open. |
+| Code | Start from local `main`. It is ahead of `origin/main`: the "so far" night and the clearer screens (`ff1ddfc` to `c15a89f`) are committed and not pushed, because the owner hasn't asked for that. Local `m2-data-layer` remains at `dae1b9f` in its own worktree. |
+| Tests | 233 science and 242 app tests pass on the installed code. The whole UI suite ran over three simulators. Its one failure was a test looking for the old Month caption, fixed and rerun. After the last app change (the ball shows the exact figure for now) only the Today tests and the main accessibility audit were run again. |
+| iPhone | Installed 1.0.1 build 3 (`c15a89f`) on December 25. App and controls are signed, and every table in the database is the same as in the backup taken before it. Not opened from here, so the new screens have only been looked at in the simulator. |
 | Next step | Item 1 below, as new nights come in |
 | Dates | **January 1, 1:56 AM Eastern**: the free signing of the app and its controls runs out. Renewing needs the owner's yes: CLAUDE.md, "On the owner's iPhone" |
-| Other folders | Codex works in `sleep-codex-clock`, on `main` for this release. `sleep-claude` is clean and at `b6d9470`, so merge `main` into it first. `sleep-codex` holds uncommitted first drafts of the nap and McCauley work. Newer versions of both are here, so don't merge them. Don't delete them without the owner's yes |
+| Other folders | Codex works in `sleep-codex-clock`, which has `main` checked out. Claude's `sleep-claude` is on `claude/clear-morning`, the same commit as `main`. `sleep-codex` holds uncommitted first drafts of the nap and McCauley work. Newer versions of both are here, so don't merge them. Don't delete them without the owner's yes |
 
 ### What comes next
 
@@ -19,6 +19,9 @@
    ("What changed on December 25" below). It was found on the nights it repairs, so that
    isn't a test of it. Compare fresh nights with what the owner remembers, and count false
    zeros, missed wakings and wrong ends separately. Nights already settled stay as saved.
+   On the same mornings, compare "Last night so far" with where the night settles (SCIENCE.md 3.1,
+   "Opening the app in the morning"). It was checked on three. A night with real
+   interruptions hasn't been seen yet.
 2. **Check delivery on device.** Settings → Reminders shows only requests
    returned by iOS and offers a test check-in. An open bedtime pauses the queue.
    Also test Lock Screen controls while editing and the wake alarm.
@@ -52,6 +55,17 @@ Don't act on these without an answer.
   through iCloud. It would break the rule that everything stays on the phone.
   It was offered and not answered, so it is not built.
 - Which alertness model to use in the long run (M2b below).
+
+### December 25 night so far and clearer screens
+
+- `AppEnvironment.openSince` is set only while the app is in front and goes to
+  `NightDetectionService.run(openSince:)`, which calls `NightDetector.nightSoFar` for a night that is
+  still undecided. `RootView` looks again every 5 minutes. `ManualSleepStore.nightSoFar` drives
+  the "so far" words and isn't stored. No stored model, published parameter or rule version changed.
+- A "Good night" bedtime is used by the night so far, kept on it, and put back if the night is
+  undecided again.
+- The owner likes the yarn theme and found parts of it hard to read. DESIGN.md, "Readable before it
+  is wool", records that. VoiceOver hasn't been tried by hand on the new screens.
 
 ### December 25 energy and reminder release
 
