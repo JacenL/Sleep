@@ -94,6 +94,23 @@ public enum NightDetector {
         evaluate(day, activity, steps, habitualWake, now, calendar, bridgeGap: DisplayConventions.detectionBridgeGap)
     }
 
+    /// The night as it stands when the app is opened in the morning, before 15 minutes of movement have confirmed the
+    /// waking (SCIENCE.md 3.1, "Opening the app in the morning"). Someone with the app open is up, so the night ends no
+    /// later than `opened`. Always provisional: ask `detect` first, and ask again while the window is open.
+    /// Nil where the opening says nothing about waking. Before the usual mid-sleep it may be the last look at the phone
+    /// before bed, and a still stretch short enough to be a nap may be a phone lying beside someone who is up.
+    public static func nightSoFar(nightEndingOn day: Date, activity: [MotionRecord], steps: [StepSlice],
+                                  opened: Date, schedule: HabitualSchedule, calendar: Calendar) -> DateInterval? {
+        guard let window = window(forNightEndingOn: day, calendar: calendar), window.contains(opened), opened < window.end,
+              let middle = [window.start, window.end].compactMap({ schedule.midSleep.on(day: $0, in: calendar) })
+                  .first(where: window.contains), opened >= middle,
+              case .night(let night) = evaluate(day, activity, steps, schedule.wake, opened, calendar,
+                                                bridgeGap: DisplayConventions.detectionBridgeGap, isUp: true),
+              night.duration >= DisplayConventions.napMaximumDuration
+        else { return nil }
+        return night
+    }
+
     /// Run a paired diary check only on completed windows. The public automatic
     /// detector has no parameter that could switch it to the comparison rule.
     public static func replay(nightEndingOn day: Date, activity: [MotionRecord], steps: [StepSlice],
@@ -134,7 +151,7 @@ public enum NightDetector {
 
     private static func evaluate(_ day: Date, _ activity: [MotionRecord], _ steps: [StepSlice],
                                  _ habitualWake: ClockTime, _ now: Date, _ calendar: Calendar,
-                                 bridgeGap: TimeInterval) -> NightDetection {
+                                 bridgeGap: TimeInterval, isUp: Bool = false) -> NightDetection {
         guard let window = window(forNightEndingOn: day, calendar: calendar), now > window.start else {
             return .undecided
         }
@@ -206,7 +223,7 @@ public enum NightDetector {
         // Select before checking wake evidence. An earlier short stretch must not
         // stand in for a longer one that is still in progress.
         if let night = candidates.max(by: { $0.duration < $1.duration }) {
-            if closed { return .night(night) }
+            if closed || isUp { return .night(night) }
             // A discarded still block or unknown tail cannot confirm waking.
             // Retained step slices count as movement, only up to the time of the query.
             let moving = IntervalMath.subtract([search], still + gaps)

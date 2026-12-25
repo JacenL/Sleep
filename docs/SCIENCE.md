@@ -310,6 +310,20 @@ no night data from a higher-ranked source and no hand entry.
   candidate even without a confirmed wake. "No sleep detected" is
   provisional from two hours after habitual wake time. A later candidate
   replaces it before the window closes at 14:00.
+- **Opening the app in the morning** (approved by the owner 2026-12-25, a convention).
+  The 15 min of movement above is why a night used to stay missing when the app was
+  opened right after waking. Someone with the app open is up, so while it is in front an
+  undecided night is shown as it stood when the app was opened: the longest
+  candidate up to then, ending no later than the opening. It is labelled "Last night
+  so far" and stays provisional. The app looks again every 5 min while open. Once movement
+  confirms the waking the label goes, and if the owner sleeps again the longer night
+  replaces it. Debt and predicted energy use the night so far in the meantime. An opening
+  says nothing about waking, and the ordinary rule applies, when it comes **before the
+  usual mid-sleep** (section 2), where it may be the last look at the phone before bed, or
+  when the still stretch is **under 3 h**, the limit between a nap and a night (rule 6).
+  Checked by replay on the phone's motion history of December 18 to 24: on the three mornings with
+  an opening before the night was confirmed, it gave the start and end that detection
+  later settled on, to within seconds. Three mornings are a check, not a validation.
 - **Back-fill.** On first run and after any gap in use, every undecided
   night in the available history is evaluated in one pass. Resolve closed
   windows first. Use prior nights in the 28 loaded dates, including newly
