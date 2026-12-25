@@ -280,17 +280,23 @@ agent's own memory or chat.
 
 | Agent | Folder | Branch | Simulators |
 | --- | --- | --- | --- |
-| Gemini | `sleep` (the main folder) | `m2-data-layer` | iPhone 17 Pro |
-| Claude | `sleep-claude` | `claude/<task>` | iPhone 17 Pro Max, iPhone 17e |
-| Codex | `sleep-codex-clock` | `codex/<task>` | iPhone 17 |
+| Gemini | `Sleep` (the main folder) | `m2-data-layer` | iPhone 17 Pro |
+| Claude | `Sleep/sleep-claude` | `claude/<task>` | iPhone 17 Pro Max, iPhone 17e |
+| Codex | `Sleep/sleep-codex-clock` | `codex/<task>` | iPhone 17 |
 
 The owner's own phone is an iPhone 17. They asked for testing on that size, not
 on the iPhone Air.
 
-The folders sit side by side and share one repository, so a commit made
+The other folders sit inside `Sleep` and share its repository, so a commit made
 in one is visible in all. Uncommitted changes are not. `sleep-codex` is Codex's old
 folder, with first drafts that newer code replaced. Don't merge them, and don't
 delete them without the owner's yes.
+
+Git in the main folder ignores them because `.git/info/exclude` lists them by name.
+That file is local and never pushed. Add any new worktree to it, or its folder can be
+committed by mistake. `grep -r` and `find` run from `Sleep` also search the other
+agents' copies, so use `git grep` there. If a folder is ever moved, delete its
+`Packages/SleepScience/.build`, which has the old path built in.
 
 - **Stay in your own folder.** Read another agent's work through git
   (`git log --all`, `git show <branch>:<file>`). Never edit, switch or clean
@@ -317,8 +323,8 @@ delete them without the owner's yes.
 - **The iPhone takes one build at a time.** Install only from `m2-data-layer`
   or `main`, so a half-finished branch never replaces the owner's app.
 - `private-sleep` in the extra folders is a link to the one real copy in
-  `sleep`. A change there changes it for everyone. A new worktree needs the
-  link and its own `xcodegen` run.
+  `Sleep`. A change there changes it for everyone. A new worktree needs the
+  link (`ln -s ../private-sleep private-sleep`) and its own `xcodegen` run.
 
 **Picking up:**
 

@@ -6,12 +6,12 @@
 
 | | |
 | --- | --- |
-| Code | Start from pushed `main`. It includes the "so far" night and the clearer screens (`ff1ddfc` to `c15a89f`). Local `m2-data-layer` remains at `dae1b9f` in its own worktree. |
+| Code | Start from pushed `main`. It includes the "so far" night and the clearer screens (`ff1ddfc` to `c15a89f`). `m2-data-layer`, in the main folder, is at the same commit. |
 | Tests | 233 science and 242 app tests pass on the installed code. The whole UI suite ran over three simulators. Its one failure was a test looking for the old Month caption, fixed and rerun. After the last app change (the ball shows the exact figure for now) only the Today tests and the main accessibility audit were run again. |
 | iPhone | Installed 1.0.1 build 3 (`c15a89f`) on December 25. App and controls are signed, and every table in the database is the same as in the backup taken before it. Not opened from here, so the new screens have only been looked at in the simulator. |
 | Next step | Item 1 below, as new nights come in |
 | Dates | **January 1, 1:56 AM Eastern**: the free signing of the app and its controls runs out. Renewing needs the owner's yes: CLAUDE.md, "On the owner's iPhone" |
-| Other folders | Codex works in `sleep-codex-clock`, which has `main` checked out. Claude's `sleep-claude` is on `claude/clear-morning`, the same commit as `main`. `sleep-codex` holds uncommitted first drafts of the nap and McCauley work. Newer versions of both are here, so don't merge them. Don't delete them without the owner's yes |
+| Other folders | All sit inside `Sleep` since December 25. Codex works in `sleep-codex-clock`, which has `main` checked out. Claude's `sleep-claude` is on `claude/clear-morning`, the same commit as `main`. `sleep-codex` holds uncommitted first drafts of the nap and McCauley work. Newer versions of both are here, so don't merge them. Don't delete them without the owner's yes |
 
 ### What comes next
 
