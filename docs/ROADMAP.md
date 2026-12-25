@@ -6,7 +6,7 @@
 
 | | |
 | --- | --- |
-| Code | Start from local `main`. It is ahead of `origin/main`: the "so far" night and the clearer screens (`ff1ddfc` to `c15a89f`) are committed and not pushed, because the owner hasn't asked for that. Local `m2-data-layer` remains at `dae1b9f` in its own worktree. |
+| Code | Start from pushed `main`. It includes the "so far" night and the clearer screens (`ff1ddfc` to `c15a89f`). Local `m2-data-layer` remains at `dae1b9f` in its own worktree. |
 | Tests | 233 science and 242 app tests pass on the installed code. The whole UI suite ran over three simulators. Its one failure was a test looking for the old Month caption, fixed and rerun. After the last app change (the ball shows the exact figure for now) only the Today tests and the main accessibility audit were run again. |
 | iPhone | Installed 1.0.1 build 3 (`c15a89f`) on December 25. App and controls are signed, and every table in the database is the same as in the backup taken before it. Not opened from here, so the new screens have only been looked at in the simulator. |
 | Next step | Item 1 below, as new nights come in |
