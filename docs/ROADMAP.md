@@ -8,7 +8,8 @@
 | --- | --- |
 | Code | The December 25 release combines the December 24 milestone with prospective detection, paired check-ins, Day log and WidgetKit controls. Start new work from the combined main branch. |
 | Tests | 221 science tests, 224 app tests and three focused UI tests passed on the new code. iPhone Air built. Both empty and populated screens were inspected. The prior milestone passed its full suite on December 24. |
-| iPhone | The previous install was the December 24 milestone. The new optional fields passed a rehearsal with a private backup in a disposable iPhone Air simulator. |
+| iPhone | Release `7948f1b` installed from main on December 25. Both signatures verified. A private iPhone Air rehearsal preserved existing data and left new optional fields empty. Pre-install and post-install sleep, check-in and journal records matched exactly. The app was left closed to avoid recording artificial activity. |
+| Signing | The app expires December 29, 2026 at 5:21 PM Eastern. The extension expires January 1, 2027 at 1:04 AM Eastern. Arrange renewal before the earlier date. |
 | Next step | Check prompts, compare new nights with independent diary reports and collect paired ratings. |
 | Older work | The original Codex nap and McCauley drafts are superseded. Preserve them separately. |
 
