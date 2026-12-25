@@ -276,6 +276,13 @@ private struct ForecastBasis: View {
                          : "Times use the median of your latest \(forecast.schedule.daysUsed) nights with a main sleep interval.")
                 } }
                 Section {
+                    DisclosureGroup("What changes predicted energy?") {
+                        Text("Your sleep history, nightly target and daily rhythm shape the forecast. A nap counts once it has a wake time.")
+                        Text("Rest timers and length-only notes don’t count as sleep. Caffeine, meals, exercise and other notes stay in Day log for comparison.")
+                        Text("Check-ins help compare predictions. They don’t adjust the curve.")
+                    }
+                }
+                Section {
                     ForEach(nights.reversed(), id: \.day) { day in
                         VStack(alignment: .leading, spacing: 4) {
                             Text(Formatting.day(day.day)).font(.headline)

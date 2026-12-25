@@ -82,7 +82,9 @@ private struct EntryRow: View {
     var body: some View {
         VStack(alignment: .leading) {
             if let end = entry.end {
-                Text("\(Formatting.day(entry.start)) \(Formatting.time(entry.start)) – \(Formatting.time(end))")
+                let overnight = !Calendar.current.isDate(entry.start, inSameDayAs: end)
+                let wake = overnight ? Formatting.day(end) + " " + Formatting.time(end) : Formatting.time(end)
+                Text(Formatting.day(entry.start) + " " + Formatting.time(entry.start) + " – " + wake)
                 Text(Formatting.duration(end.timeIntervalSince(entry.start)) + " · "
                      + SleepDataViewModel.originText([entry.origin]))
                     .font(.footnote).foregroundStyle(Palette.secondaryText)
@@ -157,7 +159,7 @@ struct SleepSourceControls: View {
         Group {
             motionStatus
             if model.motionAvailable {
-                Text("Keep your phone near your bed. Motion and steps help estimate time in bed. Quiet time awake can look like sleep.")
+                Text("Keep your phone nearby. Motion and steps help estimate time in bed. Quiet time awake can look like sleep.")
                     .font(.footnote).foregroundStyle(Palette.secondaryText)
             }
             switch model.healthAccess {
@@ -168,7 +170,7 @@ struct SleepSourceControls: View {
                 Text("Include sleep recorded by a watch or another app. Sleep only asks to read sleep records.")
                     .font(.footnote).foregroundStyle(Palette.secondaryText)
             case .requested:
-                Text("Health access was asked for. If no Health sleep appears, check Settings › Health › Data Access & Devices › Sleep.")
+                Text("Missing sleep from Health? Check Settings › Health › Data Access & Devices › Sleep.")
                     .font(.footnote).foregroundStyle(Palette.secondaryText)
             }
             if model.requestingAccess { ProgressView("Updating sleep data") }

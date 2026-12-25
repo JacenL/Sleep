@@ -32,10 +32,18 @@ struct EntryEditorView: View {
     var body: some View {
         NavigationStack {
             CozyList {
-                DatePicker("Fell asleep", selection: $start, in: ...Date.now)
-                DatePicker("Woke up", selection: $end, in: ...Date.now)
+                Section {
+                    DatePicker("Fell asleep", selection: $start, in: ...Date.now)
+                    DatePicker("Woke up", selection: $end, in: ...Date.now)
+                    if Calendar.current.isDateInToday(end) {
+                        Button("Just woke up", systemImage: "sun.horizon") { end = .now }
+                    }
+                }
                 if end > start {
-                    LabeledContent("Duration", value: Formatting.duration(end.timeIntervalSince(start)))
+                    LabeledContent("Duration") {
+                        Text(Formatting.duration(end.timeIntervalSince(start)))
+                            .font(.headline).monospacedDigit()
+                    }
                 } else {
                     Text("Wake-up must be after falling asleep.").foregroundStyle(Palette.secondaryText)
                 }
