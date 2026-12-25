@@ -17,14 +17,16 @@ enum Knit {
     enum Yarn {
         static let ground: UInt32 = 0x26332B
         static let missing: UInt32 = 0x3D4B42
-        /// Undyed wool for the shortest nights, then more dips in the indigo.
-        static let shades: [UInt32] = [0xEADFC9, 0xC8D3D3, 0x9DBBCB, 0x6F9DC4, 0x4B7FBC]
+        /// Undyed wool for the shortest nights, then weld, then more dips in the indigo. Each step changes hue as well as
+        /// depth, so neighbours can be told apart in a row a few points high (`PaletteTests`).
+        static let shades: [UInt32] = [0xFBE2A4, 0xB0DDB2, 0x76CACA, 0x62A4E0, 0x3C76E0]
     }
 
     static let stitch: CGFloat = 4.4
 
     /// Safe off the main thread. A year is about 30,000 stitches, so it is drawn once and kept as a picture.
-    static func image(_ rows: [Row], width: CGFloat, rowHeight: CGFloat, scale: CGFloat, stitch: CGFloat = stitch) -> UIImage {
+    /// `plainGround` leaves out the undyed stitches, so on a blanket of thin rows only sleep has texture.
+    static func image(_ rows: [Row], width: CGFloat, rowHeight: CGFloat, scale: CGFloat, stitch: CGFloat = stitch, plainGround: Bool = false) -> UIImage {
         let size = CGSize(width: width, height: max(1, rowHeight * CGFloat(rows.count)))
         let format = UIGraphicsImageRendererFormat()
         format.scale = scale
@@ -40,9 +42,9 @@ enum Knit {
                 let dyes = (0..<columns).map { column -> Wool.Dye? in
                     let middle = (Double(column) + 0.5) / Double(columns)
                     if let shade = row.shade, row.spans.contains(where: { $0.contains(middle) }) { return Wool.Dye(Yarn.shades[shade]) }
-                    return row.isMissing ? Wool.Dye(Yarn.missing) : ground
+                    return row.isMissing ? Wool.Dye(Yarn.missing) : plainGround ? nil : ground
                 }
-                Wool.course(dyes, y: CGFloat(index) * rowHeight, height: rowHeight, stitch: w, seed: index, in: context)
+                Wool.course(dyes, y: CGFloat(index) * rowHeight, height: rowHeight, stitch: w, seed: index, relief: plainGround ? 0.6 : 1, in: context)
             }
         }
     }
@@ -58,8 +60,8 @@ enum Knit {
     }
 }
 
-/// A length of knitting in one colour, on the page's own ground. Recorded sleep is plain. Estimated sleep has flecks of the
-/// ground worked in, where both kinds appear together. When everything on a chart is an estimate, the caption says so
+/// A length of knitting in one colour, on the page's own ground. Recorded sleep is plain. Estimated sleep has flecks of a
+/// paler yarn worked in, where both kinds appear together. When everything on a chart is an estimate, the caption says so
 /// once and the knitting stays plain (DESIGN.md, "Measured vs predicted").
 struct SleepBar: View {
     var striped = false
@@ -71,14 +73,14 @@ struct SleepBar: View {
             let courses = max(1, Int((size.height / (stitch * 0.95)).rounded()))
             let columns = max(1, Int((size.width / stitch).rounded()))
             let (w, h) = (size.width / CGFloat(columns), size.height / CGFloat(courses))
-            let dye = Wool.Dye(color, in: context.environment), fleck = Wool.Dye(Palette.background, in: context.environment)
+            let dye = Wool.Dye(color, in: context.environment), fleck = dye.toward(Wool.Dye(Palette.background, in: context.environment), 0.5)
             context.withCGContext { cg in
                 cg.clip(to: CGRect(origin: .zero, size: size))
-                cg.setFillColor(dye.darker(0.42).cg)
+                cg.setFillColor(dye.darker(0.24).cg)
                 cg.fill(CGRect(origin: .zero, size: size))
                 for course in 0..<courses {
                     let dyes = (0..<columns).map { column -> Wool.Dye? in striped && (column + course * 2) % 4 == 0 ? fleck : dye }
-                    Wool.course(dyes, y: CGFloat(course) * h, height: h, stitch: w, seed: course, in: cg)
+                    Wool.course(dyes, y: CGFloat(course) * h, height: h, stitch: w, seed: course, relief: 0.5, in: cg)
                 }
             }
         }

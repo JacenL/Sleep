@@ -69,7 +69,17 @@ struct ShortNightBlock: View {
                 }
         }
         .chartYScale(domain: min(-top * 0.3, (values.min() ?? 0) - 0.5)...top)
-        .chartYAxis(.hidden)
+        .chartYAxis {
+            AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { mark in
+                AxisGridLine(stroke: .init(lineWidth: 0.75, dash: [2, 3])).foregroundStyle(Palette.secondaryText.opacity(0.35))
+                AxisValueLabel {
+                    if let extra = mark.as(Double.self), extra != 0 {
+                        Text(extra.formatted(.number.precision(.fractionLength(0)).sign(strategy: .always()))).font(.caption2.monospacedDigit())
+                            .foregroundStyle(Palette.secondaryText).dynamicTypeSize(...DynamicTypeSize.large)
+                    }
+                }
+            }
+        }
         .chartXAxis {
             if !size.isAccessibilitySize {
                 AxisMarks(values: [days[0], days[days.count / 2], last.day]) { mark in
@@ -79,7 +89,7 @@ struct ShortNightBlock: View {
                 }
             }
         }
-        .frame(height: 124)
+        .frame(height: 140)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Trend of repeated short nights")
         .accessibilityValue(Self.headline(Int(last.extraLapses.rounded())))

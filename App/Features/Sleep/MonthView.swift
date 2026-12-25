@@ -109,7 +109,7 @@ struct MonthView: View {
             } else if model.hasLoaded, !model.days.contains(where: \.hasData) {
                 Text("No sleep recorded this month.").font(.footnote).foregroundStyle(Palette.secondaryText)
             }
-            Text("A full square meets your target, by estimated time asleep.").font(.caption).foregroundStyle(Palette.secondaryText)
+            Text("A full square meets your target, by estimated time asleep. The times are as recorded.").font(.caption).foregroundStyle(Palette.secondaryText)
         }
         .task(id: Key(month: model.first, revision: revision)) { await model.load() }
     }
@@ -140,9 +140,9 @@ struct MonthView: View {
                         } else {
                             Rectangle().strokeBorder(Palette.secondaryText.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
                         }
-                    }.frame(height: 28)
+                    }.frame(height: 36)
                     Text(day.hasData ? Formatting.compactDuration(day.totalSleep) : "–")
-                        .font(.caption2.monospacedDigit())
+                        .font(.caption.weight(.medium).monospacedDigit())
                         .foregroundStyle(Palette.secondaryText)
                         .minimumScaleFactor(0.65)
                 }.contentShape(Rectangle())

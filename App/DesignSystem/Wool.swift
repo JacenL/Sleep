@@ -17,6 +17,7 @@ enum Wool {
 
         func lighter(_ t: Double) -> Dye { mixed(1, t) }
         func darker(_ t: Double) -> Dye { mixed(0, t) }
+        func toward(_ other: Dye, _ t: Double) -> Dye { Dye(r: r + (other.r - r) * t, g: g + (other.g - g) * t, b: b + (other.b - b) * t) }
         private func mixed(_ to: Double, _ t: Double) -> Dye { Dye(r: r + (to - r) * t, g: g + (to - g) * t, b: b + (to - b) * t) }
         var cg: CGColor { CGColor(srgbRed: r, green: g, blue: b, alpha: 1) }
         var color: Color { Color(.sRGB, red: r, green: g, blue: b) }
@@ -34,8 +35,9 @@ enum Wool {
 
     // MARK: Knitting
 
-    /// One row of stocking stitch from the left edge. A nil dye leaves the ground showing through.
-    static func course(_ dyes: [Dye?], y: CGFloat, height h: CGFloat, stitch w: CGFloat, seed: Int = 0, in context: CGContext) {
+    /// One row of stocking stitch from the left edge. A nil dye leaves the ground showing through. `relief` is how deep the
+    /// light and shade go: full on the big bands, less on bars, whose length has to be read before their texture.
+    static func course(_ dyes: [Dye?], y: CGFloat, height h: CGFloat, stitch w: CGFloat, seed: Int = 0, relief: Double = 1, in context: CGContext) {
         var strands: [Dye: (left: CGMutablePath, right: CGMutablePath)] = [:]
         for (column, dye) in dyes.enumerated() {
             guard let dye else { continue }
@@ -60,11 +62,11 @@ enum Wool {
             context.addPath(all)
             context.clip()
             // Dark where a stitch comes up through the row above, light on its shoulder.
-            let stops = [dye.darker(0.55).cg.copy(alpha: 0.75)!, dye.darker(0.5).cg.copy(alpha: 0)!, dye.lighter(0.55).cg.copy(alpha: 0.34)!, dye.lighter(0.5).cg.copy(alpha: 0)!, dye.darker(0.5).cg.copy(alpha: 0.35)!]
+            let stops = [dye.darker(0.55).cg.copy(alpha: 0.75 * relief)!, dye.darker(0.5).cg.copy(alpha: 0)!, dye.lighter(0.55).cg.copy(alpha: 0.34 * relief)!, dye.lighter(0.5).cg.copy(alpha: 0)!, dye.darker(0.5).cg.copy(alpha: 0.35 * relief)!]
             let shade = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: stops as CFArray, locations: [0, 0.26, 0.4, 0.66, 1])!
             context.drawLinearGradient(shade, start: CGPoint(x: 0, y: y - h * 0.22), end: CGPoint(x: 0, y: y + h * 1.02), options: [])
             context.restoreGState()
-            fibres(dyes, dye, y, h, w, seed, context)
+            if relief >= 1 { fibres(dyes, dye, y, h, w, seed, context) }
         }
     }
 

@@ -175,7 +175,7 @@ final class DataLayerUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-fixture", "irregular", "-tab", "sleep", "-nightsView", "Month"]
         app.launch()
-        let caption = app.staticTexts["A full square meets your target, by estimated time asleep."]
+        let caption = app.staticTexts["A full square meets your target, by estimated time asleep. The times are as recorded."]
         XCTAssertTrue(caption.waitForExistence(timeout: 8))
         let today = app.buttons[Date.now.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))].firstMatch
         XCTAssertTrue(today.waitForExistence(timeout: 5))

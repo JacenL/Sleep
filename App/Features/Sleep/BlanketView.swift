@@ -32,11 +32,27 @@ struct BlanketPattern: Sendable {
     /// Roomy while the blanket is young, finer as it grows, so a year still fits a few screens.
     var rowHeight: CGFloat {
         switch rows.count {
-        case ..<10: 18
-        case ..<22: 12
-        case ..<61: 7
-        case ..<181: 4.5
+        case ..<10: 22
+        case ..<22: 17
+        case ..<61: 11
+        case ..<181: 5
         default: 3
+        }
+    }
+
+    /// Dates down the side: every night while they fit, then the first night of each week, then of each month. The newest
+    /// night always has its own.
+    func dates(calendar: Calendar) -> [(row: Int, text: String)] {
+        let every = nights.count < 22 ? nil : nights.count < 61 ? Calendar.Component.weekOfYear : .month
+        // Newest first, so a week or a month starts on the last of its rows.
+        let marks = nights.indices.filter { row in
+            guard let every else { return true }
+            return row + 1 == nights.count ? false : !calendar.isDate(nights[row].id, equalTo: nights[row + 1].id, toGranularity: every)
+        }
+        let room = Int((14 / rowHeight).rounded(.up))
+        return ((nights.isEmpty ? [] : [0]) + marks.filter { $0 > 0 && (every == nil || $0 >= room) }).map { row in
+            let style = Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone)
+            return (row, nights[row].id.formatted(every == .month && row > 0 ? style.month(.abbreviated) : style.month(.abbreviated).day()))
         }
     }
 }
@@ -59,6 +75,9 @@ struct BlanketView: View {
     @State private var isReading = false
     @State private var failed = false
 
+    /// Room for "Dec 20" beside the rows.
+    private static let margin: CGFloat = 50
+
     private struct Key: Equatable { let recent: [SleepDay]; let width: CGFloat }
 
     var body: some View {
@@ -75,11 +94,15 @@ struct BlanketView: View {
                             .contentShape(Rectangle())
                     }
                 }.padding(.bottom, -Spacing.s)
-                hours(pattern.axis)
-                blanket(pattern, picture)
+                VStack(alignment: .leading, spacing: Spacing.m) {
+                    hours(pattern.axis)
+                    blanket(pattern, picture)
+                }
+                .padding(.leading, Self.margin)
+                .overlay(alignment: .bottomLeading) { dates(pattern).frame(height: picture.size.height) }
                 if let selected, pattern.nights.indices.contains(selected) { detail(pattern.nights[selected]) }
                 YarnKey()
-                Text("Each row is one night, newest at the top. Hold and slide a finger over them to read each one. The shape shows when you slept, and deeper blue means longer."
+                Text("Each row is one night, newest at the top. Hold and slide a finger over them to read each one. The shape shows when you slept, and the colour how long."
                      + (pattern.estimated == pattern.recorded ? " All of these are estimates of time in bed." : pattern.estimated > 0 ? " \(pattern.estimated) are estimates." : ""))
                     .font(.caption).foregroundStyle(Palette.secondaryText)
             } else if failed {
@@ -94,21 +117,34 @@ struct BlanketView: View {
     }
 
     private func knit() async {
-        guard width > 0 else { return }
+        guard width > Self.margin else { return }
         let history = NightlyHistory(environment: environment)
         history.period = .year
         await history.load()
         guard !Task.isCancelled else { return }
         guard let report = history.report else { failed = true; return }
-        let (width, scale) = (width, scale)
+        let (width, scale) = (width - Self.margin, scale)
         let result = await Task.detached(priority: .userInitiated) {
             let pattern = BlanketPattern(nights: report.nights, calendar: report.calendar)
-            return (pattern, Knit.image(pattern.rows, width: width, rowHeight: pattern.rowHeight, scale: scale))
+            return (pattern, Knit.image(pattern.rows, width: width, rowHeight: pattern.rowHeight, scale: scale, plainGround: true))
         }.value
         guard !Task.isCancelled else { return }
         (pattern, picture) = result
         guard knitted == 0 else { return }
         withAnimation(reduceMotion ? nil : .easeInOut(duration: min(1.8, 0.7 + Double(result.0.rows.count) * 0.02))) { knitted = 1 }
+    }
+
+    private func dates(_ pattern: BlanketPattern) -> some View {
+        ZStack(alignment: .topLeading) {
+            Color.clear
+            ForEach(pattern.dates(calendar: .current), id: \.row) { mark in
+                Text(mark.text).fixedSize().frame(height: 14)
+                    .offset(y: (CGFloat(mark.row) + 0.5) * pattern.rowHeight - 7)
+            }
+        }
+        .frame(width: Self.margin)
+        .font(.caption2.weight(.medium).monospacedDigit()).foregroundStyle(Palette.secondaryText)
+        .dynamicTypeSize(...DynamicTypeSize.large).accessibilityHidden(true)
     }
 
     private func hours(_ axis: NightAxis) -> some View {
@@ -133,7 +169,7 @@ struct BlanketView: View {
                         .offset(y: CGFloat(selected) * pattern.rowHeight - 2)
                 }
             }
-            .overlay(alignment: .top) { KnittingNeedle().padding(.horizontal, -10).offset(y: height * (1 - knitted) - 6) }
+            .overlay(alignment: .top) { KnittingNeedle().padding(.leading, -4).padding(.trailing, -10).offset(y: height * (1 - knitted) - 12) }
             .contentShape(Rectangle())
             .onTapGesture { point in
                 let row = pattern.row(at: point.y)
@@ -144,7 +180,7 @@ struct BlanketView: View {
                 guard isReading != (point != nil) else { return }
                 withAnimation(.spring(duration: 0.28, bounce: 0.25)) { isReading = point != nil }
             })
-            .padding(.top, 6)
+            .padding(.top, 10)
             .sensoryFeedback(.selection, trigger: selected)
             .accessibilityElement(children: .ignore)
             .accessibilityIdentifier("blanket")
@@ -252,7 +288,7 @@ private struct YarnKey: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Yarn by hours slept, from pale for under \(steps[0]) hours to deep blue for \(steps.last!) or more")
+        .accessibilityLabel("Yarn by hours slept, from cream for under \(steps[0]) hours to deep blue for \(steps.last!) or more")
     }
 
     private static func swatch(_ yarn: UInt32) -> UIImage {
@@ -270,7 +306,7 @@ struct BlanketPicture: Transferable, Sendable {
     }
 
     @MainActor func png() -> Data {
-        let picture = Knit.image(pattern.rows, width: 340, rowHeight: max(pattern.rowHeight, 3), scale: 3)
+        let picture = Knit.image(pattern.rows, width: 340, rowHeight: max(pattern.rowHeight, 3), scale: 3, plainGround: true)
         let first = pattern.nights.last?.id, last = pattern.nights.first?.id
         let card = VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 2) {
@@ -280,7 +316,7 @@ struct BlanketPicture: Transferable, Sendable {
                 }
             }
             Image(uiImage: picture)
-                .overlay(alignment: .top) { KnittingNeedle().padding(.horizontal, -10).offset(y: -6) }
+                .overlay(alignment: .top) { KnittingNeedle().padding(.horizontal, -10).offset(y: -12) }
             YarnKey().environment(\.colorScheme, .dark)
             Text("One row per night, newest at the top").font(.caption).opacity(0.75)
         }

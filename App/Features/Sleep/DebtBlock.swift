@@ -52,6 +52,19 @@ struct DebtBlock: View {
             : "Limited data. Missing nights between recorded ones are filled with your usual night. Others leave the balance unchanged."
     }
 
+    /// Both charts keep the same room for these, so the nights line up between them.
+    fileprivate static var hourMarks: some AxisContent {
+        AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { mark in
+            AxisGridLine(stroke: .init(lineWidth: 0.75, dash: [2, 3])).foregroundStyle(Palette.secondaryText.opacity(0.35))
+            AxisValueLabel {
+                if let hours = mark.as(Double.self) {
+                    Text(hours.formatted(.number.precision(.fractionLength(0...1))) + " h").font(.caption2.monospacedDigit())
+                        .foregroundStyle(Palette.secondaryText).dynamicTypeSize(...DynamicTypeSize.large).frame(width: 34, alignment: .leading)
+                }
+            }
+        }
+    }
+
     private var trend: some View {
         Chart {
             ForEach(ledger.entries, id: \.day) { entry in
@@ -67,7 +80,9 @@ struct DebtBlock: View {
                     }
             }
         }
-        .chartYAxis(.hidden)
+        .chartYScale(domain: 0...max(1, (ledger.entries.map(\.balanceHours).max() ?? 0) * 1.08))
+        .chartXScale(range: .plotDimension(padding: 6))
+        .chartYAxis { if showsChanges { Self.hourMarks } }
         .chartXAxis {
             if !size.isAccessibilitySize && (showsChanges || size > .large) {
                 AxisMarks(values: .automatic(desiredCount: 3)) { _ in
@@ -75,7 +90,7 @@ struct DebtBlock: View {
                 }
             }
         }
-        .frame(height: showsChanges || size > .large ? 114 : 52)
+        .frame(height: showsChanges || size > .large ? 132 : 52)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Sleep debt trend")
         .accessibilityValue(Formatting.duration(ledger.balanceHours * 3600))
@@ -100,8 +115,9 @@ private struct NightlyChanges: View {
                 .foregroundStyle(Palette.secondaryText.opacity(0.32))
                 .lineStyle(.init(lineWidth: 1, dash: [3, 3]))
         }
-        .chartYAxis(.hidden).chartXAxis(.hidden)
-        .frame(height: 82)
+        .chartYScale(domain: min(-1, ledger.entries.map(\.change).min() ?? 0)...max(1, ledger.entries.map(\.change).max() ?? 0))
+        .chartYAxis { DebtBlock.hourMarks }.chartXAxis(.hidden)
+        .frame(height: 96)
         .accessibilityChartDescriptor(ChangeAudioGraph(ledger: ledger))
         Text("Bars above the line added to your debt. Bars below paid some back.")
             .font(.footnote).foregroundStyle(Palette.secondaryText)
