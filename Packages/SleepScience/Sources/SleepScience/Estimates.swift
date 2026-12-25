@@ -246,3 +246,45 @@ public struct SAFTEEstimates: Sendable, Equatable {
 
     public static let all: [Estimate] = [restorationBounds, inertiaLimit, fixedPhase]
 }
+
+/// Owner-approved scale transfers. Derivation and sensitivity in SCIENCE.md 4.W.
+public struct ShortTermEstimates: Sendable, Equatable {
+    public var waking: Bool
+    public var caffeine: Bool
+    public let doses: [CaffeineIntake]
+    public let skipped: Int
+    public static let off = Self(waking: false, caffeine: false)
+    public static let horizon: TimeInterval = 24 * 3600
+    // Fig 5, lower bar ~1 KSS (range ~1–3.3), with a conservative nap eligibility rule.
+    private static let wakePenalty = 1.0
+    static let minimumSleep: TimeInterval = 30 * 60
+    // Åkerstedt 2008 discussion. Using the fitted slope (0.37) would increase both effects.
+    private static let slope = 0.6
+    // Coffee crossover, hours 3 and 4. Limit the entire dose train to the larger contrast.
+    private static let anchor = 1.25
+    private static let ceiling = 1.92
+    private static let model = UnifiedPerformanceModel()
+    private static let reference: Double = {
+        let dose = CaffeineIntake(time: .distantPast, milligrams: 80)
+        return 1 - model.caffeineFactor(at: dose.time.addingTimeInterval(3600), doses: [dose])
+    }()
+
+    public init(waking: Bool = true, caffeine: Bool = true, doses: [CaffeineIntake] = [], unknown: Int = 0) {
+        self.waking = waking
+        self.caffeine = caffeine
+        self.doses = doses.filter { $0.milligrams > 0 && $0.milligrams <= 600 }
+        skipped = unknown + doses.count - self.doses.count
+    }
+
+    func benefit(at time: Date) -> Double {
+        guard caffeine, !doses.isEmpty else { return 0 }
+        let recent = doses.filter { (0..<Self.horizon).contains(time.timeIntervalSince($0.time)) }
+        let response = 1 - Self.model.caffeineFactor(at: time, doses: recent)
+        return min(Self.ceiling, Self.anchor * response / Self.reference) / Self.slope
+    }
+
+    func inertia(at time: Date, since wake: Date) -> Double {
+        guard waking, time >= wake else { return 0 }
+        return -Self.wakePenalty / Self.slope * exp(-time.timeIntervalSince(wake) / WakeParameters.timeConstant)
+    }
+}

@@ -1699,3 +1699,45 @@ for unlock. Keep an in-app route for every operation.
   This is exploratory. Compare newly observed nights with independent
   reports before calling it an accuracy gain. Count false zeros, missed
   wakes and endpoint error separately. Personal results stay private.
+
+## Candidate short-term estimates for a future comparison
+
+Approved for the live forecast. See SCIENCE.md 4.W for implementation.
+
+These are experimental transfers between group scales. Keep the unmodified
+forecast, clock comparator and rested reference available. Do not alter sleep,
+debt, estimated bedtime, or count caffeine as sleep. No personal benefit has
+been established. Compare against the original on the same prospective,
+non-overlapping check-in pairs within a waking day. Keep old readings frozen.
+
+* Scale. [Åkerstedt et al. 2008](https://fatiguemanagersnetwork.org/wp-content/uploads/Akerstedt-et-al2008_Sleep-Deprivation-and-Cumulative-Sleepiness-in-Model-Alertness-Regulation.pdf)
+  Fig 3 and discussion give a fitted KSS slope of −0.37 vs the earlier −0.6.
+  Use differences only and divide by 0.6, the smaller alertness change.
+  Using 0.37 would give roughly 62% larger changes. This inverse transfer
+  across model versions is uncertain. Never turn the result into a KSS rating.
+* [Sleep inertia](https://www.mdpi.com/2624-5175/3/2/19), §3.3 and Fig 5.
+  Read the lowest bar (restricted baseline, stage 1, about 1 KSS vs about
+  1.4–3.3 for the other conditions) as a conservative starting penalty.
+  Exponential decay with reported time constant 20.2 min (SE 11.5).
+  No stage inference. Apply only at a recorded episode end after at least
+  30 min sleep. This cutoff is a convention from [Brooks & Lack](https://pubmed.ncbi.nlm.nih.gov/16796222/)
+  and [Leong et al.](https://pmc.ncbi.nlm.nih.gov/articles/PMC10091091/)
+  comparing 10 and 30 minute naps. The overnight amplitude may overstate
+  post-nap sleepiness, possibly zero. Skip internal fragments and filled nights.
+  Never stack with published W.
+* [Coffee crossover](https://pmc.ncbi.nlm.nih.gov/articles/PMC3382640/),
+  24 participants during sustained simulated driving, 80 mg vs decaf.
+  Hourly KSS gaps 6.13−4.21 = 1.92 and 5.79−4.54 = 1.25. Anchor the first
+  hour to the smaller gap to limit transfer from a monotonous task. Use
+  (1 − UMP lapse factor) relative to that for 80 mg swallowed one hour ago
+  for dose and time shape only (section 4.3). Cap combined benefit at the
+  larger gap. The shape transfer is an estimate, never multiply alertness
+  by a lapse factor. Individual benefit could be zero. Include known doses
+  up to 600 mg each (extrapolation guard), over the preceding 24 elapsed
+  hours per sample (bookkeeping horizon), even across midnight. Exclude
+  unknown doses. No prediction of tolerance, sleep disruption or interactions.
+* Add the two signed changes only while awake. Independence is unproven.
+  Food, exercise, alcohol and light remain context pending a supported size
+  and timing or prospective evidence for this person. The afternoon dip
+  alone does not identify a meal effect. Short-night performance remains
+  separate because lapses cannot be added to subjective alertness.

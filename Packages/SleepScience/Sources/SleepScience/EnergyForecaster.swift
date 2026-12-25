@@ -16,6 +16,7 @@ public struct DayForecast: Sendable {
     public var todayPercent: Double
     /// The current point on the curve as a percentage, when `now` falls in the waking day.
     public var nowPercent: Double?
+    public var sleepOnlyNowPercent: Double? = nil
     /// Exact pre-fill history behind this waking day, including the warm-up period.
     /// Keep assumed nights distinguishable from automatic zeros and time in bed.
     public var inputDays: [SleepDay]
@@ -48,6 +49,7 @@ public struct EnergyForecaster: Sendable {
     /// Time the user allows for falling asleep, already taken off the episodes they are given,
     /// so the efficiency estimate credits it back instead of charging for it twice.
     public var fallAsleepAllowance: TimeInterval = 0
+    public var shortTerm: ShortTermEstimates = .off
 
     public init(model: any AlertnessModel = ThreeProcessModel(), parameters: ThreeProcessParameters = .published,
                 sleepNeedHours: Double = DisplayConventions.defaultSleepNeedHours, calendar: Calendar) {
@@ -60,12 +62,14 @@ public struct EnergyForecaster: Sendable {
 
     /// The app's model for a user who may have answered the morning or evening question.
     public init(circadianType: IngreCircadianType?, sleepNeedHours: Double = DisplayConventions.defaultSleepNeedHours,
-                calendar: Calendar, estimates: SleepEstimates = .off, fallAsleepAllowance: TimeInterval = 0) {
+                calendar: Calendar, estimates: SleepEstimates = .off, fallAsleepAllowance: TimeInterval = 0,
+                shortTerm: ShortTermEstimates = .off) {
         parameters = circadianType == nil ? .published : .typeAdjusted
         model = ThreeProcessModel(parameters: parameters)
         self.sleepNeedHours = sleepNeedHours
         self.calendar = calendar
         self.circadianType = circadianType
+        self.shortTerm = shortTerm
         self.estimates = estimates
         self.fallAsleepAllowance = fallAsleepAllowance
     }
@@ -83,10 +87,11 @@ public struct EnergyForecaster: Sendable {
                                              estimates: estimates, fallAsleepAllowance: fallAsleepAllowance)
         let acrophase = circadianType?.phaseHours ?? schedule.acrophaseHours(parameters: parameters)
         let simulated = days.filter { $0.day >= simulationStart }
-        let input = SleepHistory.modelInput(days: simulated, schedule: schedule, sleepNeedHours: sleepNeedHours,
+        var input = SleepHistory.modelInput(days: simulated, schedule: schedule, sleepNeedHours: sleepNeedHours,
                                             acrophaseHours: acrophase, calendar: calendar,
                                             estimates: estimates, fallAsleepAllowance: fallAsleepAllowance)
 
+        input.shortTerm = shortTerm
         let todayRecord = simulated.last!
         let wake = todayRecord.mainSleep.map(\.end).max()
             ?? SleepHistory.habitualNight(on: today, schedule: schedule, sleepNeedHours: sleepNeedHours,
@@ -101,15 +106,18 @@ public struct EnergyForecaster: Sendable {
 
         let todayPeak = curve.filter { !$0.isAsleep }.map(\.alertness).max() ?? parameters.scaleMinimum
         var nowPercent: Double?
+        var sleepOnlyNowPercent: Double?
         if let now, now >= wake, now <= bedtime,
            let sample = model.predict(input, from: now, to: now, step: step).first, !sample.isAsleep {
+            sleepOnlyNowPercent = RestedPeak.percent(sample.homeostatic + sample.circadian + sample.ultradian,
+                                                       referencePeak: referencePeak, parameters: parameters)
             nowPercent = RestedPeak.percent(sample.alertness, referencePeak: referencePeak, parameters: parameters)
         }
         let confidence = min(curve.map(\.confidence).min() ?? .low, schedule.confidence)
         return DayForecast(day: today, wake: wake, bedtime: bedtime, curve: curve, events: events,
                            referencePeak: referencePeak,
                            todayPercent: RestedPeak.percent(todayPeak, referencePeak: referencePeak, parameters: parameters),
-                           nowPercent: nowPercent, inputDays: simulated, input: input, sleepNeedHours: sleepNeedHours,
+                           nowPercent: nowPercent, sleepOnlyNowPercent: sleepOnlyNowPercent, inputDays: simulated, input: input, sleepNeedHours: sleepNeedHours,
                            schedule: schedule, circadianType: circadianType, confidence: confidence)
     }
 }

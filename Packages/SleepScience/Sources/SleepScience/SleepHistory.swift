@@ -57,6 +57,9 @@ public enum SleepHistory {
            let previous = calendar.date(byAdding: .day, value: -1, to: first.day) {
             input.initialWake = schedule.wake.on(day: previous, in: calendar)
         }
+        input.recordedWakes = Set(episodes.filter {
+            $0.asleepDuration >= ShortTermEstimates.minimumSleep
+        }.map(\.end))
         return input
     }
 }

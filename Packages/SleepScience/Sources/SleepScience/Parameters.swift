@@ -153,3 +153,9 @@ public enum SleepinessScale {
     /// Participants rate the preceding five minutes.
     public static let recallInterval: TimeInterval = 5 * 60
 }
+
+/// Clocks & Sleep 2021, 3(2), article 19, §3.3. Exponential time constant
+/// for subjective sleepiness on waking (20.2 min, SE 11.5 min).
+enum WakeParameters {
+    static let timeConstant: TimeInterval = 20.2 * 60
+}

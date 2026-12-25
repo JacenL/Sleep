@@ -6,8 +6,8 @@ import Foundation
 /// body clock from a rated morning-or-evening answer when there is one, and from recorded
 /// mid-sleep when there is not, and for a late sleeper those two put the daily peak hours apart
 /// (docs/SCIENCE.md 7.1). So the prompts go where the two candidate curves differ most, subject
-/// to being awake, spaced out, and not in the hour after waking, where grogginess the model does
-/// not include would swamp the difference.
+/// to being awake, spaced out, and not in the hour after waking, where uncertainty in grogginess could
+/// swamp the difference. A common additive effect cancels in the phase comparison.
 ///
 /// With nothing to tell apart — no rated answer, so only one candidate — the prompts spread
 /// evenly across the waking day instead, which is the best that can be done for a general record.
@@ -23,8 +23,7 @@ public enum CheckInPlan {
         }
     }
 
-    /// The hour after waking is left out: sleep inertia is real, the v1 curve does not model it,
-    /// and a rating there would say more about grogginess than about the body clock.
+    /// Omit the first hour because waking effects can obscure the body clock.
     public static let settleAfterWake: TimeInterval = 3600
     /// Nothing within this of habitual sleep onset, so the last prompt is not a bedtime nag.
     public static let stopBeforeBed: TimeInterval = 3600

@@ -15,6 +15,8 @@ public struct AlertnessInput: Sendable {
     /// Start of the waking interval preceding a leading "no sleep" night.
     /// This initializes the simulation only. It never adds a sleep interval.
     var initialWake: Date?
+    public var shortTerm: ShortTermEstimates = .off
+    var recordedWakes = Set<Date>()
 
     public init(sleep: [DateInterval], sleepNeedHours: Double, acrophaseHours: Double, calendar: Calendar,
                 lowConfidence: [DateInterval] = []) {
@@ -36,17 +38,19 @@ public struct AlertnessSample: Sendable, Hashable {
     public var ultradian: Double
     /// Sleep inertia; zero when the model leaves it out.
     public var inertia: Double
+    public var caffeine: Double
     public var isAsleep: Bool
     public var confidence: Confidence
 
     public init(time: Date, alertness: Double, homeostatic: Double, circadian: Double, ultradian: Double,
-                inertia: Double, isAsleep: Bool, confidence: Confidence) {
+                inertia: Double, isAsleep: Bool, confidence: Confidence, caffeine: Double = 0) {
         self.time = time
         self.alertness = alertness
         self.homeostatic = homeostatic
         self.circadian = circadian
         self.ultradian = ultradian
         self.inertia = inertia
+        self.caffeine = caffeine
         self.isAsleep = isAsleep
         self.confidence = confidence
     }

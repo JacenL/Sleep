@@ -58,7 +58,7 @@ public struct SleepReminder: Sendable, Equatable, Hashable {
     public static func upcoming(days: [SleepDay], plan: SleepPlan, preferences: SleepPlan.Preferences,
                                 reminders: ReminderPreferences, circadianType: IngreCircadianType? = nil,
                                 now: Date, calendar: Calendar, estimates: SleepEstimates = .off,
-                                fallAsleepAllowance: TimeInterval = 0) -> [Self] {
+                                fallAsleepAllowance: TimeInterval = 0, shortTerm: ShortTermEstimates = .off) -> [Self] {
         guard !reminders.enabled.isEmpty else { return [] }
         let today = calendar.startOfDay(for: now)
         let end = now.addingTimeInterval(DisplayConventions.reminderHorizon)
@@ -84,7 +84,7 @@ public struct SleepReminder: Sendable, Equatable, Hashable {
         } else {
             let forecaster = EnergyForecaster(circadianType: circadianType, sleepNeedHours: plan.targetHours,
                                               calendar: calendar, estimates: estimates,
-                                              fallAsleepAllowance: fallAsleepAllowance)
+                                              fallAsleepAllowance: fallAsleepAllowance, shortTerm: shortTerm)
             let episodes = days.flatMap(\.episodes)
             let explicit = Set(days.filter { $0.noSleepMarked && !$0.noSleepDetected }.map(\.day))
             let detected = Set(days.filter(\.noSleepDetected).map(\.day))

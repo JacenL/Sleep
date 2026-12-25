@@ -58,12 +58,16 @@ public struct ThreeProcessModel: AlertnessModel {
             if parameters.includeSleepInertia, !asleep, let lastWake {
                 inertia = self.inertia(hoursAwake: hours(lastWake, sampleTime))
             }
+            if !parameters.includeSleepInertia, !asleep, let lastWake, input.recordedWakes.contains(lastWake) {
+                inertia = input.shortTerm.inertia(at: sampleTime, since: lastWake)
+            }
+            let caffeine = asleep ? 0 : input.shortTerm.benefit(at: sampleTime)
             let confidence: Confidence =
                 lowConfidence.contains { $0.contains(sampleTime) } ? .low : .normal
             samples.append(AlertnessSample(time: sampleTime,
-                                           alertness: homeostatic + circadian + ultradian + inertia,
+                                           alertness: homeostatic + circadian + ultradian + inertia + caffeine,
                                            homeostatic: homeostatic, circadian: circadian, ultradian: ultradian,
-                                           inertia: inertia, isAsleep: asleep, confidence: confidence))
+                                           inertia: inertia, isAsleep: asleep, confidence: confidence, caffeine: caffeine))
             sampleTime = sampleTime.addingTimeInterval(step)
         }
         return samples

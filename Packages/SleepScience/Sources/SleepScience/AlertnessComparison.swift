@@ -5,13 +5,15 @@ import Foundation
 public struct AlertnessReading: Sendable, Equatable {
     public let wakingDay: Date
     public let predicted: Double
+    public let sleepOnly: Double?
     public let midpointPrediction: Double?
     public let clockOnly: Double
     public let restedFraction: Double
     public let limitedHistory: Bool
 
     public init(wakingDay: Date, predicted: Double, clockOnly: Double, restedFraction: Double,
-                limitedHistory: Bool, midpointPrediction: Double? = nil) {
+                limitedHistory: Bool, midpointPrediction: Double? = nil, sleepOnly: Double? = nil) {
+        self.sleepOnly = sleepOnly
         self.midpointPrediction = midpointPrediction
         self.wakingDay = wakingDay
         self.predicted = predicted
@@ -46,7 +48,8 @@ extension DayForecast {
             if let other, !other.isAsleep, other.alertness.isFinite { midpoint = other.alertness }
         }
         return AlertnessReading(wakingDay: day, predicted: sample.alertness, clockOnly: clock,
-                                restedFraction: fraction, limitedHistory: limited, midpointPrediction: midpoint)
+                                restedFraction: fraction, limitedHistory: limited, midpointPrediction: midpoint,
+                                sleepOnly: sample.homeostatic + sample.circadian + sample.ultradian)
     }
 }
 
@@ -85,6 +88,24 @@ public struct AlertnessComparison: Sendable {
         }
     }
 
+    /// Exactly the pairs counted below, so the journal never applies different exclusions.
+    public struct Pair: Sendable {
+        public let start: Date
+        public let end: Date
+        public let zone: String
+        public let before: Int
+        public let after: Int
+        public let prediction: ComparisonResult
+        public let limited: Bool
+    }
+    public private(set) var comparisons: [Pair] = []
+
+    public private(set) var withEstimates = Counts()
+    public private(set) var sleepOnly = Counts()
+    public private(set) var estimateDays = 0
+    public private(set) var estimateLimited = 0
+    public var estimatePairs: Int { sleepOnly.matched + sleepOnly.reversed + sleepOnly.tied }
+
     public private(set) var ratedType = Counts()
     public private(set) var midpoint = Counts()
     public private(set) var pairedClockDays = 0
@@ -103,6 +124,7 @@ public struct AlertnessComparison: Sendable {
 
     public init(_ observations: [Observation]) {
         var last: Observation?
+        var estimateDates = Set<Date>()
         var dates = Set<Date>()
         var pairedDays = Set<Date>()
         for current in observations.sorted(by: { $0.date < $1.date }) {
@@ -138,11 +160,25 @@ public struct AlertnessComparison: Sendable {
                 pairedDays.insert(b.wakingDay)
                 if a.limitedHistory || b.limitedHistory { pairedClockLimited += 1 }
             }
+            // A residual too small to change the ordering cannot tell the forecasts apart.
+            if let first = a.sleepOnly, let second = b.sleepOnly, first.isFinite, second.isFinite,
+               (first < second) != (a.predicted < b.predicted) || (first > second) != (a.predicted > b.predicted) {
+                withEstimates.add(first: a.predicted, second: b.predicted, feltSleepier: sleepier)
+                sleepOnly.add(first: first, second: second, feltSleepier: sleepier)
+                estimateDates.insert(b.wakingDay)
+                if a.limitedHistory || b.limitedHistory { estimateLimited += 1 }
+            }
+            comparisons.append(Pair(start: previous.date, end: current.date, zone: current.zone,
+                                    before: previous.rating, after: current.rating,
+                                    prediction: b.predicted == a.predicted ? .orderedSame
+                                        : b.predicted < a.predicted ? .orderedAscending : .orderedDescending,
+                                    limited: a.limitedHistory || b.limitedHistory))
             forecast.add(first: a.predicted, second: b.predicted, feltSleepier: sleepier)
             clock.add(first: a.clockOnly, second: b.clockOnly, feltSleepier: sleepier)
             if a.limitedHistory || b.limitedHistory { limitedPairs += 1 }
             dates.insert(b.wakingDay)
         }
+        estimateDays = estimateDates.count
         pairedClockDays = pairedDays.count
         daysCompared = dates.count
     }

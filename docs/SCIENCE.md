@@ -29,10 +29,9 @@ without having read the source. No value carries the tag now (checked
 Consequences for the product:
 
 - "Energy" in the UI means **predicted alertness**. It is not measured. Today
-  it comes from a group-average model of sleep and the body clock alone, and
-  knows nothing of caffeine, illness, stress, exercise, light or food. Section
-  1.1 says which of those are now to be estimated rather than left out, and on
-  what terms.
+  it comes from a group-average model of sleep and the body clock, with
+  switchable estimates for waking and logged caffeine (4.W). Illness,
+  stress, exercise, light and food have no automatic adjustment.
 - Sleep debt is shown as an estimate with its definition one tap away.
 - The app never scores sleep stages itself. If HealthKit supplies stages
   from an Apple Watch, they may be displayed, attributed to the source.
@@ -96,6 +95,8 @@ screen. The rest of the queued work is "M7 — Accuracy first" in
 
 | Estimate | Section | Rests on | Likely range | Judged by |
 |---|---|---|---|---|
+| Wake estimate | 4.W | Clocks & Sleep 2021 Fig 5 and §3.3 | about 1–3.3 KSS at wake, possibly none after a nap | prospective check-in pairs |
+| Coffee estimate | 4.W | coffee crossover and UMP Eq 6 | 0–1.92 KSS credit | same pairs with and without both estimates |
 | Sleep restoration is bounded: rate floored at 0, level kept within 0–2880 units | 4.1.1 | Hursh 2004 Eqs 2–4, which cap the rate above and define a reservoir of 2880 units | Against the literal negative rate: up to 1.5 effectiveness points an hour, and only near a full reservoir | A test that normal sleep never lowers the reservoir; the owner's nights, both settings compared |
 | Grogginess dissipates instantly when the waking restoration rate is zero | 4.1.1 | The limit of Hursh 2004 Eq. 5, and Hursh & Balkin p. A58 on intensity-dependent dissipation | 0 to 5 points at a given minute in the first two hours awake | The owner's check-ins in the hour after waking |
 | Time asleep is 85.7% of the detected interval, anchored at the wake | 3.2 | Boulos 2019, 169 polysomnography studies of 5273 healthy adults | 6 h 45 m to 7 h 10 m asleep for 8 h in bed | Nothing on the phone can judge it; it needs the owner's own report of lying awake, or a wearable |
@@ -773,7 +774,7 @@ none translates a caffeine timestamp into this alertness scale as published.
 See the [model comparison](RESEARCH.md#caffeine-models-and-dose). Only a nap
 placed on the sleep timeline enters the calculation, subject to section 3.
 
-Under section 1.1 these are no longer closed questions. Caffeine, meals and
+Section 4.W adds an estimate for known caffeine amounts. Meals and
 exercise are queued as best estimates in "M7 — Accuracy first"
 ([ROADMAP.md](ROADMAP.md)): a published model reproduced in its own units and
 then mapped to this scale with the mapping stated, or a size-and-timing
@@ -1049,8 +1050,7 @@ caffeine and grogginess after waking. It hasn't been tested on phone estimates.
 
 A third published model, implemented on 2026-12-22 under section 1.1 because it
 covers two things v1 cannot: performance that keeps worsening through a fortnight
-of short nights, and the effect of a caffeine dose. Nothing on screen uses it yet
-(see "What it is not used for" below).
+of short nights, and the effect of a caffeine dose. Section 4.W uses only the relative shape of its caffeine term.
 
 Sources, both read in full on 2026-12-22:
 
@@ -1118,8 +1118,8 @@ The caffeine factor's strongest moment matches the analytic
 
 - **There is no published conversion to this app's alertness scale**, any more
   than for McCauley 2013 (section 4.2). Mapping lapses onto the energy curve
-  would be a convention of ours, and it waits on the owner's decision about
-  whether logged items may move the headline number at all.
+  would be a convention of ours. The approved estimate uses a separate
+  subjective study for magnitude (4.W). No lapse count enters energy.
 - **The level is not interpretable, only differences within one run.** Both papers
   add a per-study constant δ to the model's output before comparing it with data.
   With the published parameters a settled 8 h sleeper is predicted 1.7 lapses at
@@ -1135,7 +1135,69 @@ The caffeine factor's strongest moment matches the analytic
 **Logging (December 25).** Caffeine can have a user-entered amount in
 whole mg. Blank means unknown. A timestamp alone supplies no amount.
 Context notes about light, alcohol or a waking are points in time with
-no inferred duration. None of these journal entries changes the model.
+no inferred duration. Only a timed caffeine entry with an eligible dose
+can change the live forecast via section 4.W.
+
+### 4.W — Short-term estimates on the live forecast
+
+Owner approved. Switches in Forecast inputs restore the baseline independently.
+
+These are experimental transfers between group scales. Keep the unmodified
+forecast, clock comparator and rested reference available. Do not alter sleep,
+debt, estimated bedtime, or count caffeine as sleep. No personal benefit has
+been established. Compare against the original on the same prospective,
+non-overlapping check-in pairs within a waking day. Keep old readings frozen.
+
+* Scale. [Åkerstedt et al. 2008](https://fatiguemanagersnetwork.org/wp-content/uploads/Akerstedt-et-al2008_Sleep-Deprivation-and-Cumulative-Sleepiness-in-Model-Alertness-Regulation.pdf)
+  Fig 3 and discussion give a fitted KSS slope of −0.37 vs the earlier −0.6.
+  Use differences only and divide by 0.6, the smaller alertness change.
+  Using 0.37 would give roughly 62% larger changes. This inverse transfer
+  across model versions is uncertain. Never turn the result into a KSS rating.
+* [Sleep inertia](https://www.mdpi.com/2624-5175/3/2/19), §3.3 and Fig 5.
+  Read the lowest bar (restricted baseline, stage 1, about 1 KSS vs about
+  1.4–3.3 for the other conditions) as a conservative starting penalty.
+  Exponential decay with reported time constant 20.2 min (SE 11.5).
+  No stage inference. Apply only at a recorded episode end after at least
+  30 min sleep. This cutoff is a convention from [Brooks & Lack](https://pubmed.ncbi.nlm.nih.gov/16796222/)
+  and [Leong et al.](https://pmc.ncbi.nlm.nih.gov/articles/PMC10091091/)
+  comparing 10 and 30 minute naps. The overnight amplitude may overstate
+  post-nap sleepiness, possibly zero. Skip internal fragments and filled nights.
+  Never stack with published W.
+* [Coffee crossover](https://pmc.ncbi.nlm.nih.gov/articles/PMC3382640/),
+  24 participants during sustained simulated driving, 80 mg vs decaf.
+  Hourly KSS gaps 6.13−4.21 = 1.92 and 5.79−4.54 = 1.25. Anchor the first
+  hour to the smaller gap to limit transfer from a monotonous task. Use
+  (1 − UMP lapse factor) relative to that for 80 mg swallowed one hour ago
+  for dose and time shape only (section 4.3). Cap combined benefit at the
+  larger gap. The shape transfer is an estimate, never multiply alertness
+  by a lapse factor. Individual benefit could be zero. Include known doses
+  up to 600 mg each (extrapolation guard), over the preceding 24 elapsed
+  hours per sample (bookkeeping horizon), even across midnight. Exclude
+  unknown doses. No prediction of tolerance, sleep disruption or interactions.
+* Add the two signed changes only while awake. Independence is unproven.
+  Food, exercise, alcohol and light remain context pending a supported size
+  and timing or prospective evidence for this person. The afternoon dip
+  alone does not identify a meal effect. Short-night performance remains
+  separate because lapses cannot be added to subjective alertness.
+
+Implementation and measurement. The production app enables both by default.
+The package keeps both off for published-model runs. A snapshot includes up to
+48 hours of doses so the preceding 24 hours are available at the start of a
+late waking day. No events after the snapshot enter a simulation. Future
+projections do not invent doses. A hypothetical bedtime uses the same wake
+rule as a recorded forecast. Event reminders use the same effects. Phase
+prompt selection compares curves with a common additive effect, so the
+difference and choice of times are unchanged.
+
+The optional sleepOnlyPrediction field freezes S+C+U at the same check-in.
+CSV appends sleep_only_alertness. Older rows remain empty. tpm-v1.3-w,
+-c and -wc distinguish waking, caffeine and both. Both disabled retains
+tpm-v1.2. The normal phase suffix still applies. Stale log revisions and a
+failed dose read leave a rating unpaired. The short-term comparison is
+restricted to otherwise eligible consecutive pairs for which the original
+and adjusted predictions disagree on direction (a tie can disagree with a
+rise or fall). Counts describe that subset only. They cannot establish an
+effect of one event, establish personal benefit, or fit parameters.
 
 ### 4.4 Which body clock is theirs (open, 2026-12-22)
 
@@ -1266,7 +1328,7 @@ times of largest disagreement:
 
 | Rule | Value | Why |
 |---|---|---|
-| Not until after waking | 1 h | Sleep inertia is real and v1 does not model it (section 4), so a rating there measures grogginess, not phase |
+| Not until after waking | 1 h | Waking effects can obscure phase even with the estimate in 4.W |
 | Nothing near bedtime | 1 h | The last prompt of the day should not read as a bedtime nag |
 | Minimum gap | 3 h | Ratings closer together say nearly the same thing |
 | Most per day | 4 | Beyond this it is nagging |
@@ -1305,7 +1367,10 @@ Use [one-shot local notifications](https://developer.apple.com/documentation/use
 Refresh after edits, foreground updates, Shortcuts and Health changes.
 After travel, the next refresh reinterprets local clock preferences.
 An [iOS background request](https://developer.apple.com/documentation/backgroundtasks/bgtaskrequest/earliestbegindate)
-asks for renewal after 24 hours. The system decides when it runs. Without
+asks for renewal after 24 hours. An open bedtime instead requests a refresh
+at bedtime plus the nightly target, at least one hour from the request.
+This is a scheduling convention. It does not close an entry or infer waking.
+The system decides when it runs. Without
 another refresh, the queue expires. Quiet hours filter scheduled times.
 Focus and delayed delivery can affect when a notification actually appears.
 Neither scheduling precision nor delivery verifies personal prediction accuracy.
@@ -1474,6 +1539,21 @@ waking dates and the count of pairs containing a limited-history forecast.
 This is a descriptive check only. The app does not fit parameters,
 estimate a sleepiness score from an energy percentage or infer safety.
 
+**Forecast input integrity and check-in context**
+
+When building history as of an instant, discard overlapping samples that end
+later before merging episodes. Otherwise a later wake can extend a finished
+interval. Keep samples ending exactly at the cutoff. The live check-in path
+also checks the target, allowance and rhythm against the displayed snapshot.
+When they differ, save the rating alone. This preserves the existing definition
+of a contemporaneous prediction.
+
+Between check-ins uses only the existing direction comparison's accepted
+pairs. Show current timed Day log events strictly inside each pair, in the
+recorded time zone. Boundary ties cannot establish ordering. This descriptive
+view neither infers causation nor alters either forecast. Length-only notes
+have no event time. See the research notes for possible future comparisons.
+
 ## 9. Golden tests
 
 Each is a test in `SleepScienceTests`. They pin behaviour, not exact
@@ -1541,9 +1621,8 @@ limitations in sections 1 and 4, and the references below. It also names every
 best estimate in use, from the register in section 1.1, with what it rests on
 and how uncertain it is, and keeps the three kinds of value visibly apart:
 published, estimated, and a drawing or bookkeeping convention. Each part of the
-curve the model leaves out is listed there while it is still left out — today
-grogginess just after waking (sleep inertia), and an afternoon dip or evening
-high the user may personally have.
+curve the model may miss is listed there, including an afternoon dip or
+evening high the user may personally have.
 
 For repeated short nights (section 4.2): say "predicted" and "for an average
 person", always as a comparison with eight hours a night, and give the model's
