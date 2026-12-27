@@ -282,12 +282,13 @@ agent's own memory or chat.
 | --- | --- | --- | --- |
 | Gemini | `Sleep` (the main folder) | `m2-data-layer` | iPhone 17 Pro |
 | Claude | `Sleep/sleep-claude` | `claude/<task>` | iPhone 17 Pro Max, iPhone 17e |
-| Codex | `Sleep/sleep-codex-clock` | `codex/<task>` | iPhone 17 |
+| Codex lead | `~/orca/workspaces/Sleep/lead` | `JacenL/lead`, then `codex/<task>` | iPhone 17 |
+| Codex (inactive) | `Sleep/sleep-codex-clock` | `main` | — |
 
 The owner's own phone is an iPhone 17. They asked for testing on that size, not
 on the iPhone Air.
 
-The other folders sit inside `Sleep` and share its repository, so a commit made
+The lead workspace sits outside `Sleep`. All worktrees share its repository, so a commit made
 in one is visible in all. Uncommitted changes are not. `sleep-codex` is Codex's old
 folder, with first drafts that newer code replaced. Don't merge them, and don't
 delete them without the owner's yes.
