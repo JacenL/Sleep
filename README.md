@@ -118,4 +118,4 @@ swift test --package-path Packages/SleepScience
 
 ## License
 
-No open-source license has been granted. You can view and fork this public repository on GitHub. Please ask before reusing or redistributing the code or artwork.
+No open-source license has been granted. You can view and fork this public repository on GitHub.
